@@ -4,12 +4,13 @@ import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../hooks/useAuth'
 import { generateWeeklyReviewSummary } from '../../lib/aiLog'
 import useLockBodyScroll from '../../hooks/useLockBodyScroll'
+import { getQuarterYear } from '../../lib/constants'
 import { X } from 'lucide-react'
 
 export default function WeeklyReviewModal({ weekStart, incompleteTasks, onClose, onComplete }) {
   useLockBodyScroll()
   const { user } = useAuth()
-  const [form, setForm] = useState({ shipped: '', didnt_ship: '', energy_level: 3, one_win: '', one_to_drop: '' })
+  const [form, setForm] = useState({ shipped: '', didnt_ship: '', energy_level: 3, one_win: '', one_to_drop: '', add_win_to_quarter: true })
   const [saving, setSaving] = useState(false)
   const [summary, setSummary] = useState('')
 
@@ -26,7 +27,9 @@ export default function WeeklyReviewModal({ weekStart, incompleteTasks, onClose,
         oneToDrop: form.one_to_drop,
       }).catch(() => 'Summary unavailable — Claude API key not configured.')
 
-      await supabase.from('weekly_reviews').insert({
+      // Upsert: the Goals page "weekly pulse" may already have created this
+      // week's row with just an energy score.
+      await supabase.from('weekly_reviews').upsert({
         user_id: user.id,
         week_start: weekStart,
         shipped: form.shipped,
@@ -35,7 +38,11 @@ export default function WeeklyReviewModal({ weekStart, incompleteTasks, onClose,
         one_win: form.one_win,
         one_to_drop: form.one_to_drop,
         ai_summary: aiSummary,
-      })
+      }, { onConflict: 'user_id,week_start' })
+      // The week's win also goes into Quarterly wins, so the year-end review is complete.
+      if (form.add_win_to_quarter && form.one_win.trim()) {
+        await supabase.from('quarterly_wins').insert({ user_id: user.id, quarter: getQuarterYear(), text: form.one_win.trim() })
+      }
       setSummary(aiSummary)
       if (onComplete) onComplete()
     } finally {
@@ -87,6 +94,10 @@ export default function WeeklyReviewModal({ weekStart, incompleteTasks, onClose,
             <div className="form-group">
               <label>One win</label>
               <input value={form.one_win} onChange={e => set('one_win', e.target.value)} placeholder="The thing you're most proud of this week" />
+              <label className="flex items-center gap-2" style={{ fontSize: 11, color: 'var(--text-3)', fontWeight: 400, marginTop: 6 }}>
+                <input type="checkbox" checked={form.add_win_to_quarter} onChange={e => set('add_win_to_quarter', e.target.checked)} style={{ width: 'auto' }} />
+                Also add to {getQuarterYear()} wins
+              </label>
             </div>
 
             <div className="form-group">

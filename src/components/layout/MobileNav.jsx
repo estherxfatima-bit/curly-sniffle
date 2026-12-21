@@ -14,6 +14,7 @@ const primaryItems = [
 const overflowItems = [
   { to: '/calendar', label: 'Calendar' },
   { to: '/goals',    label: 'Goals'    },
+  { to: '/opportunities', label: 'Opportunities' },
   { to: '/habits',   label: 'Habits'   },
   { to: '/finance',   label: 'Finance'  },
   { to: '/learning',  label: 'Learning' },

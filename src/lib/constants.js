@@ -213,3 +213,36 @@ export function priorityFilterOptions() {
     { value: 'none', label: 'No priority' },
   ]
 }
+
+// Phase 78: goal system
+// A quarterly goal with no progress for this many days is flagged as stalled.
+export const STALL_DAYS = 21
+// Most milestones that can be flagged as must-dos in one quarter.
+export const MUST_DO_LIMIT = 3
+
+// Days since a goal last moved, or null when it can't stall
+// (yearly themes, finished goals, goals from a quarter that has ended).
+export function stalledDays(goal, pct, now = new Date()) {
+  if (!goal || goal.quarter === 'Year' || goal.tracking_type === 'theme') return null
+  if (pct >= 100) return null
+  if (goal.year !== now.getFullYear() || goal.quarter !== getQuarterFromDate(now)) return null
+  const last = goal.last_progress_at || goal.updated_at || goal.created_at
+  if (!last) return null
+  // Count from the start of the quarter at the earliest, so goals set up in
+  // advance don't show as stalled in the quarter's first weeks.
+  const quarterStart = new Date(now.getFullYear(), (Number(goal.quarter.slice(1)) - 1) * 3, 1)
+  const since = Math.max(new Date(last).getTime(), quarterStart.getTime())
+  const days = Math.floor((now.getTime() - since) / (1000 * 60 * 60 * 24))
+  return days >= STALL_DAYS ? days : null
+}
+
+export const OPPORTUNITY_KINDS = ['Creative', 'Business', 'Career', 'Other']
+export const OPPORTUNITY_STATUSES = ['enquiry', 'talking', 'proposal', 'trial', 'won', 'lost']
+export const OPPORTUNITY_STATUS_LABELS = {
+  enquiry:  'Enquiry',
+  talking:  'Talking',
+  proposal: 'Proposal sent',
+  trial:    'Trial',
+  won:      'Won (paid)',
+  lost:     'Lost',
+}

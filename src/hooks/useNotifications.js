@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { format, startOfWeek, addDays } from 'date-fns'
 import { supabase } from '../lib/supabase'
 import { simulateHabit } from '../lib/habitUtils'
+import { stalledDays, getQuarterFromDate } from '../lib/constants'
 import { useAuth } from './useAuth'
 
 // Always compare against UK clock so notifications fire at the right local time
@@ -100,10 +101,11 @@ async function generateReviewReminder(user) {
 
   // Check if they have any weekly tasks this week — if none, that counts as not planned
   const [reviewRes, taskRes] = await Promise.all([
-    supabase.from('weekly_reviews').select('id').eq('user_id', user.id).eq('week_start', weekStartStr).maybeSingle(),
+    supabase.from('weekly_reviews').select('id, shipped, ai_summary').eq('user_id', user.id).eq('week_start', weekStartStr).maybeSingle(),
     supabase.from('weekly_tasks').select('id').eq('user_id', user.id).eq('week_start', weekStartStr).limit(1),
   ])
-  const hasReview = !!reviewRes.data
+  // A row with only an energy score (from the Goals page pulse) isn't a full review.
+  const hasReview = !!(reviewRes.data && (reviewRes.data.shipped || reviewRes.data.ai_summary))
   const hasTasks = !!(taskRes.data?.length)
   if (hasReview && hasTasks) return
 
@@ -278,6 +280,47 @@ async function generateHydrationReminder(user) {
   }], { onConflict: 'user_id,type,source_id', ignoreDuplicates: true })
 }
 
+// Flags this quarter's goals that haven't moved for STALL_DAYS, once a week per goal.
+async function generateStallAlerts(user) {
+  const now = new Date()
+  const year = now.getFullYear()
+  const quarter = getQuarterFromDate(now)
+  const { data: goals } = await supabase
+    .from('goals')
+    .select('id, primary_goal, quarter, year, tracking_type, metric_current, metric_target, minimum_action, last_progress_at, updated_at, created_at')
+    .eq('user_id', user.id).eq('year', year).eq('quarter', quarter)
+  if (!goals?.length) return
+  const { data: ms } = await supabase
+    .from('milestones').select('goal_id, complete')
+    .eq('user_id', user.id).in('goal_id', goals.map(g => g.id))
+
+  const weekStartStr = format(startOfWeek(now, { weekStartsOn: 1 }), 'yyyy-MM-dd')
+  const rows = []
+  for (const g of goals) {
+    const own = (ms || []).filter(m => m.goal_id === g.id)
+    const target = Number(g.metric_target ?? 0)
+    const pct = g.tracking_type === 'metric'
+      ? (target > 0 ? Math.round((Number(g.metric_current ?? 0) / target) * 100) : 0)
+      : (own.length ? Math.round((own.filter(m => m.complete).length / own.length) * 100) : 0)
+    const days = stalledDays(g, pct, now)
+    if (days == null) continue
+    const weeks = Math.floor(days / 7)
+    rows.push({
+      user_id: user.id,
+      type: 'goal_stalled',
+      title: `“${g.primary_goal}” hasn’t moved in ${weeks} week${weeks === 1 ? '' : 's'}`,
+      body: g.minimum_action
+        ? `Do the low-energy minimum this week: ${g.minimum_action}`
+        : 'Pick the smallest next step and do it this week — or decide to drop it.',
+      link: '/goals',
+      source_id: `${g.id}:${weekStartStr}`,
+    })
+  }
+  if (rows.length) {
+    await supabase.from('notifications').upsert(rows, { onConflict: 'user_id,type,source_id', ignoreDuplicates: true })
+  }
+}
+
 export function useNotifications() {
   const { user } = useAuth()
   const [notifications, setNotifications] = useState([])
@@ -306,6 +349,7 @@ export function useNotifications() {
           generateStreakWarnings(user),
           generateRoutineReminders(user),
           generateHydrationReminder(user),
+          generateStallAlerts(user),
         ])
       }
       await load(user)

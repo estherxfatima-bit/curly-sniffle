@@ -1,11 +1,12 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../hooks/useAuth'
-import { GOAL_CATEGORIES, QUARTERS, getCurrentQuarter, priorityRank, priorityFilterOptions, PRIORITY_COLORS } from '../lib/constants'
-import { Plus, ChevronDown, ChevronRight } from 'lucide-react'
+import { GOAL_CATEGORIES, QUARTERS, getCurrentQuarter, priorityRank, priorityFilterOptions, PRIORITY_COLORS, MUST_DO_LIMIT, stalledDays } from '../lib/constants'
+import { Plus, ChevronDown, ChevronRight, Star } from 'lucide-react'
 import QuarterlyWins from '../components/goals/QuarterlyWins'
 import GoalCard from '../components/goals/GoalCard'
 import GoalModal from '../components/goals/GoalModal'
+import WeeklyPulse from '../components/goals/WeeklyPulse'
 
 const CATEGORY_COLORS = {
   Career:    'var(--career)',
@@ -95,15 +96,27 @@ export default function GoalsPage() {
     setGoals(prev => prev.map(g => g.id === id ? { ...g, [field]: value } : g))
   }
 
+  // Records that a goal moved forward, so stall alerts reset.
+  async function touchGoalProgress(goalId) {
+    if (!goalId) return
+    const last_progress_at = new Date().toISOString()
+    await supabase.from('goals').update({ last_progress_at }).eq('id', goalId)
+    setGoals(prev => prev.map(g => g.id === goalId ? { ...g, last_progress_at } : g))
+  }
+
+  function goalIdForMilestone(milestoneId) {
+    return milestones.find(m => m.id === milestoneId)?.goal_id
+  }
+
   async function updateMetricCurrent(goal) {
     const input = window.prompt('Current value:', goal.metric_current ?? '0')
     if (input == null) return
     const value = Number(input)
     if (Number.isNaN(value)) return
     const updated_at = new Date().toISOString()
-    const { error } = await supabase.from('goals').update({ metric_current: value, updated_at }).eq('id', goal.id)
+    const { error } = await supabase.from('goals').update({ metric_current: value, updated_at, last_progress_at: updated_at }).eq('id', goal.id)
     if (error) { alert(`Couldn't update metric: ${error.message}`); return }
-    setGoals(prev => prev.map(g => g.id === goal.id ? { ...g, metric_current: value, updated_at } : g))
+    setGoals(prev => prev.map(g => g.id === goal.id ? { ...g, metric_current: value, updated_at, last_progress_at: updated_at } : g))
   }
 
   async function addMilestone(goalId, title, targetDate) {
@@ -120,6 +133,40 @@ export default function GoalsPage() {
     const { error } = await supabase.from('milestones').update({ complete: !milestone.complete }).eq('id', milestone.id)
     if (error) { alert(`Couldn't update milestone: ${error.message}`); return }
     setMilestones(prev => prev.map(m => m.id === milestone.id ? { ...m, complete: !milestone.complete } : m))
+    if (!milestone.complete) touchGoalProgress(milestone.goal_id)
+  }
+
+  // Inline edit of a milestone's title or target date.
+  async function updateMilestone(id, fields) {
+    const patch = {}
+    if ('title' in fields) {
+      const title = (fields.title || '').trim()
+      if (!title) return
+      patch.title = title
+    }
+    if ('target_date' in fields) patch.target_date = fields.target_date || null
+    if (!Object.keys(patch).length) return
+    const { error } = await supabase.from('milestones').update(patch).eq('id', id)
+    if (error) { alert(`Couldn't update milestone: ${error.message}`); return }
+    setMilestones(prev => prev.map(m => m.id === id ? { ...m, ...patch } : m))
+  }
+
+  // Must-dos: at most MUST_DO_LIMIT per quarter, across all of that quarter's goals.
+  function mustDosFor(year, quarter) {
+    const goalIds = new Set(goals.filter(g => g.year === year && g.quarter === quarter).map(g => g.id))
+    return milestones.filter(m => m.is_must_do && goalIds.has(m.goal_id))
+  }
+
+  async function toggleMustDo(milestone) {
+    const goal = goals.find(g => g.id === milestone.goal_id)
+    const next = !milestone.is_must_do
+    if (next && goal && mustDosFor(goal.year, goal.quarter).length >= MUST_DO_LIMIT) {
+      alert(`You already have ${MUST_DO_LIMIT} must-dos for ${goal.quarter} ${goal.year}. Unstar one first — the point is that only a few things are essential.`)
+      return
+    }
+    const { error } = await supabase.from('milestones').update({ is_must_do: next }).eq('id', milestone.id)
+    if (error) { alert(`Couldn't update milestone: ${error.message}`); return }
+    setMilestones(prev => prev.map(m => m.id === milestone.id ? { ...m, is_must_do: next } : m))
   }
 
   async function deleteMilestone(id) {
@@ -144,6 +191,7 @@ export default function GoalsPage() {
     const { error } = await supabase.from('milestone_tasks').update({ complete: !task.complete }).eq('id', task.id)
     if (error) { alert(`Couldn't update task: ${error.message}`); return }
     setMilestoneTasks(prev => prev.map(t => t.id === task.id ? { ...t, complete: !task.complete } : t))
+    if (!task.complete) touchGoalProgress(goalIdForMilestone(task.milestone_id))
   }
 
   async function deleteMilestoneTask(id) {
@@ -252,6 +300,8 @@ export default function GoalsPage() {
         ))}
       </div>
 
+      <WeeklyPulse />
+
       {loading ? (
         <p style={{ textAlign: 'center', padding: 40, color: 'var(--text-3)' }}>Loading…</p>
       ) : (
@@ -345,6 +395,19 @@ export default function GoalsPage() {
                               <h3 style={{ fontSize: '0.95rem' }}>{q} {year}</h3>
                             </div>
                             <div className="flex items-center gap-2">
+                              {(() => {
+                                const must = mustDosFor(year, q)
+                                if (!must.length) return null
+                                const mustDone = must.filter(m => m.complete).length
+                                return (
+                                  <span
+                                    title={`Must-dos: ${must.map(m => `${m.complete ? '✓' : '○'} ${m.title}`).join(' · ')}`}
+                                    style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontFamily: 'var(--font-mono)', fontSize: 10, color: mustDone === must.length ? 'var(--success)' : 'var(--warning)' }}
+                                  >
+                                    <Star size={10} fill="currentColor" /> {mustDone}/{must.length} must-dos
+                                  </span>
+                                )
+                              })()}
                               <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10, color: 'var(--text-3)' }}>{qGoals.length} goal{qGoals.length === 1 ? '' : 's'}</span>
                               <button
                                 className="btn-icon btn btn-sm"
@@ -376,8 +439,10 @@ export default function GoalsPage() {
                                             goal={goal}
                                             color={color}
                                             progress={computeProgress(goal)}
+                                            stalledDays={stalledDays(goal, computeProgress(goal).pct)}
                                             milestones={milestonesFor(goal.id)}
                                             parentGoal={goals.find(g => g.id === goal.parent_goal_id)}
+                                            onToggleMustDo={toggleMustDo}
                                             onEdit={g => { setEditing(g); setCreateCtx(null); setShowModal(true) }}
                                             onDelete={deleteGoal}
                                             onUpdateMetric={updateMetricCurrent}
@@ -420,6 +485,8 @@ export default function GoalsPage() {
           onAddMilestone={(title, date) => addMilestone(editing.id, title, date)}
           onToggleMilestone={toggleMilestone}
           onDeleteMilestone={deleteMilestone}
+          onUpdateMilestone={updateMilestone}
+          onToggleMustDo={toggleMustDo}
           onAddMilestoneTask={addMilestoneTask}
           onToggleMilestoneTask={toggleMilestoneTask}
           onDeleteMilestoneTask={deleteMilestoneTask}

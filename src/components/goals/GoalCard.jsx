@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { format } from 'date-fns'
-import { Edit2, Trash2, Lock, Unlock, Check, Circle, ChevronRight, ChevronDown, Plus, Link2 } from 'lucide-react'
+import { Edit2, Trash2, Lock, Unlock, Check, Circle, ChevronRight, ChevronDown, Plus, Link2, Star, AlertTriangle, BatteryLow } from 'lucide-react'
 import ArcRing from '../ui/ArcRing'
 import PriorityDot from '../shared/PriorityDot'
 import { PRIORITY_COLORS, TRACKING_TYPE_LABELS } from '../../lib/constants'
@@ -29,8 +29,10 @@ function fmtNum(n) {
 // theme sub-goal percentages) — this component is presentational.
 export default function GoalCard({
   goal, color, progress, milestones = [], subGoals = [], linkableQuarterlyGoals = [], parentGoal,
+  stalledDays = null,
   onEdit, onDelete, onUpdatePriority, onTogglePrivate, onUpdateMetric,
   onToggleMilestone, onAddMilestoneTask, onToggleMilestoneTask, onDeleteMilestoneTask,
+  onToggleMustDo,
   onLinkQuarterlyGoal,
   readOnly = false,
 }) {
@@ -82,6 +84,17 @@ export default function GoalCard({
               </span>
             )}
           </div>
+          {stalledDays != null && (
+            <div
+              className="flex items-center gap-1 mt-1"
+              title="No milestone or task has been ticked on this goal for 3+ weeks."
+              style={{ fontSize: 11, color: 'var(--warning)', fontWeight: 500 }}
+            >
+              <AlertTriangle size={11} />
+              Stalled — no progress for {stalledDays >= 14 ? `${Math.floor(stalledDays / 7)} weeks` : `${stalledDays} days`}.
+              {goal.minimum_action ? ' Try the minimum below.' : ' What’s the smallest next step?'}
+            </div>
+          )}
         </div>
         <div className="flex items-center gap-1" style={{ flexShrink: 0 }}>
           {isTheme ? (
@@ -131,6 +144,16 @@ export default function GoalCard({
         </div>
       )}
 
+      {goal.minimum_action && (
+        <div className="flex items-start gap-2" style={{ marginBottom: 12, padding: '6px 10px', borderRadius: 8, border: '1px dashed var(--border)' }}>
+          <BatteryLow size={13} style={{ color: 'var(--text-3)', marginTop: 1, flexShrink: 0 }} />
+          <p style={{ fontSize: 12, color: 'var(--text-2)', lineHeight: 1.4 }}>
+            <span className="mono" style={{ fontSize: 9, color: 'var(--text-3)', marginRight: 6 }}>LOW-ENERGY MINIMUM</span>
+            {goal.minimum_action}
+          </p>
+        </div>
+      )}
+
       {isMetric && (
         <MetricBody goal={goal} progress={progress} color={color} readOnly={readOnly} onUpdateMetric={onUpdateMetric} />
       )}
@@ -158,7 +181,19 @@ export default function GoalCard({
                       >
                         {m.complete ? <Check size={13} color="var(--success)" /> : (isOpen ? <ChevronDown size={13} color="var(--text-3)" /> : <ChevronRight size={13} color="var(--text-3)" />)}
                       </button>
-                      <span style={{ fontSize: 13, flex: 1, color: m.complete ? 'var(--text-3)' : 'var(--text-2)', textDecoration: m.complete ? 'line-through' : 'none' }}>{m.title}</span>
+                      <span style={{ fontSize: 13, flex: 1, color: m.complete ? 'var(--text-3)' : 'var(--text-2)', textDecoration: m.complete ? 'line-through' : 'none', fontWeight: m.is_must_do && !m.complete ? 600 : 400 }}>{m.title}</span>
+                      {m.target_date && (
+                        <span style={{ fontFamily: 'var(--font-mono)', fontSize: 9, color: 'var(--text-3)' }}>{format(new Date(`${m.target_date}T00:00:00`), 'd MMM')}</span>
+                      )}
+                      {(m.is_must_do || (!readOnly && onToggleMustDo)) && (
+                        <button
+                          onClick={e => { e.stopPropagation(); !readOnly && onToggleMustDo?.(m) }}
+                          title={m.is_must_do ? 'Must-do this quarter (click to unstar)' : 'Mark as a must-do this quarter'}
+                          style={{ background: 'none', border: 'none', padding: 0, cursor: readOnly ? 'default' : 'pointer', display: 'flex', opacity: m.is_must_do ? 1 : 0.35 }}
+                        >
+                          <Star size={12} color={m.is_must_do ? 'var(--warning)' : 'var(--text-3)'} fill={m.is_must_do ? 'var(--warning)' : 'none'} />
+                        </button>
+                      )}
                       <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10, color: 'var(--text-3)' }}>{taskDone}/{tasks.length}</span>
                     </div>
                     {isOpen && (

@@ -4,11 +4,51 @@ import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../hooks/useAuth'
 import { GOAL_CATEGORIES, GOAL_TIMEFRAMES, getCurrentQuarter, PRIORITY_LEVELS, PRIORITY_LABELS, QUARTERLY_TRACKING_TYPES, YEARLY_TRACKING_TYPES, TRACKING_TYPE_LABELS } from '../../lib/constants'
 import useLockBodyScroll from '../../hooks/useLockBodyScroll'
-import { X, Plus, Trash2, Check, Circle } from 'lucide-react'
+import { X, Plus, Trash2, Check, Circle, Star } from 'lucide-react'
+
+// One milestone row whose title and date can be edited in place.
+// Saves on blur or Enter; Escape reverts.
+function EditableMilestone({ milestone, onUpdate }) {
+  const [title, setTitle] = useState(milestone.title)
+  const [date, setDate] = useState(milestone.target_date || '')
+
+  function commitTitle() {
+    const t = title.trim()
+    if (!t) { setTitle(milestone.title); return }
+    if (t !== milestone.title) onUpdate(milestone.id, { title: t })
+  }
+
+  return (
+    <>
+      <input
+        value={title}
+        onChange={e => setTitle(e.target.value)}
+        onBlur={e => { e.currentTarget.style.borderColor = 'transparent'; commitTitle() }}
+        onKeyDown={e => {
+          if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur() }
+          if (e.key === 'Escape') { setTitle(milestone.title); e.currentTarget.blur() }
+        }}
+        aria-label="Milestone title"
+        style={{
+          flex: 1, minWidth: 0, fontSize: 12, padding: '2px 6px', border: '1px solid transparent', background: 'transparent',
+          color: milestone.complete ? 'var(--text-3)' : 'var(--text-2)', textDecoration: milestone.complete ? 'line-through' : 'none',
+        }}
+        onFocus={e => { e.currentTarget.style.borderColor = 'var(--border)' }}
+      />
+      <input
+        type="date"
+        value={date}
+        onChange={e => { setDate(e.target.value); onUpdate(milestone.id, { target_date: e.target.value }) }}
+        aria-label="Milestone target date"
+        style={{ fontSize: 11, padding: '2px 4px', width: 'auto' }}
+      />
+    </>
+  )
+}
 
 export default function GoalModal({
   goal, defaults, goals, onClose, onSave,
-  milestones = [], onAddMilestone, onToggleMilestone, onDeleteMilestone,
+  milestones = [], onAddMilestone, onToggleMilestone, onDeleteMilestone, onUpdateMilestone, onToggleMustDo,
   onAddMilestoneTask, onToggleMilestoneTask, onDeleteMilestoneTask,
 }) {
   useLockBodyScroll()
@@ -23,6 +63,7 @@ export default function GoalModal({
     description: goal?.description || '',
     key_actions: goal?.key_actions || '',
     success_metrics: goal?.success_metrics || '',
+    minimum_action: goal?.minimum_action || '',
     quarter: goal?.quarter || defaults?.quarter || getCurrentQuarter(),
     year: goal?.year || defaults?.year || new Date().getFullYear(),
     parent_goal_id: goal?.parent_goal_id || '',
@@ -64,6 +105,7 @@ export default function GoalModal({
       description: form.description || null,
       key_actions: form.key_actions,
       success_metrics: form.success_metrics,
+      minimum_action: form.minimum_action.trim() || null,
       quarter: form.quarter,
       year: Number(form.year),
       level,
@@ -153,6 +195,10 @@ export default function GoalModal({
           <label>Done when</label>
           <textarea value={form.success_metrics} onChange={e => set('success_metrics', e.target.value)} placeholder="How will you know you've achieved this? (descriptive only — doesn't drive progress)" style={{ minHeight: 50 }} />
         </div>
+        <div className="form-group">
+          <label>Low-energy minimum <span style={{ fontWeight: 400, color: 'var(--text-3)', fontSize: 11 }}>(the smallest version that still counts on a hard week)</span></label>
+          <input value={form.minimum_action} onChange={e => set('minimum_action', e.target.value)} placeholder="e.g. One post a week · one 30-minute edit session" />
+        </div>
 
         <div className="form-group">
           <label>Tracking</label>
@@ -213,8 +259,22 @@ export default function GoalModal({
                           >
                             {m.complete ? <Check size={12} color="var(--success)" /> : <Circle size={11} color="var(--text-3)" />}
                           </button>
-                          <span style={{ flex: 1, fontSize: 12, color: m.complete ? 'var(--text-3)' : 'var(--text-2)', textDecoration: m.complete ? 'line-through' : 'none' }}>{m.title}</span>
-                          <button className="btn-icon btn btn-sm" onClick={() => onDeleteMilestone(m.id)}><Trash2 size={12} /></button>
+                          {onUpdateMilestone ? (
+                            <EditableMilestone milestone={m} onUpdate={onUpdateMilestone} />
+                          ) : (
+                            <span style={{ flex: 1, fontSize: 12, color: m.complete ? 'var(--text-3)' : 'var(--text-2)', textDecoration: m.complete ? 'line-through' : 'none' }}>{m.title}</span>
+                          )}
+                          {onToggleMustDo && (
+                            <button
+                              type="button"
+                              className="btn-icon btn btn-sm"
+                              onClick={() => onToggleMustDo(m)}
+                              title={m.is_must_do ? 'Must-do this quarter (click to unstar)' : 'Mark as a must-do this quarter'}
+                            >
+                              <Star size={12} color={m.is_must_do ? 'var(--warning)' : 'var(--text-3)'} fill={m.is_must_do ? 'var(--warning)' : 'none'} />
+                            </button>
+                          )}
+                          <button className="btn-icon btn btn-sm" title="Delete milestone" onClick={() => onDeleteMilestone(m.id)}><Trash2 size={12} /></button>
                         </div>
                         {(m.tasks || []).length > 0 && (
                           <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 6, paddingLeft: 18 }}>
