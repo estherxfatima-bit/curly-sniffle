@@ -9,13 +9,14 @@ import ArcRing from '../components/ui/ArcRing'
 import BudgetRing from '../components/finance/BudgetRing'
 import QuickAddFab from '../components/finance/QuickAddFab'
 import SpendingReminderBanner from '../components/finance/SpendingReminderBanner'
+import StatementImport from '../components/finance/StatementImport'
 import { SortableCard, DraggableCardList } from '../components/dashboard/DraggableCard'
 import AddWidgetMenu from '../components/dashboard/AddWidgetMenu'
 import { VARIABLE_CATS, CAT_COLORS, CAT_EMOJI, toMonthly, sanitizeAmountInput, shouldShowSpendingReminder, isReminderDismissedToday, dismissReminderToday } from '../lib/financeUtils'
 import PeriodNav from '../components/ui/PeriodNav'
 import { getCurrentPeriodBounds, getTrailingBounds } from '../lib/periodNav'
 import useLockBodyScroll from '../hooks/useLockBodyScroll'
-import { Plus, Trash2, Sparkles, Pencil, Check as CheckIcon, X as XIcon, AlertCircle } from 'lucide-react'
+import { Plus, Trash2, Sparkles, Pencil, Check as CheckIcon, X as XIcon, AlertCircle, Upload } from 'lucide-react'
 
 const TAX_RATE = 0.25 // 25% tax pot estimate for self-employed
 
@@ -137,6 +138,11 @@ export default function FinancePage() {
   // Category filter for variable expenses list
   const [filterCat, setFilterCat] = useState(null)
 
+  // Bank statement import
+  const [showImport, setShowImport] = useState(false)
+  const [categoryRules, setCategoryRules] = useState([])
+  const [importedHashes, setImportedHashes] = useState(new Set())
+
   // Spending reminder banner
   const [reminderDismissed, setReminderDismissed] = useState(isReminderDismissedToday())
 
@@ -152,7 +158,7 @@ export default function FinancePage() {
 
   async function load() {
     setLoading(true)
-    const [incRes, fixRes, varRes, savRes, budRes, layoutRes, prefRes, debtsRes, savAccRes, invRes, owedRes] = await Promise.all([
+    const [incRes, fixRes, varRes, savRes, budRes, layoutRes, prefRes, debtsRes, savAccRes, invRes, owedRes, rulesRes] = await Promise.all([
       supabase.from('income_sources').select('*').eq('user_id', user.id).order('created_at'),
       supabase.from('fixed_expenses').select('*').eq('user_id', user.id).order('created_at'),
       supabase.from('variable_expenses').select('*').eq('user_id', user.id).order('date', { ascending: false }),
@@ -164,12 +170,15 @@ export default function FinancePage() {
       supabase.from('savings_accounts').select('*').eq('user_id', user.id).order('created_at'),
       supabase.from('investments').select('*').eq('user_id', user.id).order('created_at'),
       supabase.from('money_owed').select('*').eq('user_id', user.id).order('date', { ascending: false }),
+      supabase.from('expense_category_rules').select('keyword, category').eq('user_id', user.id),
     ])
     setIncome(incRes.data || [])
     setFixed(fixRes.data || [])
     setVariable(varRes.data || [])
     setSavings(savRes.data || [])
     setBudgets(budRes.data || [])
+    setCategoryRules(rulesRes.data || [])
+    setImportedHashes(new Set((varRes.data || []).map(v => v.import_hash).filter(Boolean)))
     setCardOrder(normalizeOrder(layoutRes.data?.card_order))
     setHiddenCats(prefRes.data?.hidden_budget_categories || [])
     setDebts(debtsRes.data || [])
@@ -223,6 +232,32 @@ export default function FinancePage() {
       user_id: user.id, name, amount, category, date: format(new Date(), 'yyyy-MM-dd'),
     }).select().single()
     setVariable(prev => [data, ...prev])
+  }
+
+  // Bulk-insert reviewed statement rows, then save any newly-learned category
+  // rules so the same merchant auto-categorises on the next import.
+  async function importStatementTransactions(rows, newRules) {
+    const payload = rows.map(r => ({
+      user_id: user.id, name: r.description, amount: r.amount,
+      category: r.category, date: r.date, import_hash: r.hash,
+    }))
+    const { data, error } = await supabase.from('variable_expenses').insert(payload).select()
+    if (error) { alert(`Couldn't import: ${error.message}`); return }
+    setVariable(prev => [...(data || []), ...prev])
+    setImportedHashes(prev => new Set([...prev, ...rows.map(r => r.hash)]))
+
+    if (newRules.length) {
+      const { data: savedRules } = await supabase
+        .from('expense_category_rules')
+        .upsert(
+          newRules.map(r => ({ user_id: user.id, keyword: r.keyword, category: r.category })),
+          { onConflict: 'user_id,keyword' }
+        )
+        .select('keyword, category')
+      if (savedRules) {
+        setCategoryRules(prev => [...prev.filter(r => !savedRules.some(s => s.keyword === r.keyword)), ...savedRules])
+      }
+    }
   }
 
   // Log a £0 "no spend" entry for today so the spending reminder doesn't nag and the day is on record.
@@ -1474,16 +1509,30 @@ export default function FinancePage() {
             <h1>Finance</h1>
             <p>Monthly overview — income, expenses, budgets, and tax pot</p>
           </div>
-          <button
-            className={`btn btn-sm ${editing ? 'btn-finance' : 'btn-ghost'}`}
-            style={editing ? { color: '#fff' } : {}}
-            onClick={() => setEditing(v => !v)}
-          >
-            {editing ? <><CheckIcon size={13} /> Done</> : <><Pencil size={13} /> Edit layout</>}
-          </button>
+          <div className="flex items-center gap-2" style={{ flexShrink: 0 }}>
+            <button className="btn btn-sm btn-ghost" onClick={() => setShowImport(true)}>
+              <Upload size={13} /> Import statement
+            </button>
+            <button
+              className={`btn btn-sm ${editing ? 'btn-finance' : 'btn-ghost'}`}
+              style={editing ? { color: '#fff' } : {}}
+              onClick={() => setEditing(v => !v)}
+            >
+              {editing ? <><CheckIcon size={13} /> Done</> : <><Pencil size={13} /> Edit layout</>}
+            </button>
+          </div>
         </div>
         <div className="page-header-decoration" style={{ color: 'var(--finance)' }}><FinanceDecoration /></div>
       </div>
+
+      {showImport && (
+        <StatementImport
+          rules={categoryRules}
+          existingHashes={importedHashes}
+          onImport={importStatementTransactions}
+          onClose={() => setShowImport(false)}
+        />
+      )}
 
       {/* Spending reminder banner */}
       {reminderDays !== false && !reminderDismissed && (

@@ -86,3 +86,147 @@ export function isReminderDismissedToday() {
 export function dismissReminderToday() {
   try { localStorage.setItem(DISMISS_KEY, new Date().toISOString().slice(0, 10)) } catch { /* ignore */ }
 }
+
+// ── Bank statement import ─────────────────────────────────────────
+// Parses a CSV export from a UK bank (Monzo, Starling, Natwest, Lloyds,
+// Barclays and similar all use some variant of Date/Description/Amount or
+// Date/Description/Debit/Credit) into a flat list of candidate transactions.
+// Column names and formats vary by bank, so this detects columns by header
+// keyword rather than fixed position, and tries a few date formats.
+
+const HEADER_KEYWORDS = {
+  date: ['transaction date', 'posting date', 'date'],
+  description: ['description', 'counter party', 'merchant', 'name', 'narrative', 'details', 'reference'],
+  amount: ['amount (gbp)', 'amount', 'value'],
+  debit: ['debit amount', 'money out', 'paid out', 'debit', 'withdrawal'],
+  credit: ['credit amount', 'money in', 'paid in', 'credit', 'deposit'],
+}
+
+function splitCsvLine(line) {
+  const cells = []
+  let cur = ''
+  let inQuotes = false
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i]
+    if (ch === '"') {
+      if (inQuotes && line[i + 1] === '"') { cur += '"'; i++ }
+      else inQuotes = !inQuotes
+    } else if (ch === ',' && !inQuotes) {
+      cells.push(cur); cur = ''
+    } else {
+      cur += ch
+    }
+  }
+  cells.push(cur)
+  return cells.map(c => c.trim())
+}
+
+function findColumn(headers, keywords) {
+  const lower = headers.map(h => h.toLowerCase().trim())
+  for (const kw of keywords) {
+    const idx = lower.findIndex(h => h === kw)
+    if (idx !== -1) return idx
+  }
+  for (const kw of keywords) {
+    const idx = lower.findIndex(h => h.includes(kw))
+    if (idx !== -1) return idx
+  }
+  return -1
+}
+
+const DATE_FORMATS = [
+  /^(\d{4})-(\d{2})-(\d{2})$/,                 // yyyy-MM-dd
+  /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/,           // dd/MM/yyyy (UK)
+  /^(\d{1,2})-(\d{1,2})-(\d{4})$/,             // dd-MM-yyyy
+]
+
+function parseStatementDate(raw) {
+  const s = (raw || '').trim()
+  let m = s.match(DATE_FORMATS[0])
+  if (m) return `${m[1]}-${m[2]}-${m[3]}`
+  m = s.match(DATE_FORMATS[1]) || s.match(DATE_FORMATS[2])
+  if (m) {
+    const [, dd, mm, yyyy] = m
+    return `${yyyy}-${mm.padStart(2, '0')}-${dd.padStart(2, '0')}`
+  }
+  return null
+}
+
+function parseMoney(raw) {
+  if (raw == null || raw === '') return null
+  const cleaned = String(raw).replace(/[£$,\s]/g, '')
+  if (cleaned === '' || cleaned === '-') return null
+  const n = parseFloat(cleaned)
+  return Number.isNaN(n) ? null : n
+}
+
+// Returns { transactions, error }. Each transaction:
+// { date, description, amount (always positive), isExpense, included }
+export function parseStatementCSV(text) {
+  const lines = text.split(/\r?\n/).filter(l => l.trim() !== '')
+  if (lines.length < 2) return { transactions: [], error: 'No transactions found in this file.' }
+
+  const headers = splitCsvLine(lines[0])
+  const col = {
+    date: findColumn(headers, HEADER_KEYWORDS.date),
+    description: findColumn(headers, HEADER_KEYWORDS.description),
+    amount: findColumn(headers, HEADER_KEYWORDS.amount),
+    debit: findColumn(headers, HEADER_KEYWORDS.debit),
+    credit: findColumn(headers, HEADER_KEYWORDS.credit),
+  }
+  if (col.date === -1 || col.description === -1 || (col.amount === -1 && col.debit === -1)) {
+    return { transactions: [], error: "Couldn't recognise the columns in this file — expected a Date, Description and Amount (or Debit/Credit) column." }
+  }
+
+  const transactions = []
+  for (let i = 1; i < lines.length; i++) {
+    const cells = splitCsvLine(lines[i])
+    const date = parseStatementDate(cells[col.date])
+    const description = (cells[col.description] || '').trim()
+    if (!date || !description) continue
+
+    let amount = null
+    let isExpense = true
+    if (col.debit !== -1 || col.credit !== -1) {
+      const debit = col.debit !== -1 ? parseMoney(cells[col.debit]) : null
+      const credit = col.credit !== -1 ? parseMoney(cells[col.credit]) : null
+      if (debit != null && debit > 0) { amount = debit; isExpense = true }
+      else if (credit != null && credit > 0) { amount = credit; isExpense = false }
+    } else {
+      const raw = parseMoney(cells[col.amount])
+      if (raw != null) { amount = Math.abs(raw); isExpense = raw < 0 }
+    }
+    if (amount == null || amount <= 0) continue
+
+    transactions.push({ date, description, amount, isExpense, included: isExpense })
+  }
+  if (transactions.length === 0) return { transactions: [], error: "No valid transaction rows found — check this is a transaction export, not a balance summary." }
+  return { transactions, error: null }
+}
+
+// A stable fingerprint for a transaction, used to skip re-importing the same
+// line from an overlapping statement export.
+export function statementTxnHash(date, amount, description) {
+  return `${date}|${amount.toFixed(2)}|${description.toLowerCase().trim().slice(0, 60)}`
+}
+
+// Normalizes a raw statement description into a merchant keyword: strips
+// reference numbers / dates, uppercases, and keeps the first couple of
+// meaningful words — e.g. "TESCO STORES 3297 LONDON GB" -> "TESCO STORES".
+export function merchantKeyword(description) {
+  const words = description
+    .toUpperCase()
+    .replace(/[^A-Z0-9 ]/g, ' ')
+    .split(/\s+/)
+    .filter(w => w.length >= 3 && !/^\d+$/.test(w))
+  return words.slice(0, 2).join(' ')
+}
+
+// Looks for a learned rule whose keyword appears in this description.
+// `rules` is [{ keyword, category }].
+export function matchCategoryRule(description, rules) {
+  if (!rules?.length) return null
+  const haystack = description.toUpperCase()
+  const hit = rules.find(r => r.keyword && haystack.includes(r.keyword))
+  return hit ? hit.category : null
+}
