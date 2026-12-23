@@ -138,6 +138,11 @@ export default function FinancePage() {
   // Category filter for variable expenses list
   const [filterCat, setFilterCat] = useState(null)
 
+  // Accounts & monthly setup — collapsed by default to cut down the amount
+  // shown on page load (income/fixed/savings/debts/investments are things
+  // you set up once and revisit occasionally, not a daily glance).
+  const [showAccounts, setShowAccounts] = useState(false)
+
   // Bank statement import
   const [showImport, setShowImport] = useState(false)
   const [categoryRules, setCategoryRules] = useState([])
@@ -1606,8 +1611,24 @@ export default function FinancePage() {
         </div>
       )}
 
-      {/* Income, fixed expenses & savings — always monthly, only shown in the Monthly view */}
+      {/* Accounts & monthly setup — collapsed by default. This is detail you check
+          occasionally (income, debts, savings, net worth), not the quick "how much
+          have I got left" glance most visits to Finance are for. */}
       {activeView === 'monthly' && (
+        <div className="card mb-6" style={{ padding: '14px 18px' }}>
+          <button
+            onClick={() => setShowAccounts(v => !v)}
+            style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'none', padding: 0 }}
+          >
+            <span style={{ fontSize: 13, fontWeight: 600 }}>Accounts &amp; monthly setup</span>
+            <span className="mono" style={{ fontSize: 11, color: 'var(--text-3)' }}>
+              {showAccounts ? '▾ hide' : '▸ show — income, debts, savings, net worth'}
+            </span>
+          </button>
+        </div>
+      )}
+
+      {activeView === 'monthly' && showAccounts && (
         <div className="mb-6" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 16 }}>
           {incomeCard}
           {fixedCard}
@@ -1616,8 +1637,8 @@ export default function FinancePage() {
         </div>
       )}
 
-      {/* Net Worth section — Monthly view only */}
-      {activeView === 'monthly' && (() => {
+      {/* Net Worth section — Monthly view only, inside "Accounts & monthly setup" */}
+      {activeView === 'monthly' && showAccounts && (() => {
         const DEBT_CATS = ['Credit Card', 'Loan', 'Overdraft', 'Borrowing', 'Other']
         const INV_TYPES = ['ISA', 'Pension', 'Stocks', 'Other']
         return (
