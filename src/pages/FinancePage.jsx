@@ -45,6 +45,31 @@ function normalizeOrder(order) {
   return order.map(item => typeof item === 'string' ? { id: item, size: 'wide' } : item)
 }
 
+// Wraps an "add new" form so it's hidden behind a button until needed —
+// these are rarely-used actions (set up once, revisit occasionally) that
+// don't need to be permanently visible under every list.
+function AddFormToggle({ label, open, onToggle, children }) {
+  if (!open) {
+    return (
+      <button
+        className="btn btn-sm btn-ghost w-full"
+        style={{ justifyContent: 'center', borderTop: '1px solid var(--border)', borderRadius: 0, marginTop: 4, paddingTop: 12 }}
+        onClick={onToggle}
+      >
+        <Plus size={12} /> {label}
+      </button>
+    )
+  }
+  return (
+    <div style={{ borderTop: '1px solid var(--border)', paddingTop: 12 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        {children}
+      </div>
+      <button className="btn btn-xs btn-ghost" style={{ marginTop: 6 }} onClick={onToggle}>Cancel</button>
+    </div>
+  )
+}
+
 function FinanceDecoration() {
   return (
     <svg width="100" height="70" viewBox="0 0 100 70" fill="none">
@@ -142,6 +167,16 @@ export default function FinancePage() {
   // shown on page load (income/fixed/savings/debts/investments are things
   // you set up once and revisit occasionally, not a daily glance).
   const [showAccounts, setShowAccounts] = useState(false)
+
+  // "Add new" forms are hidden behind a button by default — one per list —
+  // since adding a new income source/debt/etc. is rare next to just viewing them.
+  const [showAddIncome, setShowAddIncome] = useState(false)
+  const [showAddFixed, setShowAddFixed] = useState(false)
+  const [showAddSavingsAlloc, setShowAddSavingsAlloc] = useState(false)
+  const [showAddMoneyOwed, setShowAddMoneyOwed] = useState(false)
+  const [showAddDebt, setShowAddDebt] = useState(false)
+  const [showAddSavingsAccount, setShowAddSavingsAccount] = useState(false)
+  const [showAddInvestment, setShowAddInvestment] = useState(false)
 
   // Bank statement import
   const [showImport, setShowImport] = useState(false)
@@ -972,7 +1007,7 @@ export default function FinancePage() {
           )
         ))}
       </div>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, borderTop: '1px solid var(--border)', paddingTop: 12 }}>
+      <AddFormToggle label="Add income" open={showAddIncome} onToggle={() => setShowAddIncome(v => !v)}>
         <input placeholder="Source name" value={newIncome.name} onChange={e => setNewIncome(p => ({ ...p, name: e.target.value }))} style={{ fontSize: 12 }} />
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           <input type="text" inputMode="decimal" placeholder="Amount £" value={newIncome.amount} onChange={e => setNewIncome(p => ({ ...p, amount: sanitizeAmountInput(e.target.value) }))} style={{ fontSize: 14, flex: '1 1 90px', minWidth: 80 }} />
@@ -985,7 +1020,7 @@ export default function FinancePage() {
           Self-employed (tax pot applies)
         </label>
         <button className="btn btn-sm btn-finance" style={{ color: '#fff' }} onClick={addIncome}><Plus size={12} /> Add income</button>
-      </div>
+      </AddFormToggle>
     </div>
   )
 
@@ -1023,7 +1058,7 @@ export default function FinancePage() {
           )
         ))}
       </div>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, borderTop: '1px solid var(--border)', paddingTop: 12 }}>
+      <AddFormToggle label="Add fixed expense" open={showAddFixed} onToggle={() => setShowAddFixed(v => !v)}>
         <input placeholder="Expense name" value={newFixed.name} onChange={e => setNewFixed(p => ({ ...p, name: e.target.value }))} style={{ fontSize: 12 }} />
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           <input type="text" inputMode="decimal" placeholder="Amount £" value={newFixed.amount} onChange={e => setNewFixed(p => ({ ...p, amount: sanitizeAmountInput(e.target.value) }))} style={{ fontSize: 14, flex: '1 1 90px', minWidth: 80 }} />
@@ -1032,7 +1067,7 @@ export default function FinancePage() {
           </select>
         </div>
         <button className="btn btn-sm btn-ghost" onClick={addFixed}><Plus size={12} /> Add fixed expense</button>
-      </div>
+      </AddFormToggle>
     </div>
   )
 
@@ -1109,7 +1144,7 @@ export default function FinancePage() {
           <p style={{ fontSize: 12, color: 'var(--text-3)', fontStyle: 'italic' }}>Nothing allocated yet.</p>
         )}
       </div>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, borderTop: '1px solid var(--border)', paddingTop: 12 }}>
+      <AddFormToggle label="Add allocation" open={showAddSavingsAlloc} onToggle={() => setShowAddSavingsAlloc(v => !v)}>
         <input placeholder="e.g. ISA, pension top-up" value={newSavings.name} onChange={e => setNewSavings(p => ({ ...p, name: e.target.value }))} style={{ fontSize: 12 }} />
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           <input type="text" inputMode="decimal" placeholder="Amount £" value={newSavings.amount} onChange={e => setNewSavings(p => ({ ...p, amount: sanitizeAmountInput(e.target.value) }))} style={{ fontSize: 14, flex: '1 1 90px', minWidth: 80 }} />
@@ -1121,7 +1156,7 @@ export default function FinancePage() {
           </select>
         </div>
         <button className="btn btn-sm btn-ghost" onClick={addSavings}><Plus size={12} /> Add allocation</button>
-      </div>
+      </AddFormToggle>
     </div>
   )
 
@@ -1202,7 +1237,7 @@ export default function FinancePage() {
           <p style={{ fontSize: 12, color: 'var(--text-3)', fontStyle: 'italic' }}>Nobody owes you anything right now.</p>
         )}
       </div>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, borderTop: '1px solid var(--border)', paddingTop: 12 }}>
+      <AddFormToggle label="Add entry" open={showAddMoneyOwed} onToggle={() => setShowAddMoneyOwed(v => !v)}>
         <input placeholder="Who owes you" value={newMoneyOwed.person} onChange={e => setNewMoneyOwed(p => ({ ...p, person: e.target.value }))} style={{ fontSize: 12 }} />
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           <input type="text" inputMode="decimal" placeholder="Amount £" value={newMoneyOwed.amount} onChange={e => setNewMoneyOwed(p => ({ ...p, amount: sanitizeAmountInput(e.target.value) }))} style={{ fontSize: 14, flex: '1 1 90px', minWidth: 80 }} />
@@ -1214,7 +1249,7 @@ export default function FinancePage() {
           <input type="date" value={newMoneyOwed.expected_date || ''} onChange={e => setNewMoneyOwed(p => ({ ...p, expected_date: e.target.value }))} style={{ fontSize: 12, flex: 1 }} />
         </div>
         <button className="btn btn-sm btn-ghost" onClick={addMoneyOwed}><Plus size={12} /> Add entry</button>
-      </div>
+      </AddFormToggle>
     </div>
   )
 
@@ -1782,24 +1817,22 @@ export default function FinancePage() {
                     ))}
                   </div>
                 )}
-                <div style={{ borderTop: '1px solid var(--border)', paddingTop: 10, marginTop: 4 }}>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                    <input placeholder="Debt name" value={newDebt.name} onChange={e => setNewDebt(p => ({ ...p, name: e.target.value }))} style={{ fontSize: 12 }} />
-                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                      <select value={newDebt.category} onChange={e => setNewDebt(p => ({ ...p, category: e.target.value }))} style={{ fontSize: 11, flex: '1 1 100px' }}>
-                        {DEBT_CATS.map(c => <option key={c}>{c}</option>)}
-                      </select>
-                      <input type="text" inputMode="decimal" placeholder="Balance £" value={newDebt.current_balance} onChange={e => setNewDebt(p => ({ ...p, current_balance: sanitizeAmountInput(e.target.value) }))} style={{ fontSize: 12, flex: '1 1 80px', minWidth: 70 }} />
-                    </div>
-                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                      <input type="text" inputMode="decimal" placeholder="Original £ (opt)" value={newDebt.original_balance} onChange={e => setNewDebt(p => ({ ...p, original_balance: sanitizeAmountInput(e.target.value) }))} style={{ fontSize: 11, flex: '1 1 100px', minWidth: 80 }} />
-                      <input type="text" inputMode="decimal" placeholder="Rate % (opt)" value={newDebt.interest_rate} onChange={e => setNewDebt(p => ({ ...p, interest_rate: sanitizeAmountInput(e.target.value) }))} style={{ fontSize: 11, flex: '1 1 70px', minWidth: 60 }} />
-                      <input type="text" inputMode="decimal" placeholder="Min pay £ (opt)" value={newDebt.minimum_payment} onChange={e => setNewDebt(p => ({ ...p, minimum_payment: sanitizeAmountInput(e.target.value) }))} style={{ fontSize: 11, flex: '1 1 90px', minWidth: 70 }} />
-                      <input type="number" min="1" max="31" placeholder="Due day (opt)" value={newDebt.due_day} onChange={e => setNewDebt(p => ({ ...p, due_day: e.target.value }))} style={{ fontSize: 11, flex: '1 1 80px', minWidth: 70 }} />
-                    </div>
-                    <button className="btn btn-sm btn-finance" style={{ color: '#fff' }} onClick={addDebt}><Plus size={12} /> Add debt</button>
+                <AddFormToggle label="Add debt" open={showAddDebt} onToggle={() => setShowAddDebt(v => !v)}>
+                  <input placeholder="Debt name" value={newDebt.name} onChange={e => setNewDebt(p => ({ ...p, name: e.target.value }))} style={{ fontSize: 12 }} />
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                    <select value={newDebt.category} onChange={e => setNewDebt(p => ({ ...p, category: e.target.value }))} style={{ fontSize: 11, flex: '1 1 100px' }}>
+                      {DEBT_CATS.map(c => <option key={c}>{c}</option>)}
+                    </select>
+                    <input type="text" inputMode="decimal" placeholder="Balance £" value={newDebt.current_balance} onChange={e => setNewDebt(p => ({ ...p, current_balance: sanitizeAmountInput(e.target.value) }))} style={{ fontSize: 12, flex: '1 1 80px', minWidth: 70 }} />
                   </div>
-                </div>
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                    <input type="text" inputMode="decimal" placeholder="Original £ (opt)" value={newDebt.original_balance} onChange={e => setNewDebt(p => ({ ...p, original_balance: sanitizeAmountInput(e.target.value) }))} style={{ fontSize: 11, flex: '1 1 100px', minWidth: 80 }} />
+                    <input type="text" inputMode="decimal" placeholder="Rate % (opt)" value={newDebt.interest_rate} onChange={e => setNewDebt(p => ({ ...p, interest_rate: sanitizeAmountInput(e.target.value) }))} style={{ fontSize: 11, flex: '1 1 70px', minWidth: 60 }} />
+                    <input type="text" inputMode="decimal" placeholder="Min pay £ (opt)" value={newDebt.minimum_payment} onChange={e => setNewDebt(p => ({ ...p, minimum_payment: sanitizeAmountInput(e.target.value) }))} style={{ fontSize: 11, flex: '1 1 90px', minWidth: 70 }} />
+                    <input type="number" min="1" max="31" placeholder="Due day (opt)" value={newDebt.due_day} onChange={e => setNewDebt(p => ({ ...p, due_day: e.target.value }))} style={{ fontSize: 11, flex: '1 1 80px', minWidth: 70 }} />
+                  </div>
+                  <button className="btn btn-sm btn-finance" style={{ color: '#fff' }} onClick={addDebt}><Plus size={12} /> Add debt</button>
+                </AddFormToggle>
               </div>
 
               {/* ── Savings ── */}
@@ -1834,17 +1867,15 @@ export default function FinancePage() {
                   )
                 })}
                 {savingsAccounts.length === 0 && <p style={{ fontSize: 12, color: 'var(--text-3)', fontStyle: 'italic', marginBottom: 8 }}>No savings accounts tracked.</p>}
-                <div style={{ borderTop: '1px solid var(--border)', paddingTop: 10, marginTop: 4 }}>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                    <input placeholder="Account name" value={newSavingsAccount.name} onChange={e => setNewSavingsAccount(p => ({ ...p, name: e.target.value }))} style={{ fontSize: 12 }} />
-                    <input type="text" inputMode="decimal" placeholder="Starting balance £" value={newSavingsAccount.current_balance} onChange={e => setNewSavingsAccount(p => ({ ...p, current_balance: sanitizeAmountInput(e.target.value) }))} style={{ fontSize: 12 }} />
-                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                      <input type="text" inputMode="decimal" placeholder="Target £ (opt)" value={newSavingsAccount.target_amount} onChange={e => setNewSavingsAccount(p => ({ ...p, target_amount: sanitizeAmountInput(e.target.value) }))} style={{ fontSize: 11, flex: '1 1 100px', minWidth: 80 }} />
-                      <input type="date" value={newSavingsAccount.target_date} onChange={e => setNewSavingsAccount(p => ({ ...p, target_date: e.target.value }))} style={{ fontSize: 11, flex: '1 1 120px', minWidth: 100 }} />
-                    </div>
-                    <button className="btn btn-sm btn-finance" style={{ color: '#fff' }} onClick={addSavingsAccount}><Plus size={12} /> Add savings pot</button>
+                <AddFormToggle label="Add savings pot" open={showAddSavingsAccount} onToggle={() => setShowAddSavingsAccount(v => !v)}>
+                  <input placeholder="Account name" value={newSavingsAccount.name} onChange={e => setNewSavingsAccount(p => ({ ...p, name: e.target.value }))} style={{ fontSize: 12 }} />
+                  <input type="text" inputMode="decimal" placeholder="Starting balance £" value={newSavingsAccount.current_balance} onChange={e => setNewSavingsAccount(p => ({ ...p, current_balance: sanitizeAmountInput(e.target.value) }))} style={{ fontSize: 12 }} />
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                    <input type="text" inputMode="decimal" placeholder="Target £ (opt)" value={newSavingsAccount.target_amount} onChange={e => setNewSavingsAccount(p => ({ ...p, target_amount: sanitizeAmountInput(e.target.value) }))} style={{ fontSize: 11, flex: '1 1 100px', minWidth: 80 }} />
+                    <input type="date" value={newSavingsAccount.target_date} onChange={e => setNewSavingsAccount(p => ({ ...p, target_date: e.target.value }))} style={{ fontSize: 11, flex: '1 1 120px', minWidth: 100 }} />
                   </div>
-                </div>
+                  <button className="btn btn-sm btn-finance" style={{ color: '#fff' }} onClick={addSavingsAccount}><Plus size={12} /> Add savings pot</button>
+                </AddFormToggle>
               </div>
 
               {/* ── Investments ── */}
@@ -1871,18 +1902,16 @@ export default function FinancePage() {
                   </div>
                 ))}
                 {investments.length === 0 && <p style={{ fontSize: 12, color: 'var(--text-3)', fontStyle: 'italic', marginBottom: 8 }}>No investments tracked.</p>}
-                <div style={{ borderTop: '1px solid var(--border)', paddingTop: 10, marginTop: 4 }}>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                    <input placeholder="Investment name" value={newInvestment.name} onChange={e => setNewInvestment(p => ({ ...p, name: e.target.value }))} style={{ fontSize: 12 }} />
-                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                      <select value={newInvestment.type} onChange={e => setNewInvestment(p => ({ ...p, type: e.target.value }))} style={{ fontSize: 11, flex: '1 1 100px' }}>
-                        {INV_TYPES.map(t => <option key={t}>{t}</option>)}
-                      </select>
-                      <input type="text" inputMode="decimal" placeholder="Starting value £" value={newInvestment.current_value} onChange={e => setNewInvestment(p => ({ ...p, current_value: sanitizeAmountInput(e.target.value) }))} style={{ fontSize: 12, flex: '1 1 100px', minWidth: 80 }} />
-                    </div>
-                    <button className="btn btn-sm btn-finance" style={{ color: '#fff' }} onClick={addInvestment}><Plus size={12} /> Add investment</button>
+                <AddFormToggle label="Add investment" open={showAddInvestment} onToggle={() => setShowAddInvestment(v => !v)}>
+                  <input placeholder="Investment name" value={newInvestment.name} onChange={e => setNewInvestment(p => ({ ...p, name: e.target.value }))} style={{ fontSize: 12 }} />
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                    <select value={newInvestment.type} onChange={e => setNewInvestment(p => ({ ...p, type: e.target.value }))} style={{ fontSize: 11, flex: '1 1 100px' }}>
+                      {INV_TYPES.map(t => <option key={t}>{t}</option>)}
+                    </select>
+                    <input type="text" inputMode="decimal" placeholder="Starting value £" value={newInvestment.current_value} onChange={e => setNewInvestment(p => ({ ...p, current_value: sanitizeAmountInput(e.target.value) }))} style={{ fontSize: 12, flex: '1 1 100px', minWidth: 80 }} />
                   </div>
-                </div>
+                  <button className="btn btn-sm btn-finance" style={{ color: '#fff' }} onClick={addInvestment}><Plus size={12} /> Add investment</button>
+                </AddFormToggle>
               </div>
 
             </div>
