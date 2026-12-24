@@ -7,6 +7,7 @@ import { useAuth } from '../../hooks/useAuth'
 import { useBusinessSpaces } from '../../hooks/useBusinessSpaces'
 import useLockBodyScroll from '../../hooks/useLockBodyScroll'
 import { sendToBusiness } from '../../lib/businessPull'
+import { familyName } from '../../lib/business'
 
 // Turns one of your own to-dos (from="day") or weekly tasks (from="week") into
 // a business task. Yours stays where it is, linked, so either tick finishes both.
@@ -77,7 +78,7 @@ export default function SendToBusiness({ from, source, onSent, onClose }) {
         <label style={field}>Business
           <select value={form.area_id} onChange={e => set({ area_id: e.target.value, project_id: '', owner_id: user.id })}>
             <option value="">Choose one…</option>
-            {areas.map(a => <option key={a.id} value={a.id}>{spaces.length > 1 ? `${spaces.find(s => s.id === a.space_id)?.name}: ` : ''}{a.name}</option>)}
+            {areas.map(a => <option key={a.id} value={a.id}>{a.name}{spaces.length > 1 ? ` (${familyName(spaces.find(s => s.id === a.space_id), user.id)})` : ''}</option>)}
           </select>
         </label>
         {area && projects.some(p => p.space_id === area.space_id) && (

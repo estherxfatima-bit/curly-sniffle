@@ -1,30 +1,44 @@
 import { Link } from 'react-router-dom'
-import { areaStyle, byUrgency, dueState, isPressing, paths, pictureOf } from '../../lib/business'
+import { byUrgency, dueState, isPressing, paths, statusOf } from '../../lib/business'
+import Cover from './Cover'
 import DueLabel from './DueLabel'
 import Health from './Health'
-import Scene from './Scene'
 
-// The way in to each business. One picture each, and only the one thing that matters most.
-export default function Doors({ areas, items }) {
-  return (
-    <div className="business-doors">
-      {areas.map((a, i) => {
-        const open = items.filter(t => t.area_id === a.id && t.kind === 'task' && !t.done).sort(byUrgency)
-        const late = open.filter(t => dueState(t) === 'overdue').length, next = open.find(t => isPressing(t) && dueState(t) !== 'overdue') || open[0]
-        const { color } = areaStyle(a)
-        return (
-          <Link key={a.id} to={paths.area(a.id)} className="business-door" style={{ '--c': color }}>
-            <Scene name={pictureOf(a)} color={color} narrow={i > 0 && areas.length > 2} />
-            <div className="business-door-body">
-              <h2>{a.name}</h2>
-              <Health value={a.health} />
-              <p className="business-clamp">{a.summary || 'No update yet. Go in and say where this is at.'}</p>
-              {next && <p className="business-door-next"><span>Next</span>{next.title}<small><DueLabel item={next} plain /></small></p>}
-              <p className="business-door-count">{open.length} to do{late > 0 && <strong>, {late} overdue</strong>}</p>
-            </div>
+// The way in to each business, grouped by who's in it. What's running gets a
+// title card; what's in the background or still an idea gets a quiet line.
+export default function Doors({ groups, items, onSpace }) {
+  return groups.map(({ space, name, areas }) => {
+    const running = areas.filter(a => statusOf(a) === 'active'), later = areas.filter(a => statusOf(a) !== 'active')
+    return (
+      <section key={space.id} className="business-family" aria-label={name}>
+        <header>
+          <h2>{name}</h2>
+          {groups.length > 1 && <p>{space.members.length > 1 ? `${space.name}. You both see and change everything here.` : 'Private. Nobody else can see these.'}</p>}
+          <Link to="/business/settings" className="business-more" onClick={() => onSpace(space.id)}>Add a business</Link>
+        </header>
+        {running.length > 0 && <div className={`business-doors ${running.length > 1 ? 'many' : ''}`}>{running.map((a, i) => <Door key={a.id} area={a} items={items} big={i === 0 && running.length > 2} />)}</div>}
+        {later.map(a => (
+          <Link key={a.id} to={paths.area(a.id)} className="business-later">
+            <Cover area={a} /><strong>{a.name}</strong><span>{a.summary}</span><Health area={a} />
           </Link>
-        )
-      })}
-    </div>
+        ))}
+      </section>
+    )
+  })
+}
+
+function Door({ area, items, big }) {
+  const open = items.filter(t => t.area_id === area.id && t.kind === 'task' && !t.done).sort(byUrgency)
+  const late = open.filter(t => dueState(t) === 'overdue').length, next = open.find(t => isPressing(t) && dueState(t) !== 'overdue') || open[0]
+  return (
+    <Link to={paths.area(area.id)} className={`business-door ${big ? 'big' : ''}`}>
+      <Cover area={area}><h3>{area.name}</h3></Cover>
+      <div className="business-door-body">
+        <Health area={area} />
+        <p className="business-clamp">{area.summary || 'No update yet. Go in and say where this is at.'}</p>
+        {next && <p className="business-door-next"><strong>Next:</strong> {next.title} <small><DueLabel item={next} plain /></small></p>}
+        <p className="business-door-count">{open.length ? `${open.length} to do` : 'Nothing to do yet'}{late > 0 && <b>, {late} overdue</b>}</p>
+      </div>
+    </Link>
   )
 }

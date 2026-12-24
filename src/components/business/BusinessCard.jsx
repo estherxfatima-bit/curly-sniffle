@@ -23,7 +23,7 @@ export default function BusinessCard({ show = 'pressing' }) {
     let live = true
     Promise.all([
       supabase.from('business_items').select('*').eq('kind', 'task').eq('done', false),
-      supabase.from('business_areas').select('id, name, color, health').order('sort_order'),
+      supabase.from('business_areas').select('*').order('sort_order'),
     ]).then(([i, a]) => { if (live) { setItems(i.data || []); setAreas(a.data || []) } })
     return () => { live = false }
   }, [isMember])
@@ -44,7 +44,7 @@ export default function BusinessCard({ show = 'pressing' }) {
       {items === null ? <p style={{ fontSize: 13 }}>Loading…</p>
         : show === 'each' ? areas.map(a => {
           const open = items.filter(i => i.area_id === a.id), late = open.filter(t => dueState(t) === 'overdue').length
-          return <Link key={a.id} to={paths.area(a.id)} className="business-row"><i className="business-dot" style={{ background: areaStyle(a).color }} /><span>{a.name}<small>{open.length} to do{late > 0 && `, ${late} overdue`}</small></span><Health value={a.health} /></Link>
+          return <Link key={a.id} to={paths.area(a.id)} className="business-row"><i className="business-dot" style={{ background: areaStyle(a).color }} /><span>{a.name}<small>{open.length} to do{late > 0 && `, ${late} overdue`}</small></span><Health area={a} /></Link>
         })
         : list.length === 0 ? <p style={{ fontSize: 13 }}>{show === 'week' ? 'Nothing due in the next 7 days.' : 'Nothing pressing right now.'}</p>
         : <>

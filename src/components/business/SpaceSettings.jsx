@@ -45,8 +45,8 @@ export default function SpaceSettings({ space, areas, onChanged, onNewSpace, onI
     <div className="business-settings">
       {error && <p role="alert" style={{ color: 'var(--danger)', fontSize: 14 }}>{error}</p>}
       <section className="card" aria-label="Businesses">
-        <h3>Businesses in {space.name}</h3>
-        <p style={{ fontSize: 13, margin: '2px 0 8px' }}>Each one has its own name, picture, colour and sections.</p>
+        <h3>Businesses</h3>
+        <p style={{ fontSize: 13, margin: '2px 0 8px' }}>Each one has its own name, cover, colour and sections.</p>
         {areas.map(a => <Link key={a.id} to={paths.area(a.id, 'settings')} className="business-row"><i className="business-dot" style={{ background: areaStyle(a).color }} /><span>{a.name}</span><ChevronRight size={15} /></Link>)}
         <form className="flex gap-2" style={{ marginTop: 12 }} onSubmit={async e => {
           e.preventDefault()

@@ -14,12 +14,24 @@ export const areaStyle = area => COLORS[area?.color] || COLORS.violet
 // colour. Violet is the default already (and would point at itself).
 export const roomVars = area => (area && area.color !== 'violet' ? { '--business': areaStyle(area).color, '--business-tint': areaStyle(area).tint } : {})
 
-export const PICTURES = { home: 'Houses', clean: 'Cleaning', money: 'Money', shop: 'Shop', studio: 'Studio', van: 'Van' }
-export const pictureOf = area => area?.picture || (/clean/i.test(area?.name) ? 'clean' : /airbnb|stay|rent|propert|home|let/i.test(area?.name) ? 'home' : /money|admin|financ/i.test(area?.name) ? 'money' : /film|photo|content|creative|studio/i.test(area?.name) ? 'studio' : 'shop')
+// Active ones lead the front page. The others wait their turn.
+export const AREA_STATUS = {
+  active: { label: 'Active', hint: 'Running now', color: 'var(--success)' },
+  background: { label: 'In the background', hint: 'Slowly, when there is time', color: 'var(--text-3)' },
+  idea: { label: 'An idea', hint: 'Not started', color: 'var(--border-light)' },
+  paused: { label: 'Paused', hint: 'Stopped for now', color: 'var(--text-3)' },
+}
+export const statusOf = area => area?.status || 'active'
 
-// Phase 83 adds a picture to each business and a business to each thought. Until
-// it has run, pictures come from the name and the brain dump is shared.
-export const hasPhase83 = areas => areas.some(a => 'picture' in a)
+// A company is known by who is in it: "With Fatima", or "Just you".
+export const familyName = (space, userId) => {
+  const others = space.members.filter(m => m.user_id !== userId).map(m => m.display_name)
+  return others.length ? `With ${others.join(' and ')}` : 'Just you'
+}
+
+// Phase 83 adds a cover and a status to each business, and a business to each
+// thought. Until it has run, everything counts as active and the brain dump is shared.
+export const hasPhase83 = areas => areas.some(a => 'cover' in a)
 
 // Where things live, so every link agrees.
 export const paths = {

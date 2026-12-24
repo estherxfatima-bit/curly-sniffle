@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { format, addDays, parseISO } from 'date-fns'
 import { ChevronRight, ExternalLink, FileText, Flag, Link2, Pin, Plus } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
-import { areaStyle, byUrgency, dueState, googleEmbed, hasPhase83, involves, isDecision, openBlockers, paths } from '../../lib/business'
+import { areaStyle, byUrgency, dueState, familyName, googleEmbed, hasPhase83, involves, isDecision, openBlockers, paths } from '../../lib/business'
 import MoneyPanel from './MoneyPanel'
 import OutcomesPanel from './OutcomesPanel'
 import SourcePanel from './SourcePanel'
@@ -14,10 +14,10 @@ const iso = d => format(d, 'yyyy-MM-dd')
 
 // One widget. area = the business it's on, or null for the company page, where
 // it covers every business and says which one each line belongs to.
-export default function Widgets({ id, area, space, data, userId, pulled, on }) {
+export default function Widgets({ id, area, space, spaces, data, userId, pulled, on }) {
   const inArea = list => (area ? list.filter(x => x.area_id === area.id) : list)
   const { areas, blockers } = data
-  const { members } = space
+  const members = area ? space.members : [...new Map(spaces.flatMap(s => s.members).map(m => [m.user_id, m])).values()]
   const items = inArea(data.items), open = items.filter(i => i.kind === 'task' && !i.done).sort(byUrgency)
   const waitingOn = t => openBlockers(t, blockers, data.items)
   const areaOf = t => areas.find(a => a.id === t.area_id)
@@ -87,7 +87,7 @@ export default function Widgets({ id, area, space, data, userId, pulled, on }) {
       </Box>
     )
   }
-  if (id === 'dump') return <Dump area={area} space={space} split={hasPhase83(areas)} count={data.dumps.filter(d => !hasPhase83(areas) || (area ? d.area_id === area.id : !d.area_id)).length} on={on} />
+  if (id === 'dump') return <Dump area={area} space={space} spaces={area ? [space] : spaces} userId={userId} split={hasPhase83(areas)} count={data.dumps.filter(d => !hasPhase83(areas) || (area ? d.area_id === area.id : !d.area_id)).length} on={on} />
   if (id === 'meetings') {
     const list = [...(area ? inArea(data.meetings) : data.meetings)].reverse(), base = area ? paths.area(area.id, 'notes') : '/business/notes'
     return (
@@ -151,13 +151,14 @@ function Box({ title, more, action, children }) {
 }
 const Empty = ({ children }) => <p style={{ fontSize: 13, padding: '4px 0' }}>{children}</p>
 
-function Dump({ area, space, split, count, on }) {
+function Dump({ area, space, spaces, userId, split, count, on }) {
   const [text, setText] = useState('')
+  const [into, setInto] = useState(space.id)
   async function save(e) {
     e.preventDefault()
     const body = text.trim().slice(0, 2000)
     if (!body) return
-    const { error } = await supabase.from('business_dumps').insert({ space_id: space.id, ...(split ? { area_id: area?.id || null } : {}), body })
+    const { error } = await supabase.from('business_dumps').insert({ space_id: into, ...(split ? { area_id: area?.id || null } : {}), body })
     if (error) { on.fail(`Couldn't save that, so it's still in the box: ${error.message}`); return }
     setText('')
     on.reload()
@@ -166,6 +167,7 @@ function Dump({ area, space, split, count, on }) {
     <Box title="Brain dump" more={[area ? paths.area(area.id, 'notes') : '/business/notes', count ? `${count} to sort` : 'Open']}>
       <p style={{ fontSize: 13, marginBottom: 10 }}>Jot it down now, sort it later.</p>
       <form onSubmit={save} className="flex gap-2"><input value={text} onChange={e => setText(e.target.value)} aria-label="Something on your mind" placeholder="Ask about the spare keys" /><button className="btn btn-business btn-sm" disabled={!text.trim()}>Save</button></form>
+      {spaces.length > 1 && <div className="flex items-center gap-1 wrap" role="group" aria-label="Who can see it" style={{ marginTop: 10 }}>{spaces.map(s => <button key={s.id} type="button" className="business-chip" aria-pressed={into === s.id} onClick={() => setInto(s.id)}>{familyName(s, userId)}</button>)}</div>}
     </Box>
   )
 }
