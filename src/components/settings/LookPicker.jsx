@@ -3,7 +3,7 @@ import { useLook } from '../../hooks/useLook'
 import { LOOKS, printUrl } from '../../lib/looks'
 
 function Sample({ look }) {
-  const mask = `url(${printUrl(look.print)}) center / 260px`
+  const mask = look.print ? `url(${printUrl(look.print)}) center / 260px` : 'none'
   return (
     <span className="look-sample" style={{ background: look.light.page }}>
       <span style={{ background: look.panel, color: look.on }}>Hello</span>

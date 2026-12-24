@@ -1,7 +1,11 @@
 // The looks someone can choose in Settings. Everything else in the app reads
 // the same colour tokens, so a look only has to say what its colours are.
-// page/card/soft/line/edge: surfaces. panel: the header block. print: its pattern.
+// page/card/soft/line/edge: surfaces. panel: the header block. print: its pattern, or null for none.
 export const LOOKS = [
+  { id: 'plain', name: 'Plain', note: 'Beige and white, no print',
+    panel: '#dfceb2', on: '#2c1a11', print: null, ink: '#fdfaf4', ground: '#fdfaf4', dot: '#a87f5a',
+    light: { page: '#efe5d4', card: '#fdfaf4', soft: '#e5d8c1', line: '#dccdb3', edge: '#b9a482', text: '#2c1a11', accent: '#4a2618' },
+    dark: { page: '#1a1410', card: '#261e18', soft: '#322820', line: '#42362b', edge: '#66564a', text: '#f3ebdf', accent: '#a87f5a' } },
   { id: 'biscuit', name: 'Biscuit', note: 'Warm beige, brick, zebra',
     panel: '#b83d26', on: '#fdf0e0', print: 'zebra', ink: '#4a2a1b', ground: '#f3e6d1', dot: '#d8432d',
     light: { page: '#ead9bd', card: '#f3e7d3', soft: '#e0cba8', line: '#d8c19a', edge: '#b99b70', text: '#2c1a11', accent: '#4a2618' },
@@ -46,7 +50,7 @@ export function lookVars(look, dark) {
     '--border': c.line, '--border-light': c.edge,
     '--text': c.text, '--text-2': mix(c.text, c.page, .2), '--text-3': mix(c.text, c.page, dark ? .36 : .28),
     '--look-panel': look.panel, '--look-on': look.on, '--look-ink': look.ink, '--look-ground': look.ground, '--look-dot': look.dot,
-    '--look-print': `url(${printUrl(look.print)})`,
+    '--look-print': look.print ? `url(${printUrl(look.print)})` : 'none',
     '--shadow': 'none', '--shadow-card': 'none', '--shadow-lg': '0 10px 30px rgba(20,10,5,.22)',
   }
   const hues = { career: c.accent, business: c.accent, learning: c.accent, ...MORE[dark ? 'dark' : 'light'] }

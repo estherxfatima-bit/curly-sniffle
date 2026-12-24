@@ -46,9 +46,11 @@ export function LookProvider({ children }) {
     const root = document.documentElement
     const vars = lookVars(look, isDark)
     root.setAttribute('data-look', look.id)
+    root.toggleAttribute('data-plain', !look.print)
     for (const [k, v] of Object.entries(vars)) root.style.setProperty(k, v)
     return () => {
       root.removeAttribute('data-look')
+      root.removeAttribute('data-plain')
       for (const k of Object.keys(vars)) root.style.removeProperty(k)
     }
   }, [look, isDark])
