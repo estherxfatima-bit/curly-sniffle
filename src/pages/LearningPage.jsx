@@ -7,6 +7,7 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../hooks/useAuth'
 import { useStored } from '../hooks/useStored'
 import { RESEARCH, STATES, doneOf, inOrder, stateOf, table, write } from '../lib/learning'
+import { addSample } from '../lib/learningSample'
 import Board from '../components/learning/Board'
 import Research from '../components/learning/Research'
 import TopicFolder from '../components/learning/TopicFolder'
@@ -34,6 +35,7 @@ export default function LearningPage() {
   const [params, setParams] = useSearchParams()
   const [data, setData] = useState(null)
   const [adding, setAdding] = useState(false)
+  const [sampling, setSampling] = useState(false)
   const [problem, setProblem] = useState('')
   const [sizing, setSizing] = useState(null) // folder size while the slider moves
   const openId = params.get('track')
@@ -83,6 +85,12 @@ export default function LearningPage() {
     const track = await write(table('tracks').insert({ user_id: userId, ...form }).select().single())
     setData(d => ({ ...d, tracks: [...d.tracks, track] })); setAdding(false); show(track.id)
   }
+  async function sample() {
+    if (sampling) return
+    setSampling(true)
+    try { const track = await addSample(userId); setData(d => ({ ...d, tracks: [...d.tracks, track] })); setProblem(''); show(track.id) } catch (e) { setProblem(e.message) }
+    setSampling(false)
+  }
   async function tick(step) {
     const status = step.status === 'Done' ? 'In progress' : 'Done'
     const set = s => setData(d => ({ ...d, steps: d.steps.map(x => x.id === step.id ? { ...x, status: s } : x) }))
@@ -125,7 +133,7 @@ export default function LearningPage() {
       <div className="learn-home">
         <div>
           {topics.length > 0 && <label className="business-folder-size learn-size"><span className="sr-only">Folder size</span><Folder size={13} aria-hidden="true" /><input type="range" min={SIZE.min} max={SIZE.max} step="10" value={width} onChange={e => setSizing(Number(e.target.value))} onPointerUp={keepSize} onKeyUp={keepSize} onBlur={keepSize} /><Folder size={20} aria-hidden="true" /></label>}
-          {!topics.length && !adding && <p className="learn-none">Nothing here yet. Start with one thing you want to get better at.</p>}
+          {!topics.length && !adding && <div className="card learn-start"><h2>Nothing here yet</h2><p>Start with one thing you want to get better at, or open a filled-in sample to see how it works. You can delete it whenever you like.</p><div><button className="btn btn-learn" disabled={sampling} onClick={sample}>{sampling ? 'Making it…' : 'Show me a sample'}</button><button className="btn btn-ghost" onClick={() => setAdding(true)}>Start my own</button></div></div>}
           {groups.map(([state, group]) => <section key={state} className="learn-group"><h2>{state}</h2><div className="learn-doors" style={{ '--folder': `${width}px` }}>{group.map(t => <TopicDoor key={t.id} track={t} steps={stepsOf(t)} cover={coverOf(t.id)} onOpen={() => show(t.id)} />)}</div></section>)}
         </div>
         <div>
