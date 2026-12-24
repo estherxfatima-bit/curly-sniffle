@@ -16,7 +16,7 @@ export default function Doors({ groups, items, onSpace }) {
           {groups.length > 1 && <p>{space.members.length > 1 ? `${space.name}. You both see and change everything here.` : 'Private. Nobody else can see these.'}</p>}
           <Link to="/business/settings" className="business-more" onClick={() => onSpace(space.id)}>Add a business</Link>
         </header>
-        {running.length > 0 && <div className={`business-doors ${running.length > 1 ? 'many' : ''}`}>{running.map((a, i) => <Door key={a.id} area={a} items={items} big={i === 0 && running.length > 2} />)}</div>}
+        {running.length > 0 && <div className={`business-doors ${running.length > 1 ? 'many' : ''}`}>{running.map((a, i) => <Door key={a.id} area={a} members={space.members} items={items} big={i === 0 && running.length > 2} />)}</div>}
         {later.map(a => (
           <Link key={a.id} to={paths.area(a.id)} className="business-later">
             <Cover area={a} /><strong>{a.name}</strong><span>{a.summary}</span><Health area={a} />
@@ -27,7 +27,7 @@ export default function Doors({ groups, items, onSpace }) {
   })
 }
 
-function Door({ area, items, big }) {
+function Door({ area, items, members, big }) {
   const open = items.filter(t => t.area_id === area.id && t.kind === 'task' && !t.done).sort(byUrgency)
   const late = open.filter(t => dueState(t) === 'overdue').length, next = open.find(t => isPressing(t) && dueState(t) !== 'overdue') || open[0]
   return (
@@ -38,6 +38,7 @@ function Door({ area, items, big }) {
         <p className="business-clamp">{area.summary || 'No update yet. Go in and say where this is at.'}</p>
         {next && <p className="business-door-next"><strong>Next:</strong> {next.title} <small><DueLabel item={next} plain /></small></p>}
         <p className="business-door-count">{open.length ? `${open.length} to do` : 'Nothing to do yet'}{late > 0 && <b>, {late} overdue</b>}</p>
+        {members.length > 1 && open.length > 0 && <p className="business-door-who">{[...members.map(m => [m.display_name, open.filter(t => t.owner_id === m.user_id).length]), ['nobody', open.filter(t => !t.owner_id).length]].map(([name, n]) => `${name} ${n}`).join(', ')}</p>}
       </div>
     </Link>
   )

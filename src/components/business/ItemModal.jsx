@@ -4,12 +4,12 @@ import { X, Trash2, Plus, Check, ExternalLink } from 'lucide-react'
 import useLockBodyScroll from '../../hooks/useLockBodyScroll'
 import { EFFORT, STAGES, REPEATS, roomVars, wouldLoop, sortTasks } from '../../lib/business'
 import { PRIORITY_LEVELS, PRIORITY_LABELS } from '../../lib/constants'
-import { guessRole, roleOn, withRole } from '../../lib/businessRoles'
+import { guessRole, roleOn, rolesOf, withRole } from '../../lib/businessRoles'
 import { ItemComments, ItemFiles } from './ItemExtras'
 
 const KINDS = [['task', 'To do'], ['note', 'Keep in mind'], ['link', 'Link']]
 
-export default function ItemModal({ item, areas, members, items, blockers, sections, projects, labels, roles, onNewSection, onSave, onDelete, onClose, onCommented }) {
+export default function ItemModal({ item, areas, members, items, blockers, sections, projects, labels, onNewSection, onSave, onDelete, onClose, onCommented }) {
   useLockBodyScroll()
   const [start] = useState(() => ({
     area_id: item.area_id, kind: item.kind || 'task', title: item.title || '', detail: item.detail || '',
@@ -28,11 +28,15 @@ export default function ItemModal({ item, areas, members, items, blockers, secti
   const isTask = form.kind === 'task'
   // A new task's kind of work is guessed from its title, until someone picks one.
   const [guessing, setGuessing] = useState(!item.id)
+  // Each business has its own people for each kind of work.
+  const rolesIn = id => rolesOf(areas.find(a => a.id === id))
+  const guess = f => (guessing && f.kind === 'task' ? { ...f, ...withRole(f, guessRole(rolesIn(f.area_id), f.title), rolesIn(f.area_id)) } : f)
   const setTitle = title => setForm(f => {
-    const kind = guessing && f.kind === 'task' ? guessRole(roles, title) : null
-    return { ...f, title, ...(guessing && f.kind === 'task' && kind?.name !== roleOn(roles, f.labels)?.name ? withRole(f, kind, roles) : {}) }
+    const next = { ...f, title }, now = rolesIn(f.area_id)
+    return guessRole(now, title)?.name === roleOn(now, f.labels)?.name ? next : guess(next)
   })
-  const role = roleOn(roles, form.labels)
+  const moveTo = area_id => setForm(f => guess({ ...f, ...withRole(f, null, rolesIn(f.area_id)), area_id, section_id: '' }))
+  const roles = rolesIn(form.area_id), role = roleOn(roles, form.labels)
   const pickRole = name => { setGuessing(false); setForm(f => ({ ...f, ...withRole(f, roles.find(r => r.name === name) || null, roles) })) }
   const panel = !!item.id && isTask // an existing task opens beside the page; anything else is a small box
   const more = !!(form.section_id || form.start_date || form.repeats || form.effort || form.labels.length || form.is_milestone || form.collaborator_ids.length || form.url)
@@ -112,7 +116,7 @@ export default function ItemModal({ item, areas, members, items, blockers, secti
                 {select(['priority', 'priority_level'], 'Priority', [['', 'No priority'], ...PRIORITY_LEVELS.map(p => [p, PRIORITY_LABELS[p]])])}
                 {(form.stage === 'waiting' || blockedBy.length > 0 || form.follow_up_date) && <Field id="bi-follow" label="Follow up on"><input id="bi-follow" type="date" value={form.follow_up_date} onChange={e => set('follow_up_date', e.target.value)} /></Field>}
               </>}
-              {select(['area', 'area_id'], 'Business', areas.map(a => [a.id, a.name]), e => setForm(f => ({ ...f, area_id: e.target.value, section_id: '' })))}
+              {select(['area', 'area_id'], 'Business', areas.map(a => [a.id, a.name]), e => moveTo(e.target.value))}
               {projects.length > 0 && select(['project', 'project_id'], 'Project', [['', 'No project'], ...projects.map(p => [p.id, p.name])])}
             </div>
             <Field id="bi-detail" label={form.kind === 'task' ? 'Details' : 'Details (optional)'}><textarea id="bi-detail" value={form.detail} onChange={e => set('detail', e.target.value)} placeholder={isTask ? 'Anything the other person would need to know' : ''} /></Field>

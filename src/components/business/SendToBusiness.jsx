@@ -53,7 +53,7 @@ export default function SendToBusiness({ from, source, onSent, onClose }) {
     if (!form.title.trim() || !area || saving) return
     setSaving(true)
     setError('')
-    const role = guessRole(rolesOf(space), form.title)
+    const role = guessRole(rolesOf(area), form.title)
     const { data, error: err } = await sendToBusiness({
       from, source, userId: user.id, token: session?.access_token, space,
       values: {

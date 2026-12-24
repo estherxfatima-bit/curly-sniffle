@@ -7,9 +7,9 @@ import { areaStyle, byUrgency, dueState, familyName, googleEmbed, hasPhase83, in
 import MoneyPanel from './MoneyPanel'
 import OutcomesPanel from './OutcomesPanel'
 import SourcePanel from './SourcePanel'
-import PersonCards from './PersonCards'
 import ProjectProgress from './ProjectProgress'
 import TaskRow from './TaskRow'
+import TeamBoard from './TeamBoard'
 
 const iso = d => format(d, 'yyyy-MM-dd')
 
@@ -73,10 +73,7 @@ export default function Widgets({ id, area, space, spaces, data, userId, pulled,
       </Box>
     )
   }
-  if (id === 'people') {
-    const shared = spaces.filter(s => s.members.length > 1), shown = area ? [space] : shared.length ? shared : spaces
-    return <div style={{ display: 'grid', gap: 16 }}>{shown.map(s => <PersonCards key={s.id} space={s} userId={userId} tasks={open.filter(t => t.space_id === s.id)} onEdit={on.edit} onSaveRoles={on.saveRoles} onSort={on.shareOut} allTasks={who => all(who === userId ? 'mine' : who || 'unowned')} />)}</div>
-  }
+  if (id === 'people') return <TeamBoard area={area} members={members} tasks={open} userId={userId} allTasks={all} onEdit={on.edit} onToggle={on.toggle} onGive={on.give} onSaveRoles={on.saveRoles} />
   if (id === 'dump') return <Dump area={area} space={space} spaces={area ? [space] : spaces} userId={userId} split={hasPhase83(areas)} count={data.dumps.filter(d => !hasPhase83(areas) || (area ? d.area_id === area.id : !d.area_id)).length} on={on} />
   if (id === 'meetings') {
     const list = [...(area ? inArea(data.meetings) : data.meetings)].reverse(), base = area ? paths.area(area.id, 'notes') : '/business/notes'

@@ -7,11 +7,12 @@ import { useAuth } from '../hooks/useAuth'
 import { useBusinessSpaces, reloadSpaces } from '../hooks/useBusinessSpaces'
 import { familyName, paths, roomVars, sourceValue } from '../lib/business'
 import { defaultLayout, widgetsFor } from '../lib/businessWidgets'
-import { rolesOf, withRole } from '../lib/businessRoles'
+import { uneven } from '../lib/businessLoad'
 import { useWidgetLayout } from '../hooks/useWidgetLayout'
 import { syncSource } from '../lib/businessSync'
 import { pullBusinessItem, loadPulledIds } from '../lib/businessPull'
 import Doors from '../components/business/Doors'
+import ShareLoad from '../components/business/ShareLoad'
 import Requests from '../components/shared/Requests'
 import RoomHeader from '../components/business/RoomHeader'
 import AreaSettings from '../components/business/AreaSettings'
@@ -235,7 +236,7 @@ function BusinessView({ chosen, spaces, onSwitch, onNewSpace }) {
 
   // Change the same thing on one or several tasks.
   async function patchTasks(ids, patch) {
-    const before = items.filter(i => ids.includes(i.id))
+    const before = all.items.filter(i => ids.includes(i.id))
     patchData('items', list => list.map(i => ids.includes(i.id) ? { ...i, ...patch, ...(patch.stage ? { done: patch.stage === 'done' } : {}) } : i))
     const { error: err } = await supabase.from('business_items').update(patch).in('id', ids)
     if (err) { await load(); fail(`That change didn't save, so it's been put back: ${err.message}`, () => patchTasks(ids, patch)); return false }
@@ -251,9 +252,15 @@ function BusinessView({ chosen, spaces, onSwitch, onNewSpace }) {
       const given = before.filter(i => i.owner_id !== patch.owner_id)
       if (given.length) notify(given[0], [patch.owner_id], 'business_task', `${nameOf(user.id)} asked you to do ${given.length === 1 ? 'a task' : `${given.length} tasks`}`, given.map(i => i.title).join(', ').slice(0, 140), `business_task:${given[0].id}:${patch.owner_id}:${Date.now()}`, '/')
     }
+    // Taking something off someone's plate needs no answer, but they should know.
+    const taken = patch.owner_id === user.id ? before.filter(i => i.owner_id && i.owner_id !== user.id) : []
+    ;[...new Set(taken.map(i => i.owner_id))].forEach(from => {
+      const theirs = taken.filter(i => i.owner_id === from)
+      notify(theirs[0], [from], 'business_task', `${nameOf(user.id)} took ${theirs.length === 1 ? 'a task' : `${theirs.length} tasks`} off you`, theirs.map(i => i.title).join(', ').slice(0, 140), `business_task:taken:${theirs[0].id}:${Date.now()}`, paths.task(theirs[0]))
+    })
     if ('owner_id' in patch) {
       const to = !patch.owner_id ? null : patch.owner_id === user.id ? 'you' : nameOf(patch.owner_id), what = before.length === 1 ? `“${before[0].title}”` : `${before.length} tasks`
-      setNotice({ text: !to ? `${what} has no owner now` : to === 'you' ? `${what} is yours` : `Asked ${to} to do ${what}`, undo: before.length === 1 ? () => patchTasks(ids, { owner_id: before[0].owner_id }) : null })
+      setNotice({ text: !to ? `${what} has no owner now` : to === 'you' ? `${what} ${before.length === 1 ? 'is' : 'are'} yours` : `Asked ${to} to do ${what}`, undo: before.length === 1 && !taken.length ? () => patchTasks(ids, { owner_id: before[0].owner_id }) : null })
     }
     if (patch.stage || 'owner_id' in patch) await load()
     return true
@@ -347,27 +354,6 @@ function BusinessView({ chosen, spaces, onSwitch, onNewSpace }) {
     patchData('areas', list => list.map(a => a.id === id ? saved : a))
   }
 
-  async function saveRoles(inSpace, roles) {
-    const { error: err } = await supabase.from('business_spaces').update({ roles }).eq('id', inSpace.id)
-    if (err) { fail(`Couldn't save that: ${err.message}`, () => saveRoles(inSpace, roles)); return }
-    await reloadSpaces(user.id)
-  }
-  async function sortByRole(inSpace, list) {
-    const results = await Promise.all(list.map(({ task, role }) => {
-      const next = withRole(task, role, rolesOf(inSpace))
-      return supabase.from('business_items').update({ labels: next.labels, owner_id: next.owner_id || null }).eq('id', task.id)
-    }))
-    const failed = results.filter(r => r.error)
-    const given = list.filter(({ task, role }, i) => !results[i].error && !task.owner_id && role.owner_id && role.owner_id !== user.id)
-    ;[...new Set(given.map(x => x.role.owner_id))].forEach(to => {
-      const theirs = given.filter(x => x.role.owner_id === to)
-      notify(theirs[0].task, [to], 'business_task', `${nameOf(user.id)} asked you to do ${theirs.length === 1 ? 'a task' : `${theirs.length} tasks`}`, theirs.map(x => x.task.title).join(', ').slice(0, 140), `business_task:sorted:${to}:${Date.now()}`, '/')
-    })
-    await load()
-    if (failed.length) fail(`${failed.length} didn't save: ${failed[0].error.message}`)
-    else setNotice({ text: `${list.length} ${list.length === 1 ? 'task' : 'tasks'} shared out` })
-  }
-
   async function saveNumbers(id, rows) {
     const current = numbers.filter(n => n.area_id === id)
     const kept = rows.map(r => ({ ...r, label: r.label.trim(), value: r.value.trim() })).filter(r => r.label && r.value)
@@ -458,10 +444,13 @@ function BusinessView({ chosen, spaces, onSwitch, onNewSpace }) {
 
   const add = (values = {}) => setModal({ space_id: space.id, kind: 'task', ...values, area_id: values.area_id || area?.id || areas[0]?.id })
   const newProject = () => setProjectModal({ area_id: area.id })
-  const on = { saveRoles, shareOut: sortByRole, give: (task, owner_id) => patchTasks([task.id], { owner_id }), toggle, edit: setModal, pull, add, reload: load, fail, saveMonth, deleteMonth, saveArea }
+  const on = { saveRoles: (a, roles) => saveArea(a.id, { roles }), give: (task, owner_id) => patchTasks([task.id], { owner_id }), toggle, edit: setModal, pull, add, reload: load, fail, saveMonth, deleteMonth, saveArea }
   const widget = id => <Widgets id={id} area={area} space={space} spaces={spaces} data={data} userId={user.id} pulled={pulled} on={on} />
   const saveLayout = async order => { const err = await layout.save(order); if (err) fail(`Your layout didn't save: ${err.message}`, () => saveLayout(order)) }
-  const widgets = <WidgetGrid key={`widgets-${area?.id}`} order={layout.order} fallback={defaultLayout(area, data)} available={widgetsFor(area)} render={widget} onSave={saveLayout} />
+  const widgets = <WidgetGrid key={`widgets-${area?.id}`} order={layout.order} fallback={defaultLayout(area, data, space.members.length > 1)} available={widgetsFor(area)} render={widget} onSave={saveLayout} />
+  // Told on the front page and in any business you share, never in a private one.
+  const lopsided = page === 'home' && (area ? [space] : spaces).find(s => uneven(s, all.items, user.id))
+  const share = lopsided && <ShareLoad key={`load-${lopsided.id}`} space={lopsided} areas={all.areas} items={all.items} userId={user.id} busy={!!modal || !!taskId} onMove={(ids, owner_id) => patchTasks(ids, { owner_id })} />
   const taskViews = (
     <TaskViews
       key={`${area?.id || space.id}${project?.id}${params.get('view')}`} userId={user.id} quick={project ? '' : params.get('view')} project={project} projects={area && !project ? projects.filter(p => p.area_id === area.id) : projects}
@@ -508,10 +497,11 @@ function BusinessView({ chosen, spaces, onSwitch, onNewSpace }) {
           : <>
             <Requests businessOnly onChanged={load} />
             <Doors groups={spaces.map(s => ({ space: s, name: familyName(s, user.id), areas: areas.filter(a => a.space_id === s.id) }))} items={items} onSpace={onSwitch} />
+            {share}
             {widgets}
             <p style={{ fontSize: 14, marginTop: 20 }}><Link to="/business/tasks" className="business-more">See every task in one list</Link></p>
           </>
-      ) : page === 'home' ? widgets
+      ) : page === 'home' ? <>{share}{widgets}</>
         : page === 'tasks' ? taskViews
         : project ? <>
           <ProjectHeader project={project} items={items.filter(i => i.project_id === project.id)} areas={areas} members={members} onStep={step => stepProject(project, step)}
@@ -526,7 +516,7 @@ function BusinessView({ chosen, spaces, onSwitch, onNewSpace }) {
 
       {modal && (
         <ItemModal
-          key={modal.id || 'new'} item={modal} {...only({ areas: all.areas, items: all.items, blockers: all.blockers, sections: all.sections, projects: all.projects }, spaceOf(modal))} members={spaceOf(modal).members} roles={rolesOf(spaceOf(modal))}
+          key={modal.id || 'new'} item={modal} {...only({ areas: all.areas, items: all.items, blockers: all.blockers, sections: all.sections, projects: all.projects }, spaceOf(modal))} members={spaceOf(modal).members}
           labels={[...new Set(all.items.filter(i => i.space_id === spaceOf(modal).id).flatMap(i => i.labels || []))].sort()} onNewSection={addSection}
           onSave={saveItem} onDelete={deleteItem} onClose={() => setModal(null)}
           onCommented={(item, c) => notify(item, spaceOf(item).members.map(m => m.user_id), 'business_comment', `${nameOf(user.id)} commented on ${item.title}`, c.body.slice(0, 140), `business_comment:${c.id}`, paths.task(item))}

@@ -1069,24 +1069,62 @@ input[type="range"]::-webkit-slider-thumb {
 .business-item-title:hover { border-color: var(--border); }
 
 /* A card for each person */
-.business-people-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 16px; }
-.business-people-cards header { display: flex; align-items: baseline; gap: 12px; }
-.business-people-cards h3 { flex: 1; font-size: 1.6rem; font-style: italic; }
-.business-people-cards header p { font-size: 14px; }
-.business-people-cards b, .business-nobody b { font-weight: 600; color: var(--danger); }
-.business-kinds { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin: 10px 0 8px; }
-.business-kinds > span { padding: 4px 11px; border-radius: 14px; background: var(--bg-2); font-size: 13px; color: var(--text); }
-.business-kinds .business-more { padding: 4px 2px; background: none; }
+.business-team { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 16px; }
+.business-team article { display: flex; flex-direction: column; padding: 22px 22px 18px; }
+.business-team .untaken { border: 1.5px dashed var(--border-light); background: none; box-shadow: none; }
+.business-team header { display: flex; align-items: baseline; gap: 10px; }
+.business-team h3 { flex: 1; font-size: 1.55rem; font-style: italic; }
+.business-team .untaken h3 { color: var(--text-2); }
+.business-team header p { font-size: 14px; }
+.business-team header b { font-weight: 600; color: var(--danger); }
+.business-team .business-more { padding: 0; background: none; font-size: 14px; }
+.business-team-does { min-height: 42px; margin: 6px 0 8px; font-size: 14px; line-height: 1.5; }
+.business-team-none { padding-top: 12px; border-top: 1px solid var(--border); font-size: 14px; }
+.business-team ul { flex: 1; margin: 0; padding: 0; list-style: none; }
+.business-team li { display: flex; gap: 11px; padding: 11px 0; border-top: 1px solid var(--border); }
+.business-team li > div { flex: 1; min-width: 0; }
+.business-team li .toggle-dot { flex: none; margin-top: 1px; padding: 0; }
+.business-team li small { font-size: 12.5px; color: var(--text-2); }
+.business-team li .business-more { display: block; margin-top: 3px; font-size: 13px; }
+.business-team-title { display: block; padding: 0; background: none; text-align: left; font-size: 15px; line-height: 1.4; color: var(--text); overflow-wrap: anywhere; }
+.business-team-title:hover { text-decoration: underline; text-decoration-color: var(--border-light); text-underline-offset: 3px; }
+.business-team article > .business-more { padding-top: 11px; border-top: 1px solid var(--border); }
+.business-team-give { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
+.business-team-give button { padding: 5px 14px; border: 1px solid var(--border-light); border-radius: 15px; background: none; font-size: 13px; color: var(--text-2); }
+.business-team-give button:hover, .business-team-give .likely { border-color: var(--business); color: var(--business); }
+.business-team-give .likely { font-weight: 600; }
+.business-team-switch { display: none; gap: 6px; margin-bottom: 12px; }
+.business-team-switch button { flex: 1; padding: 11px 4px; border: 1px solid var(--border); border-radius: 10px; background: var(--card-bg); font-size: 14px; color: var(--text-2); }
+.business-team-switch button[aria-pressed="true"] { border-color: transparent; background: var(--business); font-weight: 600; color: #fff; }
+.business-kinds { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin: 10px 0 16px; }
 .business-kinds > p { width: 100%; font-size: 14px; }
-.business-kinds form { display: flex; gap: 8px; width: 100%; margin-top: 4px; }
-.business-people-cards .business-row > small { font-size: 12.5px; }
-.business-people-cards article > .business-more { margin-top: 8px; }
-.business-nobody { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; margin-top: 14px; font-size: 15px; color: var(--text); }
-.business-share { margin-top: 14px; }
-.business-share > p { font-size: 14px; margin: 2px 0 8px; }
-.business-share label { display: flex; align-items: flex-start; gap: 10px; padding: 7px 0; font-size: 15px; color: var(--text); cursor: pointer; }
-.business-share label input { margin-top: 4px; }
-.business-share small { display: block; font-size: 13px; color: var(--text-2); }
+.business-kinds form { display: flex; gap: 8px; width: 100%; margin: 4px 0; }
+@media (max-width: 700px) {
+  .business-team-switch { display: flex; }
+  .business-team article:not(.shown) { display: none; }
+  .business-team-does { min-height: 0; }
+}
+.business-door .business-door-who { font-size: 13.5px; color: var(--text-2); }
+
+/* One person has far more on than the other */
+.business-uneven { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-bottom: 14px; font-size: 15px; color: var(--text); }
+.business-uneven .business-more { padding: 0; background: none; font-size: 15px; }
+.business-load { padding: 28px 30px 24px; outline: none; }
+.business-load h2 { margin-bottom: 6px; font-size: 1.7rem; font-style: italic; line-height: 1.2; }
+.business-load > p { font-size: 15px; }
+.business-load h3 { font-family: var(--font-body); font-size: 16px; font-weight: 600; }
+.business-load-bars { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 9px 14px; margin: 18px 0 20px; font-size: 15px; color: var(--text); }
+.business-load-bars > div { display: flex; gap: 2px; height: 14px; }
+.business-load-bars i { background: var(--business); transition: width .2s; }
+.business-load-bars i:last-child { border-radius: 0 4px 4px 0; }
+.business-load-bars .moving { background: color-mix(in srgb, var(--business) 32%, var(--card-bg)); }
+.business-load-bars small { font-size: 14px; color: var(--text-2); white-space: nowrap; }
+.business-load label { display: flex; align-items: flex-start; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 15px; line-height: 1.4; color: var(--text); cursor: pointer; }
+.business-load label input { flex: none; width: 17px; height: 17px; margin-top: 3px; accent-color: var(--business); }
+.business-load label small { display: block; font-size: 13px; color: var(--text-2); }
+.business-load > .business-more { padding: 10px 0 0; background: none; }
+.business-load .business-load-note { margin-top: 12px; font-size: 13px; }
+@media (max-width: 700px) { .business-load { padding: 24px 22px 20px; } }
 
 /* Being asked to do something */
 .business-requests.everywhere { --business: var(--career); }
