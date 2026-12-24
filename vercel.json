@@ -1,7 +1,7 @@
 {
   "headers": [
     {
-      "source": "/(.*)",
+      "source": "/((?!pinterest-board).*)",
       "headers": [
         {
           "key": "X-Frame-Options",
@@ -21,19 +21,62 @@
         },
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co https://storage.googleapis.com https://covers.openlibrary.org; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.googleapis.com https://accounts.google.com https://openlibrary.org; frame-src https://docs.google.com https://drive.google.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+          "value": "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co https://storage.googleapis.com https://covers.openlibrary.org; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.googleapis.com https://accounts.google.com https://openlibrary.org; frame-src 'self' https://docs.google.com https://drive.google.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+        }
+      ]
+    },
+    {
+      "source": "/pinterest-board(.*)",
+      "headers": [
+        {
+          "key": "X-Frame-Options",
+          "value": "SAMEORIGIN"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(), microphone=(), geolocation=(), payment=()"
+        },
+        {
+          "key": "Content-Security-Policy",
+          "value": "sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox; default-src 'none'; script-src 'self' https://*.pinterest.com https://*.pinimg.com; style-src 'unsafe-inline'; img-src data: https://*.pinterest.com https://*.pinimg.com; connect-src https://*.pinterest.com; frame-ancestors 'self'; base-uri 'none'; form-action 'none'"
         }
       ]
     }
   ],
   "rewrites": [
-    { "source": "/(.*)", "destination": "/index.html" }
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
   ],
   "crons": [
-    { "path": "/api/cron?job=morning-briefing", "schedule": "0 8 * * *" },
-    { "path": "/api/cron?job=daily-reflection", "schedule": "0 22 * * *" },
-    { "path": "/api/cron?job=cleanup-ai-log", "schedule": "0 3 * * *" },
-    { "path": "/api/cron?job=weekly-budget-check", "schedule": "0 18 * * 0" },
-    { "path": "/api/cron?job=debt-reminders", "schedule": "0 9 * * *" }
+    {
+      "path": "/api/cron?job=morning-briefing",
+      "schedule": "0 8 * * *"
+    },
+    {
+      "path": "/api/cron?job=daily-reflection",
+      "schedule": "0 22 * * *"
+    },
+    {
+      "path": "/api/cron?job=cleanup-ai-log",
+      "schedule": "0 3 * * *"
+    },
+    {
+      "path": "/api/cron?job=weekly-budget-check",
+      "schedule": "0 18 * * 0"
+    },
+    {
+      "path": "/api/cron?job=debt-reminders",
+      "schedule": "0 9 * * *"
+    }
   ]
 }

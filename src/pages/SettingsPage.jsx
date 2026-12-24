@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useAuth } from '../hooks/useAuth'
 import { useTheme } from '../hooks/useTheme'
+import LookPicker from '../components/settings/LookPicker'
 import { supabase } from '../lib/supabase'
 import { registerServiceWorker, subscribeToPush, unsubscribeFromPush, isSubscribed } from '../lib/pushNotifications'
 import { Bell, BellOff, Sun, Moon, LogOut, Calendar, Unlink, MessageSquare, Clock4, Check, Plus, Trash2, Download, Wand2 } from 'lucide-react'
@@ -442,6 +443,7 @@ export default function SettingsPage() {
       {/* Appearance */}
       <div className="card mb-4">
         <h3 style={{ fontSize: '0.9rem', marginBottom: 16 }}>Appearance</h3>
+        <LookPicker />
         <div className="flex items-center justify-between">
           <div>
             <p style={{ fontSize: 14, fontWeight: 500 }}>Theme</p>

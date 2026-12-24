@@ -7,6 +7,8 @@ import { simulateHabit } from '../lib/habitUtils'
 
 import Confetti from '../components/ui/Confetti'
 import ImageHeader from '../components/dashboard/ImageHeader'
+import LookHeader from '../components/dashboard/LookHeader'
+import { useLook } from '../hooks/useLook'
 import DetailPanel from '../components/dashboard/DetailPanel'
 import ReflectionModal from '../components/dashboard/ReflectionModal'
 import DailyView, { DEFAULT_ORDER as DAILY_DEFAULT } from '../components/dashboard/views/DailyView'
@@ -49,6 +51,7 @@ function normalizeOrder(order, view) {
 
 export default function DashboardPage() {
   const { user } = useAuth()
+  const { look, choice, save: saveLook } = useLook()
 
   // ── state ──────────────────────────────────────────────────────────────────
   const [activeView, setActiveView] = useState('daily')
@@ -337,18 +340,26 @@ export default function DashboardPage() {
     )
   }
 
-  function resizeCard(view, id, size) {
-    const order = normalizeOrder(cardOrders[view], view).map(c => c.id === id ? { ...c, size } : c)
+  // The looks open with your Pinterest boards, until it's removed.
+  function orderOf(view) {
+    const order = normalizeOrder(cardOrders[view], view)
+    if (view !== 'daily' || !look || choice.board === 'off' || order.some(c => c.id === 'pinterest')) return order
+    return [{ id: 'pinterest', size: 'wide' }, ...order]
+  }
+
+  function changeCard(view, id, change) {
+    const order = orderOf(view).map(c => c.id === id ? { ...c, ...change } : c)
     saveCardOrder(view, order)
   }
 
   function removeCard(view, id) {
-    const order = normalizeOrder(cardOrders[view], view).filter(c => c.id !== id)
+    const order = orderOf(view).filter(c => c.id !== id)
+    if (id === 'pinterest' && look) saveLook({ board: 'off' })
     saveCardOrder(view, order)
   }
 
   function addCard(view, id) {
-    const order = [...normalizeOrder(cardOrders[view], view), { id, size: 'wide' }]
+    const order = [...orderOf(view), { id, size: 'wide' }]
     saveCardOrder(view, order)
   }
 
@@ -377,7 +388,8 @@ export default function DashboardPage() {
 
   const viewProps = {
     editing,
-    onResize: (id, size) => resizeCard(activeView, id, size),
+    onResize: (id, size) => changeCard(activeView, id, { size }),
+    onSide: (id, side) => changeCard(activeView, id, { side }),
     onRemoveCard: id => removeCard(activeView, id),
     onAddCard: id => addCard(activeView, id),
   }
@@ -395,7 +407,9 @@ export default function DashboardPage() {
       <Confetti active={confetti} />
 
       {/* Moodboard image header with greeting overlaid */}
-      <ImageHeader user={user} imageUrl={imageUrl} onUpdate={setImageUrl} greeting={greetText} />
+      {look
+        ? <LookHeader user={user} imageUrl={imageUrl} onUpdate={setImageUrl} greeting={greetText} />
+        : <ImageHeader user={user} imageUrl={imageUrl} onUpdate={setImageUrl} greeting={greetText} />}
 
       {/* Spending reminder banner */}
       {financeReminderDays !== false && !financeReminderDismissed && (
@@ -404,7 +418,7 @@ export default function DashboardPage() {
 
       {/* Subline + Friday banner */}
       <div style={{ marginBottom: 20 }}>
-        <p style={{ fontFamily: 'var(--font-mono)', fontSize: 10, color: 'var(--text-3)', letterSpacing: '0.08em', textTransform: 'uppercase', marginBottom: isWeekend ? 14 : 0 }}>
+        <p className="look-date" style={{ fontFamily: 'var(--font-mono)', fontSize: 10, color: 'var(--text-3)', letterSpacing: '0.08em', textTransform: 'uppercase', marginBottom: isWeekend ? 14 : 0 }}>
           {format(new Date(), 'EEEE, d MMMM yyyy')} · {getQuarterYear()}
         </p>
         {isWeekend && (
@@ -493,7 +507,7 @@ export default function DashboardPage() {
           today={today}
           onDateChange={d => setRefDate(parseISO(d))}
           onOpenPanel={setPanel}
-          cardOrder={normalizeOrder(cardOrders.daily, 'daily')}
+          cardOrder={orderOf('daily')}
           onReorder={order => saveCardOrder('daily', order)}
           onHydrationAdd={addHydration}
           financeTotalVariable={financeTotalVariable}
