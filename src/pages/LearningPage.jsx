@@ -104,10 +104,10 @@ export default function LearningPage() {
   const topics = data.tracks.filter(t => t.category !== RESEARCH)
   const open = topics.find(t => t.id === openId)
   if (open) return (
-    <TrackPage key={open.id} track={open} goals={data.goals} aiEnabled={data.ai} userId={userId} openStep={params.get('step')} view={params.get('view') === 'board' ? 'board' : 'steps'} onView={v => setParams(v === 'board' ? { track: open.id, view: v } : { track: open.id })}
+    <TrackPage key={open.id} track={open} topics={topics.map(t => ({ ...t, cover: coverOf(t.id) }))} onSwitch={id => show(id)} goals={data.goals} aiEnabled={data.ai} userId={userId} openStep={params.get('step')} view={params.get('view') === 'board' ? 'board' : 'steps'} onView={v => setParams(v === 'board' ? { track: open.id, view: v } : { track: open.id })}
       cover={coverOf(open.id)} onCover={cover => keepFolder({ id: open.id, cover })} onBack={() => setParams({})}
       onChange={patch => setData(d => ({ ...d, tracks: d.tracks.map(t => t.id === open.id ? { ...t, ...patch } : t) }))}
-      onDelete={async () => { await write(table('tracks').delete().eq('id', open.id)); await supabase.from('dashboard_layout').delete().eq('user_id', userId).eq('view', `board:${open.id}`); setData(d => ({ ...d, tracks: d.tracks.filter(t => t.id !== open.id) })); setParams({}) }} />
+      onDelete={async () => { await write(table('tracks').delete().eq('id', open.id)); await supabase.from('dashboard_layout').delete().eq('user_id', userId).in('view', [`board:${open.id}`, `sections:${open.id}`]); setData(d => ({ ...d, tracks: d.tracks.filter(t => t.id !== open.id) })); setParams({}) }} />
   )
 
   const stepsOf = t => data.steps.filter(s => s.track_id === t.id)
@@ -134,7 +134,7 @@ export default function LearningPage() {
           <ul>{week.map(s => <li key={s.id} className={s.status === 'Done' ? 'done' : ''}><button className="learn-tick" aria-pressed={s.status === 'Done'} aria-label={`Mark ${s.title} as ${s.status === 'Done' ? 'not done' : 'done'}`} onClick={() => tick(s)}>{s.status === 'Done' && '✓'}</button><button className="learn-name" onClick={() => show(s.track_id, s.id)}><b>{s.title}</b><small>{data.tracks.find(t => t.id === s.track_id)?.name.trim()}</small></button></li>)}</ul>
         </section>
       )}
-          <Research list={list} userId={userId} aiEnabled={data.ai} onList={t => setData(d => ({ ...d, tracks: [...d.tracks, t] }))} onStarted={t => { setData(d => ({ ...d, tracks: [...d.tracks, t] })); show(t.id) }} />
+          <Research list={list} userId={userId} onList={t => setData(d => ({ ...d, tracks: [...d.tracks, t] }))} onStarted={t => { setData(d => ({ ...d, tracks: [...d.tracks, t] })); show(t.id) }} />
         </div>
       </div>
     </div>
