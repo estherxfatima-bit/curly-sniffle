@@ -1,0 +1,473 @@
+import { useState, useEffect, useRef } from 'react'
+import { createPortal } from 'react-dom'
+import { Upload, Camera, X, Check, AlertCircle, ChevronDown, ChevronRight, Trash2, Plus } from 'lucide-react'
+import { supabase } from '../../lib/supabase'
+import { extractTransactionsFromImages } from '../../lib/claude'
+import useLockBodyScroll from '../../hooks/useLockBodyScroll'
+import {
+  VARIABLE_CATS, CAT_EMOJI,
+  parseStatementCSV, statementTxnHash, matchCategoryRule,
+  findDuplicateMatch, splitTotalMatches,
+} from '../../lib/financeUtils'
+
+const ACCOUNT_LABEL_KEY = 'financeImportLastAccountLabel'
+
+function fileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result).split(',')[1])
+    reader.onerror = reject
+    reader.readAsDataURL(file)
+  })
+}
+
+// Imports both bank statement CSVs and photos of transactions through one
+// review flow: parse/extract -> confirm account + date range -> review each
+// row (category, exclude, transfer, shared cost, split, duplicate check) ->
+// explicit confirm. Nothing reaches variable_expenses before that confirm.
+export default function ImportTransactions({ userId, categoryRules, existingExpenses, onCommitted, onClose }) {
+  useLockBodyScroll()
+  const csvFileRef = useRef(null)
+  const imageFileRef = useRef(null)
+
+  const [step, setStep] = useState('choose') // choose | loading | review | done
+  const [error, setError] = useState(null)
+  const [otherPending, setOtherPending] = useState([]) // other imports awaiting review
+
+  const [importId, setImportId] = useState(null)
+  const [source, setSource] = useState(null)
+  const [fileLabel, setFileLabel] = useState('')
+  const [accountLabel, setAccountLabel] = useState(() => {
+    try { return localStorage.getItem(ACCOUNT_LABEL_KEY) || '' } catch { return '' }
+  })
+  const [dateStart, setDateStart] = useState('')
+  const [dateEnd, setDateEnd] = useState('')
+  const [rows, setRows] = useState([])
+  const [committing, setCommitting] = useState(false)
+  const [importedCount, setImportedCount] = useState(0)
+
+  useEffect(() => {
+    (async () => {
+      const { data } = await supabase
+        .from('transaction_imports')
+        .select('id, source, file_name, transaction_count, created_at')
+        .eq('user_id', userId)
+        .eq('status', 'pending_review')
+        .order('created_at', { ascending: false })
+      setOtherPending(data || [])
+    })()
+  }, [userId])
+
+  async function fetchOtherPendingRows(excludeImportId) {
+    const { data } = await supabase
+      .from('pending_transactions')
+      .select('id, date, description, amount')
+      .eq('user_id', userId)
+      .neq('import_id', excludeImportId)
+    return data || []
+  }
+
+  // Shared setup once we have raw candidates, however they were sourced —
+  // creates the import batch row, computes duplicate flags against the
+  // user's full history plus anything else awaiting review, stages the
+  // rows in pending_transactions, and moves to the review screen.
+  async function stageCandidates(candidates, src, label) {
+    if (candidates.length === 0) {
+      setError('No transactions could be read from this. Try a different file or clearer photos.')
+      setStep('choose')
+      return
+    }
+    const dates = candidates.map(c => c.date).filter(Boolean).sort()
+    const { data: importRow, error: importErr } = await supabase
+      .from('transaction_imports')
+      .insert({
+        user_id: userId, source: src, file_name: label,
+        date_range_start: dates[0] || null, date_range_end: dates[dates.length - 1] || null,
+        transaction_count: candidates.length,
+      })
+      .select().single()
+    if (importErr) { setError(`Couldn't start this import: ${importErr.message}`); setStep('choose'); return }
+
+    const otherPendingRows = await fetchOtherPendingRows(importRow.id)
+
+    const matchLabels = []
+    const toInsert = candidates.map(c => {
+      const dup = findDuplicateMatch(c, existingExpenses, otherPendingRows)
+      const matchFromExisting = dup.match && existingExpenses.some(e => e.id === dup.match.id)
+      matchLabels.push(dup.match ? (dup.match.description || dup.match.name || null) : null)
+      const suggested = c.isExpense === false ? 'Other' : (matchCategoryRule(c.description, categoryRules) || 'Other')
+      return {
+        import_id: importRow.id, user_id: userId,
+        date: c.date, description: c.description, amount: c.amount,
+        category: suggested,
+        excluded: c.isExpense === false || dup.confidence === 'exact' || dup.confidence === 'likely',
+        is_transfer: false,
+        duplicate_of: matchFromExisting ? dup.match.id : null,
+        duplicate_of_pending: dup.match && !matchFromExisting ? dup.match.id : null,
+        duplicate_confidence: dup.confidence,
+        field_confidence: c.confidence || null,
+        source_hash: statementTxnHash(c.date, c.amount, c.description),
+      }
+    })
+
+    const { data: inserted, error: insertErr } = await supabase
+      .from('pending_transactions').insert(toInsert).select()
+    if (insertErr) { setError(`Couldn't stage these rows: ${insertErr.message}`); setStep('choose'); return }
+
+    openReview(importRow, inserted, matchLabels)
+  }
+
+  function openReview(importRow, pendingRows, matchLabels) {
+    setImportId(importRow.id)
+    setSource(importRow.source)
+    setFileLabel(importRow.file_name || '')
+    setDateStart(importRow.date_range_start || '')
+    setDateEnd(importRow.date_range_end || '')
+    setRows(pendingRows.map((r, i) => ({
+      ...r,
+      included: !r.excluded,
+      showSplit: false,
+      splits: r.splits || [],
+      matchDescription: matchLabels?.[i] ?? (r.duplicate_of ? (existingExpenses.find(e => e.id === r.duplicate_of)?.name || null) : null),
+    })))
+    setStep('review')
+  }
+
+  async function resumeImport(imp) {
+    setError(null)
+    const { data: pendingRows } = await supabase
+      .from('pending_transactions').select('*').eq('import_id', imp.id).order('date')
+    openReview(imp, pendingRows || [])
+  }
+
+  async function handleCsvFile(file) {
+    setStep('loading')
+    setError(null)
+    const text = await file.text()
+    const { transactions, error: parseErr } = parseStatementCSV(text)
+    if (parseErr) { setError(parseErr); setStep('choose'); return }
+    await stageCandidates(transactions, 'statement_csv', file.name)
+  }
+
+  async function handleImageFiles(fileList) {
+    const files = Array.from(fileList).slice(0, 6)
+    if (!files.length) return
+    setStep('loading')
+    setError(null)
+    try {
+      const images = await Promise.all(files.map(async f => ({ base64: await fileToBase64(f), mimeType: f.type || 'image/jpeg' })))
+      const extracted = await extractTransactionsFromImages(images)
+      const candidates = extracted
+        .filter(t => t.date && t.amount != null && t.description)
+        .map(t => ({
+          date: t.date, description: t.description, amount: Math.abs(t.amount),
+          isExpense: t.direction !== 'money_in',
+          confidence: t.confidence || null,
+        }))
+      await stageCandidates(candidates, 'screenshot', `${files.length} photo${files.length === 1 ? '' : 's'}`)
+    } catch (e) {
+      setError(e.message || 'Could not read these images.')
+      setStep('choose')
+    }
+  }
+
+  function updateRow(idx, patch) {
+    setRows(prev => prev.map((r, i) => i === idx ? { ...r, ...patch } : r))
+  }
+
+  function toggleSplit(idx) {
+    setRows(prev => prev.map((r, i) => i === idx ? {
+      ...r,
+      showSplit: !r.showSplit,
+      splits: r.splits?.length ? r.splits : [{ amount: r.amount, category: r.category }, { amount: 0, category: 'Other' }],
+    } : r))
+  }
+
+  function updateSplitPart(rowIdx, partIdx, patch) {
+    setRows(prev => prev.map((r, i) => {
+      if (i !== rowIdx) return r
+      const splits = r.splits.map((p, j) => j === partIdx ? { ...p, ...patch } : p)
+      return { ...r, splits }
+    }))
+  }
+  function addSplitPart(rowIdx) {
+    setRows(prev => prev.map((r, i) => i === rowIdx ? { ...r, splits: [...r.splits, { amount: 0, category: 'Other' }] } : r))
+  }
+  function removeSplitPart(rowIdx, partIdx) {
+    setRows(prev => prev.map((r, i) => i === rowIdx ? { ...r, splits: r.splits.filter((_, j) => j !== partIdx) } : r))
+  }
+
+  async function cancelImport() {
+    if (importId) await supabase.from('transaction_imports').delete().eq('id', importId)
+    setStep('choose')
+    setRows([])
+    setImportId(null)
+    setError(null)
+  }
+
+  const includedRows = rows.filter(r => r.included)
+  const invalidSplits = includedRows.filter(r => r.showSplit && r.splits?.length && !splitTotalMatches(r.splits, r.amount))
+
+  async function commitImport() {
+    if (!includedRows.length || invalidSplits.length) return
+    setCommitting(true)
+    try {
+      if (accountLabel) { try { localStorage.setItem(ACCOUNT_LABEL_KEY, accountLabel) } catch { /* ignore */ } }
+
+      const toInsert = []
+      for (const r of includedRows) {
+        const splitGroupId = (r.showSplit && r.splits?.length > 1) ? crypto.randomUUID() : null
+        const parts = splitGroupId ? r.splits : [{ amount: r.amount, category: r.category }]
+        for (const part of parts) {
+          toInsert.push({
+            user_id: userId, name: r.description, amount: parseFloat(part.amount) || 0,
+            category: part.category, date: r.date,
+            import_id: importId, import_hash: splitGroupId ? null : r.source_hash,
+            is_transfer: r.is_transfer, is_shared: r.is_shared, shared_note: r.shared_note || null,
+            split_group_id: splitGroupId, account_label: accountLabel || null,
+          })
+        }
+      }
+
+      const { data: committedRows, error: commitErr } = await supabase.from('variable_expenses').insert(toInsert).select()
+      if (commitErr) { setError(`Couldn't finish importing: ${commitErr.message}`); setCommitting(false); return }
+
+      await supabase.from('transaction_imports').update({
+        status: 'committed', committed_at: new Date().toISOString(),
+        account_label: accountLabel || null, date_range_start: dateStart || null, date_range_end: dateEnd || null,
+        transaction_count: includedRows.length,
+      }).eq('id', importId)
+      await supabase.from('pending_transactions').delete().eq('import_id', importId)
+
+      setImportedCount(includedRows.length)
+      setStep('done')
+      onCommitted(committedRows || [])
+    } finally {
+      setCommitting(false)
+    }
+  }
+
+  return createPortal(
+    <>
+      <div style={{ position: 'fixed', inset: 0, width: '100vw', height: '100vh', background: 'rgba(13,8,5,0.45)', zIndex: 1100, backdropFilter: 'blur(2px)', WebkitBackdropFilter: 'blur(2px)' }} onClick={step === 'review' ? undefined : onClose} />
+      <div style={{
+        position: 'fixed', top: 0, right: 0, bottom: 0, width: 640, maxWidth: '96vw',
+        background: 'var(--card-bg)', borderLeft: '1px solid var(--border)', boxShadow: 'var(--shadow-lg)',
+        zIndex: 1200, display: 'flex', flexDirection: 'column', animation: 'slideRight 0.22s ease',
+      }}>
+        <div style={{ padding: '20px 24px', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0 }}>
+          <h3 style={{ fontSize: '1rem' }}>Import transactions</h3>
+          <button className="btn-icon" onClick={step === 'review' ? cancelImport : onClose}><X size={16} /></button>
+        </div>
+
+        <div style={{ flex: 1, overflow: 'auto', padding: '20px 24px' }}>
+          {error && (
+            <div className="flex items-center gap-2" style={{ marginBottom: 14, padding: '10px 12px', background: 'color-mix(in srgb, var(--danger) 10%, transparent)', borderRadius: 8, color: 'var(--danger)', fontSize: 12 }}>
+              <AlertCircle size={14} style={{ flexShrink: 0 }} /> {error}
+            </div>
+          )}
+
+          {step === 'choose' && (
+            <>
+              <p style={{ fontSize: 13, color: 'var(--text-2)', marginBottom: 16, lineHeight: 1.6 }}>
+                Upload a CSV export from your bank, or photos of a transaction list, receipt, or payment confirmation.
+                You'll review and confirm everything before it's added.
+              </p>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+                <button onClick={() => csvFileRef.current?.click()} className="card" style={{ padding: '22px 16px', textAlign: 'center', border: '1px dashed var(--border)' }}>
+                  <Upload size={20} style={{ marginBottom: 8, color: 'var(--text-3)' }} />
+                  <p style={{ fontSize: 13, fontWeight: 600 }}>Bank statement</p>
+                  <p style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 2 }}>CSV file</p>
+                </button>
+                <button onClick={() => imageFileRef.current?.click()} className="card" style={{ padding: '22px 16px', textAlign: 'center', border: '1px dashed var(--border)' }}>
+                  <Camera size={20} style={{ marginBottom: 8, color: 'var(--text-3)' }} />
+                  <p style={{ fontSize: 13, fontWeight: 600 }}>Photos</p>
+                  <p style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 2 }}>Screenshot or receipt</p>
+                </button>
+              </div>
+              <input ref={csvFileRef} type="file" accept=".csv,text/csv" style={{ display: 'none' }} onChange={e => e.target.files[0] && handleCsvFile(e.target.files[0])} />
+              <input ref={imageFileRef} type="file" accept="image/*" multiple style={{ display: 'none' }} onChange={e => e.target.files.length && handleImageFiles(e.target.files)} />
+
+              {otherPending.length > 0 && (
+                <div style={{ marginTop: 22 }}>
+                  <p className="mono" style={{ fontSize: 10, color: 'var(--text-3)', marginBottom: 8 }}>AWAITING REVIEW</p>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    {otherPending.map(imp => (
+                      <button key={imp.id} onClick={() => resumeImport(imp)} className="card" style={{ padding: '10px 14px', textAlign: 'left', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                        <span style={{ fontSize: 12.5 }}>{imp.file_name || imp.source}</span>
+                        <span className="mono" style={{ fontSize: 10, color: 'var(--text-3)' }}>{imp.transaction_count} transaction{imp.transaction_count === 1 ? '' : 's'} → resume</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+
+          {step === 'loading' && (
+            <p style={{ fontSize: 13, color: 'var(--text-3)', textAlign: 'center', padding: '40px 0' }}>Reading transactions…</p>
+          )}
+
+          {step === 'review' && (
+            <ReviewTable
+              rows={rows} source={source} fileLabel={fileLabel}
+              accountLabel={accountLabel} setAccountLabel={setAccountLabel}
+              dateStart={dateStart} setDateStart={setDateStart}
+              dateEnd={dateEnd} setDateEnd={setDateEnd}
+              updateRow={updateRow} toggleSplit={toggleSplit}
+              updateSplitPart={updateSplitPart} addSplitPart={addSplitPart} removeSplitPart={removeSplitPart}
+            />
+          )}
+
+          {step === 'done' && (
+            <div style={{ textAlign: 'center', padding: '40px 0' }}>
+              <Check size={28} color="var(--success)" style={{ marginBottom: 10 }} />
+              <p style={{ fontSize: 14, fontWeight: 600 }}>Imported {importedCount} transaction{importedCount === 1 ? '' : 's'}</p>
+              <p style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 4 }}>You can undo this from Imports &amp; history if something's wrong.</p>
+            </div>
+          )}
+        </div>
+
+        {step === 'review' && (
+          <div style={{ padding: '16px 24px', borderTop: '1px solid var(--border)', flexShrink: 0, display: 'flex', gap: 10 }}>
+            <button className="btn btn-ghost" onClick={cancelImport}>Cancel import</button>
+            <button
+              className="btn btn-finance" style={{ color: '#fff', flex: 1, justifyContent: 'center' }}
+              disabled={!includedRows.length || invalidSplits.length > 0 || committing}
+              onClick={commitImport}
+            >
+              <Check size={14} /> {committing ? 'Importing…' : `Import ${includedRows.length} transaction${includedRows.length === 1 ? '' : 's'}`}
+            </button>
+          </div>
+        )}
+        {step === 'done' && (
+          <div style={{ padding: '16px 24px', borderTop: '1px solid var(--border)', flexShrink: 0 }}>
+            <button className="btn btn-finance w-full" style={{ color: '#fff', justifyContent: 'center' }} onClick={onClose}>Done</button>
+          </div>
+        )}
+      </div>
+    </>,
+    document.body
+  )
+}
+
+function ReviewTable({ rows, source, fileLabel, accountLabel, setAccountLabel, dateStart, setDateStart, dateEnd, setDateEnd, updateRow, toggleSplit, updateSplitPart, addSplitPart, removeSplitPart }) {
+  const needsReviewCount = rows.filter(r => r.included && r.category === 'Other' && r.duplicate_confidence == null).length
+  const uncertainCount = rows.filter(r => r.field_confidence && Object.values(r.field_confidence).some(v => v === 'uncertain')).length
+
+  return (
+    <>
+      <p className="mono" style={{ fontSize: 11, color: 'var(--text-3)', marginBottom: 12 }}>
+        {source === 'screenshot' ? 'From photos' : 'From statement'} · {fileLabel} · {rows.length} rows found
+      </p>
+      <div style={{ display: 'flex', gap: 10, marginBottom: 14, flexWrap: 'wrap' }}>
+        <div style={{ flex: '1 1 160px' }}>
+          <label style={{ fontSize: 11, color: 'var(--text-3)', display: 'block', marginBottom: 4 }}>Account</label>
+          <input placeholder="e.g. Joint account (optional)" value={accountLabel} onChange={e => setAccountLabel(e.target.value)} style={{ fontSize: 12, width: '100%' }} />
+        </div>
+        <div>
+          <label style={{ fontSize: 11, color: 'var(--text-3)', display: 'block', marginBottom: 4 }}>From</label>
+          <input type="date" value={dateStart} onChange={e => setDateStart(e.target.value)} style={{ fontSize: 12 }} />
+        </div>
+        <div>
+          <label style={{ fontSize: 11, color: 'var(--text-3)', display: 'block', marginBottom: 4 }}>To</label>
+          <input type="date" value={dateEnd} onChange={e => setDateEnd(e.target.value)} style={{ fontSize: 12 }} />
+        </div>
+      </div>
+
+      {(needsReviewCount > 0 || uncertainCount > 0) && (
+        <p style={{ fontSize: 12, color: 'var(--warning)', marginBottom: 10 }}>
+          {needsReviewCount > 0 && `${needsReviewCount} need a category. `}
+          {uncertainCount > 0 && `${uncertainCount} have unclear text — check before importing.`}
+        </p>
+      )}
+
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        {rows.map((r, idx) => (
+          <ReviewRow
+            key={r.id}
+            row={r} idx={idx}
+            updateRow={updateRow} toggleSplit={toggleSplit}
+            updateSplitPart={updateSplitPart} addSplitPart={addSplitPart} removeSplitPart={removeSplitPart}
+          />
+        ))}
+      </div>
+    </>
+  )
+}
+
+function ReviewRow({ row: r, idx, updateRow, toggleSplit, updateSplitPart, addSplitPart, removeSplitPart }) {
+  const [expanded, setExpanded] = useState(r.duplicate_confidence != null)
+  const FIELD_LABELS = { date: 'date', description: 'description', amount: 'amount', direction: 'money in/out' }
+  const uncertain = r.field_confidence && Object.entries(r.field_confidence).filter(([, v]) => v === 'uncertain').map(([k]) => FIELD_LABELS[k] || k)
+
+  return (
+    <div style={{
+      borderRadius: 8, background: 'var(--bg-2)', padding: '10px 12px',
+      opacity: r.included ? 1 : 0.5,
+      border: r.duplicate_confidence ? '1px solid var(--warning)' : (uncertain?.length ? '1px solid color-mix(in srgb, var(--warning) 50%, transparent)' : '1px solid transparent'),
+    }}>
+      <div className="flex items-center gap-2">
+        <input type="checkbox" checked={r.included} onChange={e => updateRow(idx, { included: e.target.checked })} />
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <p style={{ fontSize: 12.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.description}</p>
+          <p className="mono" style={{ fontSize: 10, color: 'var(--text-3)' }}>
+            {r.date}
+            {uncertain?.length ? ` · unclear: ${uncertain.join(', ')}` : ''}
+          </p>
+        </div>
+        <span style={{ fontFamily: 'var(--font-mono)', fontSize: 12, fontWeight: 500, whiteSpace: 'nowrap' }}>£{Number(r.amount).toFixed(2)}</span>
+        <select value={r.category} disabled={!r.included} onChange={e => updateRow(idx, { category: e.target.value })} style={{ fontSize: 11, width: 100, flexShrink: 0 }}>
+          {VARIABLE_CATS.map(c => <option key={c} value={c}>{CAT_EMOJI[c]} {c}</option>)}
+        </select>
+        <button className="btn-icon" onClick={() => setExpanded(v => !v)}>{expanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}</button>
+      </div>
+
+      {expanded && (
+        <div style={{ marginTop: 10, paddingTop: 10, borderTop: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: 8 }}>
+          {r.duplicate_confidence && (
+            <div style={{ fontSize: 11.5, color: 'var(--warning)', lineHeight: 1.5 }}>
+              {r.duplicate_confidence === 'exact' ? 'Looks like an exact match to' : 'Might be the same as'} an existing transaction
+              {r.matchDescription ? ` — "${r.matchDescription}"` : ' already on record'}.
+              {' '}This row is unchecked by default — tick "include" above if it's actually a separate transaction.
+            </div>
+          )}
+
+          <label className="flex items-center gap-2" style={{ fontSize: 12 }}>
+            <input type="checkbox" checked={r.is_transfer} onChange={e => updateRow(idx, { is_transfer: e.target.checked })} />
+            Transfer or pot top-up (won't count as spending)
+          </label>
+
+          <label className="flex items-center gap-2" style={{ fontSize: 12 }}>
+            <input type="checkbox" checked={r.is_shared} onChange={e => updateRow(idx, { is_shared: e.target.checked })} />
+            Shared or reimbursable cost
+          </label>
+          {r.is_shared && (
+            <input placeholder="Note (e.g. split with housemate)" value={r.shared_note || ''} onChange={e => updateRow(idx, { shared_note: e.target.value })} style={{ fontSize: 12 }} />
+          )}
+
+          <button className="btn btn-xs btn-ghost" style={{ alignSelf: 'flex-start' }} onClick={() => toggleSplit(idx)}>
+            {r.showSplit ? 'Remove split' : 'Split into multiple categories'}
+          </button>
+          {r.showSplit && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: 8, background: 'var(--bg-1)', borderRadius: 6 }}>
+              {r.splits.map((p, pi) => (
+                <div key={pi} className="flex items-center gap-2">
+                  <input type="text" inputMode="decimal" value={p.amount} onChange={e => updateSplitPart(idx, pi, { amount: e.target.value })} style={{ fontSize: 12, width: 70 }} />
+                  <select value={p.category} onChange={e => updateSplitPart(idx, pi, { category: e.target.value })} style={{ fontSize: 11, flex: 1 }}>
+                    {VARIABLE_CATS.map(c => <option key={c} value={c}>{CAT_EMOJI[c]} {c}</option>)}
+                  </select>
+                  {r.splits.length > 2 && <button className="btn-icon" onClick={() => removeSplitPart(idx, pi)}><Trash2 size={12} /></button>}
+                </div>
+              ))}
+              <button className="btn btn-xs btn-ghost" style={{ alignSelf: 'flex-start' }} onClick={() => addSplitPart(idx)}><Plus size={11} /> Add part</button>
+              <p className="mono" style={{ fontSize: 10, color: !splitTotalMatches(r.splits, r.amount) ? 'var(--danger)' : 'var(--text-3)' }}>
+                {r.splits.reduce((s, p) => s + (parseFloat(p.amount) || 0), 0).toFixed(2)} of {Number(r.amount).toFixed(2)}
+              </p>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
