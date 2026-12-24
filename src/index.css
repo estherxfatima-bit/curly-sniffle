@@ -357,6 +357,8 @@ input[type="range"]::-webkit-slider-thumb {
   min-width: 0;
 }
 .card-sm { padding: 16px 20px; }
+.business-card { transition: transform 0.15s, box-shadow 0.15s; }
+.business-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
 
 /* Section accent: 3px left border, white body */
 .card-career   { border-left: 3px solid var(--career);   }

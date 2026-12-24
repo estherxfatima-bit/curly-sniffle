@@ -8,7 +8,7 @@ import { TASK_AREAS, AREA_COLORS, priorityRank, priorityFilterOptions, PRIORITY_
 import PriorityDot from '../components/shared/PriorityDot'
 import { toMinutes, minutesToTimeString, dateAndMinutesToISO } from '../lib/timeBlocking'
 import { createCalendarEvent } from '../lib/googleCalendar'
-import { ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Plus, Trash2, RotateCcw, Repeat, MessageSquare, Check, Target, Star, CalendarClock, Ban } from 'lucide-react'
+import { ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Plus, Trash2, RotateCcw, Repeat, MessageSquare, Check, Target, Building2, Star, CalendarClock, Ban } from 'lucide-react'
 import WeeklyReviewModal from '../components/weekly/WeeklyReviewModal'
 import CarryForwardReviewModal from '../components/weekly/CarryForwardReviewModal'
 import PastReviews from '../components/weekly/PastReviews'
@@ -22,6 +22,8 @@ import KanbanView from '../components/weekly/KanbanView'
 import TimelineView from '../components/weekly/TimelineView'
 import WeeklyAgenda from '../components/calendar/WeeklyAgenda'
 import ArcRing from '../components/ui/ArcRing'
+import BusinessPicker from '../components/business/BusinessPicker'
+import { useBusinessMembers } from '../hooks/useBusinessMembers'
 import GoalTaskPicker from '../components/dashboard/GoalTaskPicker'
 import BrainDump from '../components/shared/BrainDump'
 
@@ -64,6 +66,8 @@ export default function WeeklyPage() {
   const [milestoneTasks, setMilestoneTasks] = useState([])
   const [loading, setLoading] = useState(true)
   const [showAddRow, setShowAddRow] = useState(false)
+  const { isMember: isBusinessMember } = useBusinessMembers()
+  const [showBusinessPicker, setShowBusinessPicker] = useState(false)
   const [showGoalPicker, setShowGoalPicker] = useState(false)
   const [showReview, setShowReview] = useState(false)
   const [showPastReviews, setShowPastReviews] = useState(false)
@@ -305,6 +309,7 @@ export default function WeeklyPage() {
       user_id: user.id, week_start: nextWeekStart, area: task.area, action: task.action,
       frequency: task.frequency, specific_task: task.specific_task, goal_id: task.goal_id,
       complete: false, carried_forward: true, notes: '', prev_notes: task.notes || null, subtasks: task.subtasks, time_allocation: task.time_allocation,
+      is_private: task.is_private ?? false, business_item_id: task.business_item_id,
     })
     await supabase.from('weekly_tasks').update({ archived: true }).eq('id', task.id)
     setTasks(prev => prev.filter(t => t.id !== task.id))
@@ -322,7 +327,7 @@ export default function WeeklyPage() {
     if (!tasksToKeep.length) return
     const nextWeekStart = format(addWeeks(weekStart, 1), 'yyyy-MM-dd')
     await supabase.from('weekly_tasks').insert(
-      tasksToKeep.map(t => ({ user_id: user.id, week_start: nextWeekStart, area: t.area, action: t.action, frequency: t.frequency, specific_task: t.specific_task, goal_id: t.goal_id, complete: false, carried_forward: true, notes: '', prev_notes: t.notes || null, subtasks: t.subtasks, time_allocation: t.time_allocation }))
+      tasksToKeep.map(t => ({ user_id: user.id, week_start: nextWeekStart, area: t.area, action: t.action, frequency: t.frequency, specific_task: t.specific_task, goal_id: t.goal_id, complete: false, carried_forward: true, notes: '', prev_notes: t.notes || null, subtasks: t.subtasks, time_allocation: t.time_allocation, is_private: t.is_private ?? false, business_item_id: t.business_item_id }))
     )
   }
 
@@ -496,6 +501,11 @@ export default function WeeklyPage() {
         <button className="btn btn-ghost btn-sm" onClick={() => setShowGoalPicker(true)}>
           <Target size={13} /> Pull from goal
         </button>
+        {isBusinessMember && (
+          <button className="btn btn-ghost btn-sm" onClick={() => setShowBusinessPicker(true)}>
+            <Building2 size={13} /> Pull from business
+          </button>
+        )}
         <button className="btn btn-ghost btn-sm" onClick={timeBlockMyDay} disabled={timeBlocking || !prefs}>
           <CalendarClock size={13} /> {timeBlocking ? 'Time-blocking…' : 'Time-block my day'}
         </button>
@@ -990,6 +1000,7 @@ export default function WeeklyPage() {
       {showReview && <WeeklyReviewModal weekStart={weekStartStr} incompleteTasks={tasks.filter(t => !t.complete && !t.dismissed)} onClose={() => setShowReview(false)} onComplete={() => { setShowReview(false); carryForwardIncomplete() }} />}
       {showCarryForwardReview && <CarryForwardReviewModal incompleteTasks={tasks.filter(t => !t.complete && !t.dismissed)} onConfirm={confirmCarryForward} onClose={() => setShowCarryForwardReview(false)} />}
       {showPastReviews && <PastReviews onClose={() => setShowPastReviews(false)} />}
+      {showBusinessPicker && <BusinessPicker to="week" date={weekStartStr} onPulled={row => setTasks(prev => [...prev, row])} onClose={() => setShowBusinessPicker(false)} />}
       {showGoalPicker && <GoalTaskPicker goals={quarterGoals} milestones={milestones} milestoneTasks={milestoneTasks} onSelect={pullFromGoalTask} onClose={() => setShowGoalPicker(false)} />}
 
     </div>

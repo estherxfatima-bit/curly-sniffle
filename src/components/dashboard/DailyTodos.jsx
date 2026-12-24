@@ -8,6 +8,8 @@ import { parseTimeAllocationToMinutes, priorityRank, priorityFilterOptions, PRIO
 import PriorityDot from '../shared/PriorityDot'
 import SubtaskList from '../shared/SubtaskList'
 import { deleteCalendarEvent } from '../../lib/googleCalendar'
+import BusinessPicker from '../business/BusinessPicker'
+import { useBusinessMembers } from '../../hooks/useBusinessMembers'
 import WeeklyPlanPicker from './WeeklyPlanPicker'
 import GoalTaskPicker from './GoalTaskPicker'
 import BrainDumpPicker from './BrainDumpPicker'
@@ -15,7 +17,7 @@ import TaskCarryoverModal from './TaskCarryoverModal'
 import BacklogPicker from './BacklogPicker'
 import TimerWidget from './TimerWidget'
 import TimeBlockModal from './TimeBlockModal'
-import { Plus, Trash2, ChevronDown, ChevronRight, Check, Target, Hourglass, AlarmClock, Link2, Timer as TimerIcon, CalendarClock, ChevronLeft, Download, Lightbulb, Lock, Unlock, FastForward, Rewind, Archive, Pencil, ClipboardList, StickyNote } from 'lucide-react'
+import { Plus, Trash2, ChevronDown, ChevronRight, Check, Target, Hourglass, AlarmClock, Link2, Building2, Timer as TimerIcon, CalendarClock, ChevronLeft, Download, Lightbulb, Lock, Unlock, FastForward, Rewind, Archive, Pencil, ClipboardList, StickyNote } from 'lucide-react'
 
 const DEFAULT_CATS = DEFAULT_TODO_CATEGORIES.map(c => c.name)
 
@@ -61,6 +63,8 @@ export default function DailyTodos({ compact = false, date = null, onDateChange 
   const [goals, setGoals] = useState([])
   const [milestones, setMilestones] = useState([])
   const [milestoneTasks, setMilestoneTasks] = useState([])
+  const { isMember: isBusinessMember } = useBusinessMembers()
+  const [showBusinessPicker, setShowBusinessPicker] = useState(false)
   const [showWeeklyPicker, setShowWeeklyPicker] = useState(false)
   const [showGoalPicker, setShowGoalPicker] = useState(false)
   const [showBrainDumpPicker, setShowBrainDumpPicker] = useState(false)
@@ -281,6 +285,7 @@ export default function DailyTodos({ compact = false, date = null, onDateChange 
           sort_order:         t.sort_order,
           scheduled_time:     t.scheduled_time,
           weekly_task_ref_id: t.weekly_task_ref_id,
+          business_item_id:   t.business_item_id,
         }))
       ).select()
       if (!error && inserted) setTodos(prev => [...prev, ...inserted])
@@ -397,6 +402,7 @@ export default function DailyTodos({ compact = false, date = null, onDateChange 
       user_id: user.id, text: todo.text, date: nextDate, complete: false,
       category: todo.category, time_allocation: todo.time_allocation, subtasks: todo.subtasks,
       carried_from: todo.date, duration_minutes: todo.duration_minutes, goal_id: todo.goal_id,
+      is_private: todo.is_private ?? false, business_item_id: todo.business_item_id,
     })
     await supabase.from('daily_todos').update({ archived: true }).eq('id', todo.id)
     setTodos(prev => prev.filter(t => t.id !== todo.id))
@@ -408,6 +414,7 @@ export default function DailyTodos({ compact = false, date = null, onDateChange 
       user_id: user.id, text: todo.text, date: prevDate, complete: false,
       category: todo.category, time_allocation: todo.time_allocation, subtasks: todo.subtasks,
       carried_from: todo.date, duration_minutes: todo.duration_minutes, goal_id: todo.goal_id,
+      is_private: todo.is_private ?? false, business_item_id: todo.business_item_id,
     })
     await supabase.from('daily_todos').update({ archived: true }).eq('id', todo.id)
     setTodos(prev => prev.filter(t => t.id !== todo.id))
@@ -463,6 +470,8 @@ export default function DailyTodos({ compact = false, date = null, onDateChange 
       complete: false,
       duration_minutes: parseTimeAllocationToMinutes(task.time_allocation),
       weekly_task_ref_id: task.id,
+      is_private: task.is_private ?? false,
+      business_item_id: task.business_item_id,
     }).select().single()
     if (data) setTodos(prev => [...prev, data])
     setShowWeeklyPicker(false)
@@ -652,6 +661,11 @@ export default function DailyTodos({ compact = false, date = null, onDateChange 
                   <button className="btn btn-ghost btn-xs" style={{ justifyContent: 'flex-start' }} onClick={() => { setShowPullMenu(false); loadWeeklyTasks() }}>
                     <Link2 size={12} /> Weekly plan
                   </button>
+                  {isBusinessMember && (
+                    <button className="btn btn-ghost btn-xs" style={{ justifyContent: 'flex-start' }} onClick={() => { setShowPullMenu(false); setShowBusinessPicker(true) }}>
+                      <Building2 size={12} /> Business
+                    </button>
+                  )}
                   <button className="btn btn-ghost btn-xs" style={{ justifyContent: 'flex-start' }} onClick={() => { setShowPullMenu(false); loadIdeas() }}>
                     <Lightbulb size={12} /> Brain dump
                   </button>
@@ -862,6 +876,10 @@ export default function DailyTodos({ compact = false, date = null, onDateChange 
           </div>
         )}
       </div>
+
+      {showBusinessPicker && (
+        <BusinessPicker to="today" date={viewDate} onPulled={row => setTodos(prev => [...prev, row])} onClose={() => setShowBusinessPicker(false)} />
+      )}
 
       {showWeeklyPicker && (
         <WeeklyPlanPicker tasks={weeklyTasks} viewDayOfWeek={viewDayOfWeek} onSelect={pullFromWeeklyTask} onClose={() => setShowWeeklyPicker(false)} />

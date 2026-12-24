@@ -1,23 +1,35 @@
 import { useState, useEffect, useCallback } from 'react'
-import { Navigate, Link } from 'react-router-dom'
-import { format } from 'date-fns'
+import { Navigate, Link, NavLink, useParams } from 'react-router-dom'
+import { format, startOfWeek } from 'date-fns'
 import { Plus, Flame } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../hooks/useAuth'
 import { useBusinessMembers } from '../hooks/useBusinessMembers'
-import { AREAS, isPressing, sortTasks } from '../lib/business'
-import AreaPanel from '../components/business/AreaPanel'
+import { AREAS, AREA_BY_ID, isPressing, sortTasks } from '../lib/business'
+import { pullBusinessItem, loadPulledIds } from '../lib/businessPull'
+import AreaCard from '../components/business/AreaCard'
+import AreaDetail from '../components/business/AreaDetail'
+import MoneyPanel from '../components/business/MoneyPanel'
 import TaskRow from '../components/business/TaskRow'
 import ItemModal from '../components/business/ItemModal'
 
-// Shared by every business member: one place for where each business is at,
-// what's pressing, and what to keep in mind.
+const planDates = () => ({
+  today: format(new Date(), 'yyyy-MM-dd'),
+  week: format(startOfWeek(new Date(), { weekStartsOn: 1 }), 'yyyy-MM-dd'),
+})
+
+// Shared by every business member. /business is the overview of everything;
+// /business/:areaId is one business in full.
 export default function BusinessPage() {
   const { user } = useAuth()
+  const { areaId } = useParams()
+  const area = AREA_BY_ID[areaId]
   const { members, isMember, loading: membersLoading } = useBusinessMembers()
   const [items, setItems] = useState([])
   const [status, setStatus] = useState({})
   const [numbers, setNumbers] = useState([])
+  const [months, setMonths] = useState([])
+  const [pulled, setPulled] = useState({ today: [], week: [] })
   const [goals, setGoals] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -26,22 +38,28 @@ export default function BusinessPage() {
   const [showDone, setShowDone] = useState(false)
 
   const load = useCallback(async () => {
-    const [i, s, n, g] = await Promise.all([
+    const dates = planDates()
+    const [i, s, n, g, m, today, week] = await Promise.all([
       supabase.from('business_items').select('*').order('created_at'),
       supabase.from('business_status').select('*'),
       supabase.from('business_numbers').select('*').order('sort_order'),
       supabase.from('goals').select('id, user_id, primary_goal, level, quarter, year').eq('category', 'Business').in('user_id', members.map(m => m.user_id)),
+      supabase.from('business_months').select('*').order('month'),
+      loadPulledIds({ to: 'today', date: dates.today, userId: user.id }),
+      loadPulledIds({ to: 'week', date: dates.week, userId: user.id }),
     ])
-    const failed = i.error || s.error || n.error
+    const failed = i.error || s.error || n.error || m.error
     setError(failed ? `Couldn't load everything: ${failed.message}` : '')
     if (!failed) {
       setItems(i.data)
       setStatus(Object.fromEntries(s.data.map(r => [r.area, r])))
       setNumbers(n.data)
+      setMonths(m.data)
+      setPulled({ today, week })
       setGoals(g.data || [])
     }
     setLoading(false)
-  }, [members])
+  }, [members, user.id])
 
   // Load, then refresh when the tab is reopened so the other person's changes show up.
   useEffect(() => {
@@ -54,10 +72,11 @@ export default function BusinessPage() {
 
   if (membersLoading) return <p style={{ textAlign: 'center', padding: 40 }}>Loading…</p>
   if (!isMember) return <Navigate to="/" replace />
+  if (areaId && !area) return <Navigate to="/business" replace />
 
   const ownerFilter = i => owner === 'all' || !i.owner_id || i.owner_id === owner
   const pressing = items.filter(i => isPressing(i) && ownerFilter(i)).sort(sortTasks)
-  const done = items.filter(i => i.kind === 'task' && i.done).sort((a, b) => (a.done_at < b.done_at ? 1 : -1))
+  const done = items.filter(i => i.kind === 'task' && i.done && (!area || i.area === area.id)).sort((a, b) => (a.done_at < b.done_at ? 1 : -1))
   const nameOf = id => members.find(m => m.user_id === id)?.display_name
 
   async function notifyOwner(item) {
@@ -104,14 +123,32 @@ export default function BusinessPage() {
     const { error: err } = await supabase.from('business_items').update(patch).eq('id', item.id)
     if (err) { setError(`Couldn't update: ${err.message}`); return }
     setItems(prev => prev.map(i => i.id === item.id ? { ...i, ...patch } : i))
+    // Tick off my own pulled copies as well
+    if (patch.done) {
+      await Promise.all(['daily_todos', 'weekly_tasks'].map(t =>
+        supabase.from(t).update({ complete: true }).eq('user_id', user.id).eq('business_item_id', item.id).eq('complete', false)))
+    }
   }
 
-  async function addToToday(item) {
-    const { error: err } = await supabase.from('daily_todos').insert({
-      user_id: user.id, text: item.title, date: format(new Date(), 'yyyy-MM-dd'), complete: false, category: 'Sanctum',
-    })
-    if (err) { setError(`Couldn't add to today: ${err.message}`); return false }
+  async function pull(item, to) {
+    const { error: err } = await pullBusinessItem(item, { to, date: planDates()[to], userId: user.id })
+    if (err) { setError(`Couldn't pull it in: ${err.message}`); return }
+    setPulled(prev => ({ ...prev, [to]: [...prev[to], item.id] }))
+  }
+
+  async function saveMonth(area_, values) {
+    const { data, error: err } = await supabase.from('business_months')
+      .upsert({ area: area_, ...values, updated_at: new Date().toISOString() }, { onConflict: 'area,month' }).select().single()
+    if (err) { setError(`Couldn't save: ${err.message}`); return false }
+    setMonths(prev => [...prev.filter(m => m.id !== data.id), data])
     return true
+  }
+
+  async function deleteMonth(row) {
+    if (!confirm(`Delete ${row.month.slice(0, 7)}?`)) return
+    const { error: err } = await supabase.from('business_months').delete().eq('id', row.id)
+    if (err) { setError(`Couldn't delete: ${err.message}`); return }
+    setMonths(prev => prev.filter(m => m.id !== row.id))
   }
 
   async function saveStatus(area, values) {
@@ -143,15 +180,19 @@ export default function BusinessPage() {
     return true
   }
 
+  const money = id => (
+    <MoneyPanel key={id} areaId={id} rows={months.filter(m => m.area === id)} onSave={v => saveMonth(id, v)} onDelete={deleteMonth} />
+  )
+
   return (
     <div style={{ '--section-tab-color': 'var(--business)' }}>
       <div className="page-header header-business">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h1>Business</h1>
+            <h1 style={area ? { color: area.color } : undefined}>{area ? area.label : 'Business'}</h1>
             <p>Shared by {members.map(m => m.display_name).join(' & ')}</p>
           </div>
-          <button className="btn btn-business btn-sm" style={{ flexShrink: 0 }} onClick={() => setModal({ area: 'cleaning', kind: 'task' })}>
+          <button className="btn btn-business btn-sm" style={{ flexShrink: 0 }} onClick={() => setModal({ area: area?.id || 'cleaning', kind: 'task' })}>
             <Plus size={14} /> Add
           </button>
         </div>
@@ -161,33 +202,46 @@ export default function BusinessPage() {
 
       {loading ? <p style={{ textAlign: 'center', padding: 40 }}>Loading…</p> : (
         <>
-          <div className="tab-bar" role="group" aria-label="Whose tasks">
-            {[['all', 'Everyone'], ...members.map(m => [m.user_id, m.user_id === user.id ? 'Mine' : m.display_name])].map(([id, label]) => (
-              <button key={id} className={`tab-item ${owner === id ? 'active' : ''}`} aria-pressed={owner === id} onClick={() => setOwner(id)}>{label}</button>
-            ))}
-          </div>
-
-          <section className="card mb-5" aria-label="Pressing">
-            <h2 className="flex items-center gap-2" style={{ fontSize: '1.35rem', marginBottom: 6 }}>
-              <Flame size={17} color="var(--danger)" /> Pressing
-            </h2>
-            {pressing.length === 0
-              ? <p style={{ fontSize: 13, fontStyle: 'italic' }}>Nothing pressing. Anything overdue, due within 3 days or flagged shows up here.</p>
-              : pressing.map(i => <TaskRow key={i.id} item={i} members={members} showArea onToggle={toggle} onEdit={setModal} onToday={addToToday} />)}
-          </section>
-
-          <div className="mb-5" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 330px), 1fr))', gap: 20, alignItems: 'start' }}>
+          <nav className="tab-bar" aria-label="Business sections">
+            <NavLink to="/business" end className={({ isActive }) => `tab-item ${isActive ? 'active' : ''}`} style={{ textDecoration: 'none' }}>Overview</NavLink>
             {AREAS.map(a => (
-              <AreaPanel
-                key={a.id} area={a} status={status[a.id]} members={members} ownerFilter={ownerFilter}
-                items={items.filter(i => i.area === a.id)} numbers={numbers.filter(n => n.area === a.id)}
-                onSaveStatus={saveStatus} onSaveNumbers={saveNumbers}
-                onAdd={(area, kind) => setModal({ area, kind })} onEdit={setModal} onToggle={toggle} onToday={addToToday}
-              />
+              <NavLink key={a.id} to={`/business/${a.id}`} className={({ isActive }) => `tab-item ${isActive ? 'active' : ''}`} style={{ textDecoration: 'none', '--section-tab-color': a.color }}>{a.label}</NavLink>
             ))}
-          </div>
+          </nav>
 
-          {goals.length > 0 && (
+          {area ? (
+            <AreaDetail
+              key={area.id} area={area} status={status[area.id]} members={members} pulled={pulled}
+              items={items.filter(i => i.area === area.id)} numbers={numbers.filter(n => n.area === area.id)} money={money(area.id)}
+              onSaveStatus={saveStatus} onSaveNumbers={saveNumbers}
+              onAdd={(a, kind) => setModal({ area: a, kind })} onEdit={setModal} onToggle={toggle} onPull={pull}
+            />
+          ) : (
+            <>
+              <section className="card mb-5" aria-label="Pressing">
+                <div className="flex items-center gap-2 wrap" style={{ marginBottom: 6 }}>
+                  <h2 className="flex items-center gap-2" style={{ fontSize: '1.35rem', flex: 1 }}><Flame size={17} color="var(--danger)" /> Pressing</h2>
+                  <select value={owner} onChange={e => setOwner(e.target.value)} aria-label="Whose tasks" style={{ width: 'auto', fontSize: 12, padding: '5px 8px' }}>
+                    <option value="all">Everyone</option>
+                    {members.map(m => <option key={m.user_id} value={m.user_id}>{m.user_id === user.id ? 'Mine' : m.display_name}</option>)}
+                  </select>
+                </div>
+                {pressing.length === 0
+                  ? <p style={{ fontSize: 13, fontStyle: 'italic' }}>Nothing pressing. Anything overdue, due within 3 days or flagged shows up here.</p>
+                  : pressing.map(i => <TaskRow key={i.id} item={i} members={members} pulled={pulled} showArea onToggle={toggle} onEdit={setModal} onPull={pull} />)}
+              </section>
+
+              <div className="mb-5" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: 20 }}>
+                {AREAS.map(a => (
+                  <AreaCard key={a.id} area={a} status={status[a.id]} items={items.filter(i => i.area === a.id)} numbers={numbers.filter(n => n.area === a.id)} />
+                ))}
+              </div>
+
+              <div className="mb-5">{money('company')}</div>
+            </>
+          )}
+
+          {!area && goals.length > 0 && (
             <section className="card mb-5" aria-label="Business goals">
               <div className="flex items-center justify-between mb-3">
                 <h3>Business goals</h3>
