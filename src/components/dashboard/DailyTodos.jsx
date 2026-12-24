@@ -19,7 +19,7 @@ import TaskCarryoverModal from './TaskCarryoverModal'
 import BacklogPicker from './BacklogPicker'
 import TimerWidget from './TimerWidget'
 import TimeBlockModal from './TimeBlockModal'
-import { Plus, Trash2, ChevronDown, ChevronRight, Check, Target, Hourglass, AlarmClock, Link2, Building2, Timer as TimerIcon, CalendarClock, ChevronLeft, Download, Lightbulb, Lock, Unlock, FastForward, Rewind, Archive, Pencil, ClipboardList, StickyNote } from 'lucide-react'
+import { Plus, Trash2, ChevronDown, ChevronRight, Check, Target, Hourglass, AlarmClock, Link2, Building2, Timer as TimerIcon, CalendarClock, ChevronLeft, Download, Lightbulb, Lock, Unlock, FastForward, Rewind, Archive, Pencil, StickyNote } from 'lucide-react'
 
 const DEFAULT_CATS = DEFAULT_TODO_CATEGORIES.map(c => c.name)
 
@@ -95,12 +95,8 @@ export default function DailyTodos({ compact = false, date = null, onDateChange 
   const isToday = viewDate === today
   const viewDayOfWeek = (getDay(parseISO(viewDate)) + 6) % 7 // 0=Mon..6=Sun
 
-  const [pendingAssignments, setPendingAssignments] = useState([])
-  const [decliningId, setDecliningId] = useState(null)
-  const [declineReason, setDeclineReason] = useState('')
-
   useEffect(() => {
-    if (user) { loadGoals(); loadWorkingHours(); loadCategoryColors(); loadPendingAssignments() }
+    if (user) { loadGoals(); loadWorkingHours(); loadCategoryColors(); }
   }, [user])
 
   // Follow the dashboard's day navigation (period-nav arrows) when this widget is
@@ -122,6 +118,13 @@ export default function DailyTodos({ compact = false, date = null, onDateChange 
     })()
   }, [user, viewDate])
 
+  // A request accepted at the top of the dashboard lands here straight away.
+  useEffect(() => {
+    const again = () => loadTodosForDate(viewDate)
+    window.addEventListener('todos:refresh', again)
+    return () => window.removeEventListener('todos:refresh', again)
+  }, [viewDate]) // eslint-disable-line react-hooks/exhaustive-deps
+
   async function loadGoals() {
     const { data } = await supabase.from('goals').select('id, primary_goal, category').eq('user_id', user.id)
     setGoals(data || [])
@@ -129,44 +132,6 @@ export default function DailyTodos({ compact = false, date = null, onDateChange 
     setMilestones(milestonesData || [])
     const { data: milestoneTasksData } = await supabase.from('milestone_tasks').select('*').eq('user_id', user.id).order('sort_order')
     setMilestoneTasks(milestoneTasksData || [])
-  }
-
-  async function loadPendingAssignments() {
-    const { data, error } = await supabase
-      .from('partner_assignments')
-      .select('*')
-      .eq('to_user_id', user.id)
-      .eq('status', 'pending')
-      .order('created_at', { ascending: false })
-    if (error) { console.warn('[DailyTodos] loadPendingAssignments error', error); return }
-    if (!data?.length) { setPendingAssignments([]); return }
-
-    // Fetch sender display names in one query
-    const fromIds = [...new Set(data.map(r => r.from_user_id))]
-    const { data: profiles } = await supabase
-      .from('profiles')
-      .select('id, display_name, email')
-      .in('id', fromIds)
-    const profileMap = Object.fromEntries((profiles || []).map(p => [p.id, p]))
-
-    setPendingAssignments(data.map(r => ({ ...r, senderProfile: profileMap[r.from_user_id] || null })))
-  }
-
-  async function acceptAssignment(a) {
-    await supabase.from('partner_assignments').update({ status: 'accepted' }).eq('id', a.id)
-    const today = new Date().toISOString().slice(0, 10)
-    const { data: inserted } = await supabase.from('daily_todos').insert({
-      user_id: user.id, text: a.text, date: today, complete: false, category: 'Personal',
-    }).select().single()
-    if (inserted) setTodos(prev => [...prev, inserted])
-    setPendingAssignments(prev => prev.filter(x => x.id !== a.id))
-  }
-
-  async function declineAssignment(id, reason) {
-    await supabase.from('partner_assignments').update({ status: 'declined', decline_reason: reason || null }).eq('id', id)
-    setPendingAssignments(prev => prev.filter(x => x.id !== id))
-    setDecliningId(null)
-    setDeclineReason('')
   }
 
   async function loadCategoryColors() {
@@ -770,92 +735,6 @@ export default function DailyTodos({ compact = false, date = null, onDateChange 
             </button>
           ))}
         </div>
-
-        {/* Pending partner assignments — prominent alert card */}
-        {pendingAssignments.length > 0 && (
-          <div style={{
-            marginBottom: 18,
-            borderRadius: 'var(--radius)',
-            border: '2px solid var(--career)',
-            background: 'var(--card-bg)',
-            boxShadow: '0 0 0 4px var(--career-tint)',
-            overflow: 'hidden',
-          }}>
-            {/* Header */}
-            <div style={{
-              padding: '10px 14px',
-              background: 'var(--career)',
-              display: 'flex', alignItems: 'center', gap: 8,
-            }}>
-              {/* Pulsing dot */}
-              <span style={{ position: 'relative', display: 'inline-flex', flexShrink: 0 }}>
-                <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#fff', display: 'block' }} />
-                <span style={{
-                  position: 'absolute', inset: 0, borderRadius: '50%', background: 'rgba(255,255,255,0.5)',
-                  animation: 'ping 1.5s cubic-bezier(0,0,0.2,1) infinite',
-                }} />
-              </span>
-              <ClipboardList size={14} color="#fff" />
-              <span style={{ fontSize: 12, fontWeight: 700, color: '#fff', flex: 1 }}>
-                {pendingAssignments.length === 1
-                  ? '1 task assigned to you — waiting for your response'
-                  : `${pendingAssignments.length} tasks assigned to you — waiting for your response`}
-              </span>
-            </div>
-
-            {/* Assignment rows */}
-            <div style={{ display: 'flex', flexDirection: 'column' }}>
-              {pendingAssignments.map((a, i) => {
-                const fromName = a.senderProfile?.display_name || a.senderProfile?.email?.split('@')[0] || 'Your partner'
-                const isDecliningSelf = decliningId === a.id
-                return (
-                  <div key={a.id} style={{
-                    padding: '12px 14px',
-                    borderBottom: i < pendingAssignments.length - 1 ? '1px solid var(--border)' : 'none',
-                    background: i % 2 === 0 ? 'var(--card-bg)' : 'var(--bg-2)',
-                  }}>
-                    <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)', marginBottom: 2 }}>{a.text}</div>
-                    {a.note && <div style={{ fontSize: 12, color: 'var(--text-3)', fontStyle: 'italic', marginBottom: 4 }}>{a.note}</div>}
-                    <div style={{ fontSize: 11, color: 'var(--career)', fontFamily: 'var(--font-mono)', marginBottom: 8 }}>
-                      from {fromName}{a.due_date ? ` · due ${a.due_date}` : ''}
-                    </div>
-                    {isDecliningSelf ? (
-                      <div className="flex items-center gap-1">
-                        <input
-                          autoFocus
-                          value={declineReason}
-                          onChange={e => setDeclineReason(e.target.value)}
-                          onKeyDown={e => { if (e.key === 'Enter') declineAssignment(a.id, declineReason); if (e.key === 'Escape') { setDecliningId(null); setDeclineReason('') } }}
-                          placeholder="Reason for declining (optional)…"
-                          style={{ fontSize: 12, flex: 1, padding: '4px 8px' }}
-                        />
-                        <button className="btn btn-xs" style={{ background: '#ef4444', color: '#fff', flexShrink: 0 }} onClick={() => declineAssignment(a.id, declineReason)}>Send</button>
-                        <button className="btn btn-xs btn-ghost" style={{ flexShrink: 0 }} onClick={() => { setDecliningId(null); setDeclineReason('') }}>Cancel</button>
-                      </div>
-                    ) : (
-                      <div className="flex gap-2">
-                        <button
-                          className="btn btn-sm btn-career"
-                          style={{ color: '#fff', fontWeight: 600 }}
-                          onClick={() => acceptAssignment(a)}
-                        >
-                          ✓ Accept & add to today
-                        </button>
-                        <button
-                          className="btn btn-sm btn-ghost"
-                          style={{ color: '#ef4444' }}
-                          onClick={() => { setDecliningId(a.id); setDeclineReason('') }}
-                        >
-                          Decline
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                )
-              })}
-            </div>
-          </div>
-        )}
 
         {/* List */}
         {loading ? (

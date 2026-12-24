@@ -16,6 +16,7 @@ import QuarterlyView, { DEFAULT_ORDER as QUARTERLY_DEFAULT } from '../components
 import { Link, useSearchParams } from 'react-router-dom'
 import { ChevronLeft, ChevronRight, Pencil, Check as CheckIcon } from 'lucide-react'
 import SpendingReminderBanner from '../components/finance/SpendingReminderBanner'
+import Requests from '../components/shared/Requests'
 import DashboardFab from '../components/dashboard/DashboardFab'
 import { shouldShowSpendingReminder, isReminderDismissedToday, dismissReminderToday } from '../lib/financeUtils'
 
@@ -422,6 +423,8 @@ export default function DashboardPage() {
           </div>
         )}
       </div>
+
+      <Requests />
 
       {/* View switcher + period nav + edit toggle */}
       <div className="flex items-center justify-between gap-3 mb-6 wrap">

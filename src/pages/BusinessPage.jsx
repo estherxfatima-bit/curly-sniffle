@@ -11,6 +11,7 @@ import { useWidgetLayout } from '../hooks/useWidgetLayout'
 import { syncSource } from '../lib/businessSync'
 import { pullBusinessItem, loadPulledIds } from '../lib/businessPull'
 import Doors from '../components/business/Doors'
+import Requests from '../components/shared/Requests'
 import RoomHeader from '../components/business/RoomHeader'
 import AreaSettings from '../components/business/AreaSettings'
 import WidgetGrid from '../components/business/WidgetGrid'
@@ -214,7 +215,7 @@ function BusinessView({ chosen, spaces, onSwitch, onNewSpace }) {
       drop.length && supabase.from('business_blockers').delete().eq('item_id', saved.id).in('blocked_by', drop),
     ])
     if (saved.owner_id && saved.owner_id !== before.owner_id) {
-      notify(saved, [saved.owner_id], 'business_task', `${nameOf(user.id)} gave you a task in ${spaceOf(saved).name}`, saved.title, `business_task:${saved.id}:${saved.owner_id}`, paths.task(saved))
+      notify(saved, [saved.owner_id], 'business_task', `${nameOf(user.id)} asked you to do a task`, saved.title, `business_task:${saved.id}:${saved.owner_id}:${Date.now()}`, '/')
     }
     setModal(null)
     await load()
@@ -247,9 +248,13 @@ function BusinessView({ chosen, spaces, onSwitch, onNewSpace }) {
     }
     if (patch.owner_id && patch.owner_id !== user.id) {
       const given = before.filter(i => i.owner_id !== patch.owner_id)
-      if (given.length) notify(given[0], [patch.owner_id], 'business_task', `${nameOf(user.id)} gave you ${given.length === 1 ? 'a task' : `${given.length} tasks`} in ${spaceOf(given[0]).name}`, given.map(i => i.title).join(', ').slice(0, 140), `business_task:${given[0].id}:${patch.owner_id}:${given.length}`, given.length === 1 ? paths.task(given[0]) : '/business/tasks?view=mine')
+      if (given.length) notify(given[0], [patch.owner_id], 'business_task', `${nameOf(user.id)} asked you to do ${given.length === 1 ? 'a task' : `${given.length} tasks`}`, given.map(i => i.title).join(', ').slice(0, 140), `business_task:${given[0].id}:${patch.owner_id}:${Date.now()}`, '/')
     }
-    if (patch.stage) await load()
+    if ('owner_id' in patch) {
+      const to = !patch.owner_id ? null : patch.owner_id === user.id ? 'you' : nameOf(patch.owner_id), what = before.length === 1 ? `“${before[0].title}”` : `${before.length} tasks`
+      setNotice({ text: !to ? `${what} has no owner now` : to === 'you' ? `${what} is yours` : `Asked ${to} to do ${what}`, undo: before.length === 1 ? () => patchTasks(ids, { owner_id: before[0].owner_id }) : null })
+    }
+    if (patch.stage || 'owner_id' in patch) await load()
     return true
   }
 
@@ -431,7 +436,7 @@ function BusinessView({ chosen, spaces, onSwitch, onNewSpace }) {
 
   const add = (values = {}) => setModal({ space_id: space.id, kind: 'task', ...values, area_id: values.area_id || area?.id || areas[0]?.id })
   const newProject = () => setProjectModal({ area_id: area.id })
-  const on = { toggle, edit: setModal, pull, add, reload: load, fail, saveMonth, deleteMonth, saveArea }
+  const on = { give: (task, owner_id) => patchTasks([task.id], { owner_id }), toggle, edit: setModal, pull, add, reload: load, fail, saveMonth, deleteMonth, saveArea }
   const widget = id => <Widgets id={id} area={area} space={space} spaces={spaces} data={data} userId={user.id} pulled={pulled} on={on} />
   const saveLayout = async order => { const err = await layout.save(order); if (err) fail(`Your layout didn't save: ${err.message}`, () => saveLayout(order)) }
   const widgets = <WidgetGrid key={`widgets-${area?.id}`} order={layout.order} fallback={defaultLayout(area, data)} available={widgetsFor(area)} render={widget} onSave={saveLayout} />
@@ -479,6 +484,7 @@ function BusinessView({ chosen, spaces, onSwitch, onNewSpace }) {
           : page === 'notes' ? notes
           : page === 'settings' ? <SpaceSettings key={space.id} space={space} areas={areas} onChanged={() => reloadSpaces(user.id)} onNewSpace={onNewSpace} onImport={() => setImporting(true)} />
           : <>
+            <Requests businessOnly onChanged={load} />
             <Doors groups={spaces.map(s => ({ space: s, name: familyName(s, user.id), areas: areas.filter(a => a.space_id === s.id) }))} items={items} onSpace={onSwitch} />
             {widgets}
             <p style={{ fontSize: 14, marginTop: 20 }}><Link to="/business/tasks" className="business-more">See every task in one list</Link></p>
