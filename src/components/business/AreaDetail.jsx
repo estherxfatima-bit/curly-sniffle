@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { format, parseISO } from 'date-fns'
 import { Plus, Pencil, ExternalLink, Pin } from 'lucide-react'
-import { HEALTH, areaStyle } from '../../lib/business'
+import { Link } from 'react-router-dom'
+import { HEALTH, areaStyle, googleEmbed } from '../../lib/business'
 
 // Everything about one part of the business.
-export default function AreaDetail({ area, items, numbers, members, money, tasks, onSaveStatus, onSaveNumbers, onAdd, onEdit }) {
+export default function AreaDetail({ area, items, numbers, members, money, tasks, projects, onSaveStatus, onSaveNumbers, onAdd, onEdit }) {
   const [editing, setEditing] = useState(false)
   const notes = items.filter(i => i.kind === 'note')
   const links = items.filter(i => i.kind === 'link')
@@ -54,6 +55,7 @@ export default function AreaDetail({ area, items, numbers, members, money, tasks
         </section>
         {money}
       </div>
+      {projects}
       {tasks}
       <section className="card" aria-label="Keep in mind">
         <div className="flex items-center justify-between mb-2">
@@ -70,9 +72,9 @@ export default function AreaDetail({ area, items, numbers, members, money, tasks
         <div className="flex items-center gap-2 wrap" style={{ marginTop: 14 }}>
           {links.map(l => (
             <span key={l.id} className="flex items-center" style={{ border: '1px solid var(--border)', borderRadius: 20, paddingLeft: 11 }}>
-              <a href={l.url} target="_blank" rel="noreferrer" className="flex items-center gap-1" style={{ fontSize: 12, color: style.color, textDecoration: 'none' }}>
-                {l.title} <ExternalLink size={10} />
-              </a>
+              {googleEmbed(l.url)
+                ? <Link to={`/business/docs?id=${l.id}`} style={{ fontSize: 12, color: style.color, textDecoration: 'none' }}>{l.title}</Link>
+                : <a href={l.url} target="_blank" rel="noreferrer" className="flex items-center gap-1" style={{ fontSize: 12, color: style.color, textDecoration: 'none' }}>{l.title} <ExternalLink size={10} /></a>}
               <button className="btn-icon" style={{ padding: 6 }} onClick={() => onEdit(l)} aria-label={`Edit link ${l.title}`}><Pencil size={10} /></button>
             </span>
           ))}

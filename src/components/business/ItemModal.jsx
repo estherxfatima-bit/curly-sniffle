@@ -8,12 +8,12 @@ import { ItemComments, ItemFiles } from './ItemExtras'
 
 const KINDS = [['task', 'To do'], ['note', 'Keep in mind'], ['link', 'Link']]
 
-export default function ItemModal({ item, areas, members, items, blockers, sections, labels, onNewSection, onSave, onDelete, onClose, onCommented }) {
+export default function ItemModal({ item, areas, members, items, blockers, sections, projects, labels, onNewSection, onSave, onDelete, onClose, onCommented }) {
   useLockBodyScroll()
   const [form, setForm] = useState({
     area_id: item.area_id, kind: item.kind || 'task', title: item.title || '', detail: item.detail || '',
     url: item.url || '', owner_id: item.owner_id || '', start_date: item.start_date || '', due_date: item.due_date || '',
-    priority_level: item.priority_level || '', stage: item.stage || 'todo', section_id: item.section_id || '', labels: item.labels || [], repeats: item.repeats || '',
+    priority_level: item.priority_level || '', stage: item.stage || 'todo', section_id: item.section_id || '', project_id: item.project_id || '', labels: item.labels || [], repeats: item.repeats || '',
     is_milestone: !!item.is_milestone, subtasks: item.subtasks || [],
   })
   const [blockedBy, setBlockedBy] = useState(blockers.filter(b => b.item_id === item.id).map(b => b.blocked_by))
@@ -44,7 +44,7 @@ export default function ItemModal({ item, areas, members, items, blockers, secti
       area_id: form.area_id, kind: form.kind, title,
       detail: form.detail.trim() || null, url: url || null,
       owner_id: task(form.owner_id || null), start_date: task(form.start_date || null), due_date: task(form.due_date || null),
-      section_id: task(form.section_id || null), priority_level: task(form.priority_level || null), labels: isTask ? withNewLabel() : [], repeats: task(form.repeats || null),
+      project_id: form.project_id || null, section_id: task(form.section_id || null), priority_level: task(form.priority_level || null), labels: isTask ? withNewLabel() : [], repeats: task(form.repeats || null),
       is_milestone: isTask && form.is_milestone,
       stage: isTask ? form.stage : 'todo', subtasks: isTask ? withNewSub() : [],
     }, isTask ? blockedBy : [])
@@ -76,6 +76,14 @@ export default function ItemModal({ item, areas, members, items, blockers, secti
                 {areas.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
               </select>
             </Field>
+            {projects.length > 0 && (
+              <Field id="bi-project" label="Project">
+                <select id="bi-project" value={form.project_id} onChange={e => set('project_id', e.target.value)}>
+                  <option value="">No project</option>
+                  {projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+                </select>
+              </Field>
+            )}
             {isTask && <>
               <Field id="bi-owner" label="Who">
                 <select id="bi-owner" value={form.owner_id} onChange={e => set('owner_id', e.target.value)}>
@@ -156,7 +164,7 @@ export default function ItemModal({ item, areas, members, items, blockers, secti
             </Field>
           </>}
           <Field id="bi-detail" label="Details (optional)"><textarea id="bi-detail" value={form.detail} onChange={e => set('detail', e.target.value)} /></Field>
-          <Field id="bi-url" label={form.kind === 'link' ? 'Link address' : 'Link (optional)'}><input id="bi-url" value={form.url} onChange={e => set('url', e.target.value)} placeholder="https://" /></Field>
+          <Field id="bi-url" label={form.kind === 'link' ? 'Link address' : 'Link (optional)'}><input id="bi-url" value={form.url} onChange={e => set('url', e.target.value)} placeholder="https://" />{form.kind === 'link' && <p style={{ fontSize: 12, marginTop: 4 }}>Google Docs, Sheets, Slides, Forms and Drive links open inside the app. Only people the file is shared with can see it.</p>}</Field>
           {error && <p role="alert" style={{ color: 'var(--danger)', fontSize: 13, marginBottom: 12 }}>{error}</p>}
           <div className="flex items-center justify-between gap-2">
             {item.id ? <button type="button" className="btn btn-ghost btn-sm" onClick={onDelete}><Trash2 size={13} /> Delete</button> : <span />}

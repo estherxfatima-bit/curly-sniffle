@@ -7,7 +7,7 @@ import useLockBodyScroll from '../../hooks/useLockBodyScroll'
 const blankTask = () => ({ title: '', day: 0 })
 
 // Reusable checklists: pick one, give it a name and a start date, and its tasks
-// are added as a section with the dates worked out.
+// become a new project with the dates worked out.
 export default function TemplatesModal({ templates, areaName, onUse, onSave, onDelete, onClose }) {
   useLockBodyScroll()
   const [editing, setEditing] = useState(null)
@@ -61,11 +61,11 @@ export default function TemplatesModal({ templates, areaName, onUse, onSave, onD
           </form>
         ) : using ? (
           <form onSubmit={use}>
-            <p style={{ fontSize: 13, marginBottom: 14 }}>Adds {using.template.tasks.length} tasks to {areaName}, grouped under the name you give it.</p>
+            <p style={{ fontSize: 13, marginBottom: 14 }}>Makes a project in {areaName} with {using.template.tasks.length} tasks, dated from the day you pick.</p>
             <div className="form-group"><label htmlFor="u-label">What is this for</label><input id="u-label" autoFocus value={using.label} onChange={e => setUsing(u => ({ ...u, label: e.target.value }))} placeholder="Client or job name" /></div>
             <div className="form-group"><label htmlFor="u-start">Start date</label><input id="u-start" type="date" required value={using.start} onChange={e => setUsing(u => ({ ...u, start: e.target.value }))} /></div>
             {error && <p role="alert" style={{ color: 'var(--danger)', fontSize: 13 }}>{error}</p>}
-            <div className="flex gap-2"><button type="submit" className="btn btn-business btn-sm" disabled={busy}>Add tasks</button><button type="button" className="btn btn-ghost btn-sm" onClick={() => setUsing(null)}>Back</button></div>
+            <div className="flex gap-2"><button type="submit" className="btn btn-business btn-sm" disabled={busy}>Make project</button><button type="button" className="btn btn-ghost btn-sm" onClick={() => setUsing(null)}>Back</button></div>
           </form>
         ) : (
           <>

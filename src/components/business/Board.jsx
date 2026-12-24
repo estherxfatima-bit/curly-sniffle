@@ -9,7 +9,7 @@ const DONE_SHOWN = 8
 const collide = args => { const hit = pointerWithin(args); return hit.length ? hit : rectIntersection(args) }
 
 // Columns are whatever the tasks are grouped by; dropping a card changes that field.
-export default function Board({ groups, areaOf, members, waitingOn, showArea, byStage, areaId, onEdit, onAdd, onMove }) {
+export default function Board({ groups, areaOf, members, waitingOn, showArea, byStage, onEdit, onAdd, onMove }) {
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 150, tolerance: 8 } }),
@@ -31,7 +31,7 @@ export default function Board({ groups, areaOf, members, waitingOn, showArea, by
         {groups.map(g => {
           const open = g.tasks.filter(t => !t.done), done = g.tasks.filter(t => t.done)
           return (
-            <Column key={g.key} group={g} count={byStage && g.key === 'done' ? done.length : open.length} onAdd={() => onAdd({ area_id: areaId, ...g.patch })}>
+            <Column key={g.key} group={g} count={byStage && g.key === 'done' ? done.length : open.length} onAdd={() => onAdd(g.patch)}>
               {[...open, ...done.slice(0, DONE_SHOWN)].map(t => (
                 <Card key={t.id} item={t} area={areaOf(t)} waiting={waitingOn(t)} showArea={showArea} groups={groups} groupKey={g.key}
                   owner={members.find(m => m.user_id === t.owner_id)?.display_name || 'Everyone'} onEdit={onEdit} onMove={moveTo} />

@@ -1,13 +1,14 @@
 import { useState } from 'react'
-import { List, Columns3, GanttChart, Plus, ChartNoAxesColumn, ChevronDown, ChevronRight, ArrowUp, ArrowDown, Pencil, Trash2, CheckSquare, SlidersHorizontal } from 'lucide-react'
+import { List, Columns3, GanttChart, Plus, ChartNoAxesColumn, ChevronDown, ChevronRight, ArrowUp, ArrowDown, Pencil, Trash2, CheckSquare, CalendarDays, SlidersHorizontal } from 'lucide-react'
 import { SORTS, GROUP_OPTIONS, STAGES, buildGroups, openBlockers } from '../../lib/business'
 import { PRIORITY_LEVELS, PRIORITY_LABELS } from '../../lib/constants'
 import TaskRow from './TaskRow'
 import Board from './Board'
 import Timeline from './Timeline'
+import TaskCalendar from './TaskCalendar'
 import TaskDashboard from './TaskDashboard'
 
-const VIEWS = [['list', 'List', List], ['board', 'Board', Columns3], ['timeline', 'Timeline', GanttChart], ['dashboard', 'Dashboard', ChartNoAxesColumn]]
+const VIEWS = [['list', 'List', List], ['board', 'Board', Columns3], ['calendar', 'Calendar', CalendarDays], ['timeline', 'Timeline', GanttChart], ['dashboard', 'Dashboard', ChartNoAxesColumn]]
 const KEY = 'business-tasks'
 const DEFAULTS = { view: 'list', group: 'section', sort: 'due', boardGroup: 'stage' }
 const DONE_SHOWN = 60
@@ -16,9 +17,10 @@ function saved() {
   try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || '{}') } } catch { return DEFAULTS }
 }
 
-export default function TaskViews({ items, blockers, sections, areas, members, pulled, areaId, onArea, onAdd, onEdit, onToggle, onPull, onPatch, onSections, onTemplates }) {
+// Give it a project to show only that project's tasks.
+export default function TaskViews({ items, blockers, sections, projects, project, areas, members, pulled, areaId, onArea, onAdd, onEdit, onToggle, onPull, onPatch, onSections, onTemplates }) {
   const [prefs, setPrefs] = useState(saved)
-  const [filters, setFilters] = useState({ owner: '', priority: '', label: '', text: '' })
+  const [filters, setFilters] = useState({ project: '', owner: '', priority: '', label: '', text: '' })
   const [showFilters, setShowFilters] = useState(() => window.innerWidth > 768)
   const [closed, setClosed] = useState([])
   const [showDone, setShowDone] = useState(false)
@@ -31,10 +33,12 @@ export default function TaskViews({ items, blockers, sections, areas, members, p
   })
   const filter = (k, v) => setFilters(f => ({ ...f, [k]: v }))
 
-  const all = items.filter(i => i.kind === 'task' && (!areaId || i.area_id === areaId))
+  const all = items.filter(i => i.kind === 'task' && (project ? i.project_id === project.id : !areaId || i.area_id === areaId))
+  const newTask = project ? { area_id: project.area_id, project_id: project.id } : { area_id: areaId }
   const labels = [...new Set(all.flatMap(t => t.labels || []))].sort((a, b) => a.localeCompare(b))
   const text = filters.text.trim().toLowerCase()
   const tasks = all.filter(t =>
+    (!filters.project || t.project_id === filters.project) &&
     (!filters.owner || !t.owner_id || t.owner_id === filters.owner) &&
     (!filters.priority || t.priority_level === filters.priority) &&
     (!filters.label || t.labels?.includes(filters.label)) &&
@@ -42,9 +46,10 @@ export default function TaskViews({ items, blockers, sections, areas, members, p
   const filtering = Object.values(filters).some(Boolean)
 
   const { view } = prefs
-  const by = view === 'board' ? prefs.boardGroup : prefs.group
+  const wanted = view === 'board' ? prefs.boardGroup : prefs.group
+  const by = project && wanted === 'project' ? 'section' : wanted
   const shownAreas = areaId ? areas.filter(a => a.id === areaId) : areas
-  const ctx = { sections, areas: shownAreas, members, showArea: !areaId }
+  const ctx = { sections, projects, areas: shownAreas, members, showArea: !areaId }
   const areaOf = i => areas.find(a => a.id === i.area_id)
   const waitingOn = i => openBlockers(i, blockers, items)
   const compare = SORTS[prefs.sort][1]
@@ -53,7 +58,7 @@ export default function TaskViews({ items, blockers, sections, areas, members, p
   const groups = buildGroups(by, visible, ctx)
     .map(g => ({ ...g, tasks: [...g.tasks].sort(doneLast) }))
     // Hide empty catch-alls, and empty groups while filtering. Empty sections stay, so they can be filled.
-    .filter(g => g.tasks.length > 0 || (!g.optional && !filtering && ['section', 'stage'].includes(by)))
+    .filter(g => g.tasks.length > 0 || (!g.optional && !filtering && !project && ['section', 'stage'].includes(by)))
   const doneCount = tasks.filter(t => t.done).length
 
   const toggleClosed = key => setClosed(c => (c.includes(key) ? c.filter(k => k !== key) : [...c, key]))
@@ -72,16 +77,17 @@ export default function TaskViews({ items, blockers, sections, areas, members, p
         </div>
         <button className="btn btn-sm btn-ghost" aria-expanded={showFilters} onClick={() => setShowFilters(v => !v)}><SlidersHorizontal size={13} /> Group and filter{filtering ? ' (on)' : ''}</button>
         {areaId && <button className="btn btn-sm btn-ghost" onClick={() => onTemplates(areaId)}>Templates</button>}
-        <button className="btn btn-sm btn-business" onClick={() => onAdd({ area_id: areaId })}><Plus size={13} /> Task</button>
+        <button className="btn btn-sm btn-business" onClick={() => onAdd(newTask)}><Plus size={13} /> Task</button>
       </div>
 
       {showFilters && <div className="business-filters mb-3">
-        <Pick label="Area" value={areaId || ''} onChange={onArea} options={[['', 'All areas'], ...areas.map(a => [a.id, a.name])]} />
-        {view !== 'dashboard' && view !== 'timeline' && (
+        {!project && <Pick label="Area" value={areaId || ''} onChange={onArea} options={[['', 'All areas'], ...areas.map(a => [a.id, a.name])]} />}
+        {(view === 'list' || view === 'board') && (
           <Pick label={view === 'board' ? 'Columns' : 'Group by'} value={by} onChange={v => pref(view === 'board' ? 'boardGroup' : 'group', v)}
-            options={view === 'board' ? GROUP_OPTIONS.filter(([id]) => ['stage', 'section', 'priority', 'owner'].includes(id)) : GROUP_OPTIONS.filter(([id]) => id !== 'area' || !areaId)} />
+            options={view === 'board' ? GROUP_OPTIONS.filter(([id]) => ['stage', 'section', 'priority', 'owner'].includes(id)) : GROUP_OPTIONS.filter(([id]) => (id !== 'area' || !areaId) && (id !== 'project' || !project))} />
         )}
         {(view === 'list' || view === 'board') && <Pick label="Sort by" value={prefs.sort} onChange={v => pref('sort', v)} options={Object.entries(SORTS).map(([id, [label]]) => [id, label])} />}
+        {!project && projects.length > 0 && <Pick label="Project" value={filters.project} onChange={v => filter('project', v)} options={[['', 'Any'], ...projects.map(p => [p.id, p.name])]} />}
         <Pick label="Person" value={filters.owner} onChange={v => filter('owner', v)} options={[['', 'Everyone'], ...members.map(m => [m.user_id, m.display_name])]} />
         <Pick label="Priority" value={filters.priority} onChange={v => filter('priority', v)} options={[['', 'Any'], ...PRIORITY_LEVELS.map(p => [p, PRIORITY_LABELS[p]])]} />
         {labels.length > 0 && <Pick label="Label" value={filters.label} onChange={v => filter('label', v)} options={[['', 'Any'], ...labels.map(l => [l, l])]} />}
@@ -100,6 +106,7 @@ export default function TaskViews({ items, blockers, sections, areas, members, p
         <div className="flex items-center gap-2 wrap mb-3" role="group" aria-label="Change selected tasks" style={{ position: 'sticky', top: 0, zIndex: 30, background: 'var(--business-tint)', borderRadius: 'var(--radius)', padding: '8px 12px' }}>
           <strong style={{ fontSize: 13 }}>{picked.length} selected</strong>
           <Bulk label="Move to section" disabled={!picked.length} onPick={v => { const s = sections.find(x => x.id === v); bulk({ area_id: s.area_id, section_id: s.id }) }} options={sections.filter(s => !areaId || s.area_id === areaId).map(s => [s.id, areaId ? s.name : `${areas.find(a => a.id === s.area_id)?.name} · ${s.name}`])} />
+          {projects.length > 0 && <Bulk label="Move to project" disabled={!picked.length} onPick={v => bulk({ project_id: v === 'none' ? null : v })} options={[...projects.map(p => [p.id, p.name]), ['none', 'No project']]} />}
           <Bulk label="Set priority" disabled={!picked.length} onPick={v => bulk({ priority_level: v === 'none' ? null : v })} options={[...PRIORITY_LEVELS.map(p => [p, PRIORITY_LABELS[p]]), ['none', 'No priority']]} />
           <Bulk label="Give to" disabled={!picked.length} onPick={v => bulk({ owner_id: v === 'none' ? null : v })} options={[...members.map(m => [m.user_id, m.display_name]), ['none', 'Everyone']]} />
           <Bulk label="Set stage" disabled={!picked.length} onPick={v => bulk({ stage: v })} options={STAGES} />
@@ -108,11 +115,14 @@ export default function TaskViews({ items, blockers, sections, areas, members, p
 
       {view === 'dashboard' ? (
         <TaskDashboard tasks={tasks} sections={sections} areas={shownAreas} members={members} showArea={!areaId} />
-      ) : tasks.length === 0 && (filtering || !groups.length) ? (
+      ) : tasks.length === 0 && view !== 'calendar' && (filtering || !groups.length) ? (
         <p style={{ fontSize: 13, fontStyle: 'italic', padding: '10px 0' }}>{filtering ? 'Nothing matches those filters.' : 'No tasks yet.'}</p>
       ) : view === 'board' ? (
-        <Board groups={groups} areaOf={areaOf} members={members} waitingOn={waitingOn} showArea={!areaId} byStage={by === 'stage'} onEdit={onEdit} onAdd={onAdd} areaId={areaId}
+        <Board groups={groups} areaOf={areaOf} members={members} waitingOn={waitingOn} showArea={!areaId} byStage={by === 'stage'} onEdit={onEdit} onAdd={patch => onAdd({ ...newTask, ...patch })}
           onMove={(task, patch) => onPatch([task.id], patch)} />
+      ) : view === 'calendar' ? (
+        <TaskCalendar tasks={tasks} areaOf={areaOf} onAdd={patch => onAdd({ ...newTask, ...patch })} onPatch={onPatch}
+          row={i => <TaskRow key={i.id} item={i} area={areaOf(i)} members={members} pulled={pulled} showArea={!areaId} waitingOn={waitingOn(i)} onToggle={onToggle} onEdit={onEdit} onPull={onPull} />} />
       ) : view === 'timeline' ? (
         <Timeline tasks={tasks} allItems={items} blockers={blockers} areaOf={areaOf} onEdit={onEdit} />
       ) : groups.map(g => {
@@ -132,7 +142,7 @@ export default function TaskViews({ items, blockers, sections, areas, members, p
                   <button className="btn-icon" aria-label={`Rename ${g.section.name}`} onClick={() => onSections.rename(g.section)}><Pencil size={12} /></button>
                   <button className="btn-icon" aria-label={`Delete section ${g.section.name}`} onClick={() => onSections.remove(g.section)}><Trash2 size={12} /></button>
                 </>}
-                {g.patch && <button className="btn-icon" aria-label={`Add a task to ${g.name}`} onClick={() => onAdd({ area_id: areaId, ...g.patch })}><Plus size={14} /></button>}
+                {g.patch && <button className="btn-icon" aria-label={`Add a task to ${g.name}`} onClick={() => onAdd({ ...newTask, ...g.patch })}><Plus size={14} /></button>}
               </div>
             )}
             {!isClosed && g.tasks.slice(0, showDone ? undefined : DONE_SHOWN).map(i => (
