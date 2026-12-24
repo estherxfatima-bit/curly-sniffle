@@ -9,6 +9,7 @@ import OutcomesPanel from './OutcomesPanel'
 import SourcePanel from './SourcePanel'
 import ProjectProgress from './ProjectProgress'
 import TaskRow from './TaskRow'
+import TeamBoard from './TeamBoard'
 
 const iso = d => format(d, 'yyyy-MM-dd')
 
@@ -72,22 +73,7 @@ export default function Widgets({ id, area, space, spaces, data, userId, pulled,
       </Box>
     )
   }
-  if (id === 'people') {
-    const people = [...members.map(m => [m.user_id, m.display_name]), [null, 'No owner']].map(([uid, name]) => {
-      const theirs = open.filter(t => (uid ? involves(t, uid) : !t.owner_id))
-      return { uid, name, total: theirs.length, late: theirs.filter(t => dueState(t) === 'overdue').length }
-    }), most = Math.max(1, ...people.map(p => p.total))
-    return (
-      <Box title="Who has what" more={['/business/review', 'Weekly review']}>
-        {people.map(p => (
-          <div key={p.uid || 'none'} style={{ padding: '7px 0' }}>
-            <p className="flex justify-between" style={{ fontSize: 14, color: 'var(--text)' }}><span>{p.name}{p.uid === userId && ' (you)'}</span><span>{p.total} open{p.late > 0 && <span style={{ color: 'var(--danger)' }}>, {p.late} overdue</span>}</span></p>
-            <div className="business-meter"><i style={{ width: `${(p.total / most) * 100}%` }} /></div>
-          </div>
-        ))}
-      </Box>
-    )
-  }
+  if (id === 'people') return <TeamBoard area={area} members={members} tasks={open} userId={userId} allTasks={all} onEdit={on.edit} onToggle={on.toggle} onGive={on.give} onSaveRoles={on.saveRoles} />
   if (id === 'dump') return <Dump area={area} space={space} spaces={area ? [space] : spaces} userId={userId} split={hasPhase83(areas)} count={data.dumps.filter(d => !hasPhase83(areas) || (area ? d.area_id === area.id : !d.area_id)).length} on={on} />
   if (id === 'meetings') {
     const list = [...(area ? inArea(data.meetings) : data.meetings)].reverse(), base = area ? paths.area(area.id, 'notes') : '/business/notes'

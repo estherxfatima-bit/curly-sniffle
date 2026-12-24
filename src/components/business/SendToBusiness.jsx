@@ -7,6 +7,7 @@ import { useAuth } from '../../hooks/useAuth'
 import { useBusinessSpaces } from '../../hooks/useBusinessSpaces'
 import useLockBodyScroll from '../../hooks/useLockBodyScroll'
 import { sendToBusiness } from '../../lib/businessPull'
+import { guessRole, rolesOf } from '../../lib/businessRoles'
 import { familyName } from '../../lib/business'
 
 // Turns one of your own to-dos (from="day") or weekly tasks (from="week") into
@@ -32,7 +33,7 @@ export default function SendToBusiness({ from, source, onSent, onClose }) {
   useEffect(() => {
     let live = true
     Promise.all([
-      supabase.from('business_areas').select('id, name, space_id').order('sort_order'),
+      supabase.from('business_areas').select('*').order('sort_order'),
       supabase.from('business_projects').select('id, name, space_id, status').order('name'),
     ]).then(([a, p]) => {
       if (!live) return
@@ -52,12 +53,13 @@ export default function SendToBusiness({ from, source, onSent, onClose }) {
     if (!form.title.trim() || !area || saving) return
     setSaving(true)
     setError('')
+    const role = guessRole(rolesOf(area), form.title)
     const { data, error: err } = await sendToBusiness({
       from, source, userId: user.id, token: session?.access_token, space,
       values: {
         space_id: area.space_id, area_id: area.id, project_id: form.project_id || null,
         title: form.title.trim(), owner_id: form.owner_id || null, due_date: form.due_date || null,
-        priority_level: form.priority_level, subtasks: form.withSteps ? steps : [],
+        priority_level: form.priority_level, subtasks: form.withSteps ? steps : [], ...(role ? { labels: [role.name] } : {}),
       },
     })
     setSaving(false)

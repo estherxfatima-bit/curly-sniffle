@@ -9,7 +9,7 @@ export const WIDGETS = [
   { id: 'decisions',  label: 'Decisions to make',     about: 'Tasks labelled Decision' },
   { id: 'milestones', label: 'Milestones',            about: 'The big dates ahead' },
   { id: 'projects',   label: 'Projects',              about: 'How far along each one is' },
-  { id: 'people',     label: 'Who has what',          about: 'Open and overdue tasks per person' },
+  { id: 'people',     label: 'Who has what',          about: 'A column each, and one for what nobody has', only: 'area' },
   { id: 'done',       label: 'Finished lately',       about: 'What got done in the last 14 days' },
   { id: 'dump',       label: 'Brain dump',            about: 'Jot something down to sort later' },
   { id: 'meetings',   label: 'Meetings',              about: 'The latest notes and open actions' },
@@ -23,12 +23,12 @@ export const WIDGETS = [
 
 export const widgetsFor = area => WIDGETS.filter(w => !w.only || w.only === (area ? 'area' : 'space'))
 
-export function defaultLayout(area, { outcomes, months }) {
-  if (!area) return [{ id: 'dump', size: 'square' }, { id: 'people', size: 'square' }]
+export function defaultLayout(area, { outcomes, months }, shared) {
+  if (!area) return [{ id: 'dump', size: 'wide' }]
   const has = list => list.some(x => x.area_id === area.id)
   return [
     area.money_on_overview && { id: 'money', size: 'wide' },
-    { id: 'next', size: 'wide' },
+    { id: shared ? 'people' : 'next', size: 'wide' },
     { id: 'projects', size: 'square' }, { id: 'notes', size: 'square' },
     has(outcomes) && { id: 'results', size: 'wide' },
     !area.money_on_overview && has(months) && { id: 'money', size: 'wide' },
