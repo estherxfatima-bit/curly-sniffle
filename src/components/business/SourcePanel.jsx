@@ -29,7 +29,7 @@ export default function SourcePanel({ source, docId, onChanged, compact }) {
       <div className="flex items-center gap-2 wrap">
         <h3 style={{ marginRight: 'auto' }}>{source.name}</h3>
         <button className="btn btn-sm btn-ghost" onClick={sync} disabled={busy}><RefreshCw size={13} /> {busy ? 'Reading…' : 'Refresh'}</button>
-        {docId && compact ? <Link to={`/business/docs?id=${docId}`} className="btn btn-sm btn-ghost" style={{ textDecoration: 'none' }}>Open sheet</Link>
+        {docId && compact ? <Link to={`/business/${source.area_id}/docs?id=${docId}`} className="btn btn-sm btn-ghost" style={{ textDecoration: 'none' }}>Open sheet</Link>
           : <a href={source.url} target="_blank" rel="noreferrer" className="btn btn-sm btn-ghost" style={{ textDecoration: 'none' }}><ExternalLink size={13} /> Edit in Google</a>}
       </div>
       <p style={{ fontSize: 12, marginTop: 4 }}>{source.last_synced_at ? <span title={format(parseISO(source.last_synced_at), 'd MMM yyyy, HH:mm')}>Last read {formatDistanceToNow(parseISO(source.last_synced_at), { addSuffix: true })}. </span> : 'Not read yet. '}Edit it in the sheet, not here.</p>

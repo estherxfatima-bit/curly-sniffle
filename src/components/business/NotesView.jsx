@@ -6,22 +6,26 @@ import { supabase } from '../../lib/supabase'
 import TaskFinder from './TaskFinder'
 import MeetingModal from './MeetingModal'
 import TaskRow from './TaskRow'
+import { hasPhase83, paths } from '../../lib/business'
 
 const day = d => format(parseISO(d), 'EEE d MMM yyyy')
 
 // Ideas to sort, and what was said in meetings. Both turn into tasks.
-export default function NotesView({ space, userId, data, openId, onAdd, onEdit, onToggle, onChanged, onError }) {
+export default function NotesView({ space, area, userId, data, openId, onAdd, onEdit, onToggle, onChanged, onError }) {
   const navigate = useNavigate()
-  const { dumps, meetings, areas, projects, items } = data
+  const { areas, projects, items } = data
+  const base = area ? paths.area(area.id, 'notes') : '/business/notes'
+  const here = x => (area ? x.area_id === area.id : !x.area_id)
+  const split = hasPhase83(areas), dumps = split ? data.dumps.filter(here) : data.dumps, meetings = data.meetings.filter(here)
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [editing, setEditing] = useState(null)
-  const open = meetings.find(m => m.id === openId)
+  const open = data.meetings.find(m => m.id === openId)
   const nameOf = id => (id === userId ? 'You' : space.members.find(m => m.user_id === id)?.display_name || 'Someone who left')
 
   async function addDumps(e) {
     e.preventDefault()
-    const rows = text.split('\n').map(l => l.replace(/^\s*[-*•]\s+/, '').trim()).filter(Boolean).map(body => ({ space_id: space.id, body: body.slice(0, 2000) }))
+    const rows = text.split('\n').map(l => l.replace(/^\s*[-*•]\s+/, '').trim()).filter(Boolean).map(body => ({ space_id: space.id, ...(split ? { area_id: area?.id || null } : {}), body: body.slice(0, 2000) }))
     if (!rows.length || busy) return
     setBusy(true)
     const { error } = await supabase.from('business_dumps').insert(rows)
@@ -42,7 +46,7 @@ export default function NotesView({ space, userId, data, openId, onAdd, onEdit, 
     if (error) return `Couldn't save: ${error.message}`
     setEditing(null)
     await onChanged()
-    navigate(`/business/notes?id=${saved.id}`)
+    navigate(paths.meeting(saved))
     return null
   }
   async function deleteMeeting() {
@@ -50,7 +54,7 @@ export default function NotesView({ space, userId, data, openId, onAdd, onEdit, 
     const { error } = await supabase.from('business_meetings').delete().eq('id', editing.id)
     if (error) { onError(`Couldn't delete it: ${error.message}`); return }
     setEditing(null)
-    navigate('/business/notes')
+    navigate(base)
     onChanged()
   }
   const modal = editing && <MeetingModal key={editing.id || 'new'} meeting={editing} areas={areas} projects={projects} onSave={saveMeeting} onDelete={deleteMeeting} onClose={() => setEditing(null)} />
@@ -61,7 +65,7 @@ export default function NotesView({ space, userId, data, openId, onAdd, onEdit, 
     const project = projects.find(p => p.id === open.project_id)
     return (
       <>
-        <button className="btn btn-ghost btn-sm mb-3" onClick={() => navigate('/business/notes')}><ChevronLeft size={13} /> All ideas & meetings</button>
+        <button className="btn btn-ghost btn-sm mb-3" onClick={() => navigate(base)}><ChevronLeft size={13} /> All ideas & meetings</button>
         <section className="card mb-4" aria-label="Meeting">
           <div className="flex items-start justify-between gap-2 mb-3">
             <div>
@@ -92,7 +96,7 @@ export default function NotesView({ space, userId, data, openId, onAdd, onEdit, 
     <div className="business-two">
       <section className="card" aria-label="Brain dump">
         <h3>Brain dump</h3>
-        <p style={{ fontSize: 13, marginBottom: 10 }}>Get it out of your head, sort it later. Each line becomes its own thought{space.members.length > 1 ? ', and everyone in the space can see them' : ''}.</p>
+        <p style={{ fontSize: 13, marginBottom: 10 }}>Get it out of your head, sort it later. Each line becomes its own thought{space.members.length > 1 ? `, and everyone in ${space.name} can see them` : ''}.{split && !area && ' This one is for anything that isn\'t about one business.'}</p>
         <form onSubmit={addDumps}>
           <textarea aria-label="What's on your mind" value={text} onChange={e => setText(e.target.value)} placeholder="Ask about the spare keys" style={{ minHeight: 90 }} onKeyDown={e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) addDumps(e) }} />
           <button className="btn btn-business btn-sm" style={{ marginTop: 8 }} disabled={!text.trim() || busy}>{busy ? 'Saving…' : 'Save'}</button>
@@ -101,25 +105,25 @@ export default function NotesView({ space, userId, data, openId, onAdd, onEdit, 
         {[...dumps].reverse().map(d => (
           <div key={d.id} className="flex items-start gap-2" style={{ padding: '9px 0', borderTop: '1px solid var(--border)' }}>
             <span style={{ flex: 1, minWidth: 0, fontSize: 14, overflowWrap: 'anywhere' }}>{d.body}<small style={{ display: 'block', fontSize: 12, color: 'var(--text-3)' }}>{nameOf(d.created_by)}, {format(new Date(d.created_at), 'd MMM')}</small></span>
-            <button className="btn btn-xs btn-ghost" onClick={() => onAdd({ title: d.body, dump_id: d.id })}><ListPlus size={12} /> Task</button>
-            <button className="btn-icon" title="Keep in mind (not a task)" aria-label={`Keep in mind: ${d.body}`} onClick={() => onAdd({ title: d.body, dump_id: d.id, kind: 'note' })}><Bookmark size={13} /></button>
+            <button className="btn btn-xs btn-ghost" onClick={() => onAdd({ title: d.body, dump_id: d.id, area_id: d.area_id || area?.id })}><ListPlus size={12} /> Task</button>
+            <button className="btn-icon" title="Keep in mind (not a task)" aria-label={`Keep in mind: ${d.body}`} onClick={() => onAdd({ title: d.body, dump_id: d.id, area_id: d.area_id || area?.id, kind: 'note' })}><Bookmark size={13} /></button>
             <button className="btn-icon" title="Clear it" aria-label={`Clear: ${d.body}`} onClick={() => sortOut([d.id])}><X size={13} /></button>
           </div>
         ))}
-        {dumps.length > 1 && <TaskFinder {...finder} label="Sort these for me" text={dumps.map((d, i) => `${i + 1}. ${d.body}`).join('\n')} sources={dumps} />}
+        {dumps.length > 1 && <TaskFinder {...finder} label="Sort these for me" text={dumps.map((d, i) => `${i + 1}. ${d.body}`).join('\n')} sources={dumps} areaId={area?.id} />}
       </section>
 
       <section className="card" aria-label="Meetings">
         <div className="flex items-center justify-between gap-2">
           <h3>Meetings</h3>
-          <button className="btn btn-business btn-sm" disabled={!areas.length} onClick={() => setEditing({})}><Plus size={13} /> Write up a meeting</button>
+          <button className="btn btn-business btn-sm" disabled={!areas.length} onClick={() => setEditing({ area_id: area?.id })}><Plus size={13} /> Write up a meeting</button>
         </div>
         <p style={{ fontSize: 13, marginBottom: 10 }}>Notes, decisions and the tasks that came out of them. You can paste in a transcript.</p>
         {meetings.length === 0 && <p style={{ fontSize: 13, fontStyle: 'italic' }}>No meetings recorded yet.</p>}
         {[...meetings].reverse().map(m => {
           const from = items.filter(i => i.meeting_id === m.id), left = from.filter(i => !i.done).length
           return (
-            <button key={m.id} onClick={() => navigate(`/business/notes?id=${m.id}`)} style={{ display: 'block', width: '100%', textAlign: 'left', background: 'none', padding: '10px 0', borderTop: '1px solid var(--border)' }}>
+            <button key={m.id} onClick={() => navigate(paths.meeting(m))} style={{ display: 'block', width: '100%', textAlign: 'left', background: 'none', padding: '10px 0', borderTop: '1px solid var(--border)' }}>
               <span style={{ display: 'block', fontSize: 14, fontWeight: 600, color: 'var(--text)' }}>{m.title}</span>
               <span style={{ fontSize: 12, color: 'var(--text-3)' }}>{[day(m.held_on), m.attendees, from.length ? (left ? `${left} of ${from.length} tasks still open` : 'all tasks done') : 'no tasks'].filter(Boolean).join(' · ')}</span>
             </button>

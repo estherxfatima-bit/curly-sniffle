@@ -2,18 +2,38 @@ import { format, addDays, addWeeks, endOfWeek, startOfWeek, parseISO, difference
 import { PRIORITY_LEVELS, PRIORITY_LABELS, PRIORITY_COLORS, priorityRank } from './constants'
 
 export const COLORS = {
-  green:  { label: 'Green',  color: 'var(--finance)',  tint: 'var(--finance-tint)' },
-  blue:   { label: 'Blue',   color: 'var(--career)',   tint: 'var(--career-tint)' },
-  violet: { label: 'Violet', color: 'var(--business)', tint: 'var(--business-tint)' },
-  gold:   { label: 'Gold',   color: 'var(--creative)', tint: 'var(--creative-tint)' },
-  rose:   { label: 'Rose',   color: 'var(--personal)', tint: 'var(--personal-tint)' },
+  green:  { label: 'Green',  color: 'var(--finance)', swatch: 'var(--finance)',  tint: 'var(--finance-tint)' },
+  blue:   { label: 'Blue',   color: 'var(--career)', swatch: 'var(--career)',   tint: 'var(--career-tint)' },
+  violet: { label: 'Violet', color: 'var(--business)', swatch: '#7c3aed', tint: 'var(--business-tint)' },
+  gold:   { label: 'Gold',   color: 'var(--creative)', swatch: 'var(--creative)', tint: 'var(--creative-tint)' },
+  rose:   { label: 'Rose',   color: 'var(--personal)', swatch: 'var(--personal)', tint: 'var(--personal-tint)' },
 }
 export const areaStyle = area => COLORS[area?.color] || COLORS.violet
 
+// Inside one business, everything that is normally violet takes that business's
+// colour. Violet is the default already (and would point at itself).
+export const roomVars = area => (area && area.color !== 'violet' ? { '--business': areaStyle(area).color, '--business-tint': areaStyle(area).tint } : {})
+
+export const PICTURES = { home: 'Houses', clean: 'Cleaning', money: 'Money', shop: 'Shop', studio: 'Studio', van: 'Van' }
+export const pictureOf = area => area?.picture || (/clean/i.test(area?.name) ? 'clean' : /airbnb|stay|rent|propert|home|let/i.test(area?.name) ? 'home' : /money|admin|financ/i.test(area?.name) ? 'money' : /film|photo|content|creative|studio/i.test(area?.name) ? 'studio' : 'shop')
+
+// Phase 83 adds a picture to each business and a business to each thought. Until
+// it has run, pictures come from the name and the brain dump is shared.
+export const hasPhase83 = areas => areas.some(a => 'picture' in a)
+
+// Where things live, so every link agrees.
+export const paths = {
+  area: (id, tab) => `/business/${id}${tab ? `/${tab}` : ''}`,
+  task: t => `/business/${t.area_id}/tasks?task=${t.id}`,
+  project: p => `/business/${p.area_id}/projects?id=${p.id}`,
+  doc: l => `/business/${l.area_id}/docs?id=${l.id}`,
+  meeting: m => (m.area_id ? `/business/${m.area_id}/notes?id=${m.id}` : `/business/notes?id=${m.id}`),
+}
+
 export const HEALTH = {
-  on_track: { label: 'On track',     badge: 'badge-success' },
-  watch:    { label: 'Keep an eye',  badge: 'badge-warning' },
-  stuck:    { label: 'Needs a push', badge: 'badge-danger' },
+  on_track: { label: 'On track',     color: 'var(--success)' },
+  watch:    { label: 'Keep an eye',  color: 'var(--warning)' },
+  stuck:    { label: 'Needs a push', color: 'var(--danger)' },
 }
 
 export const STAGES = [['todo', 'To do'], ['doing', 'Doing'], ['waiting', 'Waiting'], ['done', 'Done']]
@@ -26,10 +46,10 @@ export const EFFORT = {
 }
 
 export const GLOSSARY = [
-  ['Space', 'One company and the people in it. Nobody outside it can see anything in it.'],
-  ['Area', 'A part of the company, such as Cleaning or Airbnb. Every task belongs to one.'],
-  ['Project', 'Work with an end, such as a client job. It can take tasks from any area.'],
-  ['Section', 'A heading that groups tasks inside an area, such as Phase 1. Just for order.'],
+  ['Company', 'Everything in one place, and the people in it. Nobody outside it can see anything.'],
+  ['Business', 'One part of the company, such as Cleaning or Airbnb. Every task belongs to one.'],
+  ['Project', 'Work with an end, such as a client job.'],
+  ['Section', 'A heading that groups tasks inside a business, such as Phase 1. Just for order.'],
   ['Stage', 'How far one task has got: To do, Doing, Waiting or Done.'],
   ['Steps', "A project's own path, such as Idea, Booked, Editing. Optional."],
   ['Checklist', 'A routine you repeat, such as Monday admin. Only needs a tick.'],
@@ -124,7 +144,7 @@ export const byUrgency = (a, b) => (isPressing(b) - isPressing(a)) || SORTS.prio
 const NONE = 'none'
 export const GROUP_OPTIONS = [
   ['section', 'Section'], ['project', 'Project'], ['priority', 'Priority'], ['owner', 'Person'], ['stage', 'Stage'],
-  ['due', 'Due date'], ['label', 'Label'], ['area', 'Area'], [NONE, 'No groups'],
+  ['due', 'Due date'], ['label', 'Label'], ['area', 'Business'], [NONE, 'No groups'],
 ]
 
 // Every way to group tasks. Each group is { key, name, color?, patch? }, where

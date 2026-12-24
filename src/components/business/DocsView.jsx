@@ -7,7 +7,7 @@ import { areaStyle, googleEmbed } from '../../lib/business'
 const sheetId = url => url?.match(/^https:\/\/docs\.google\.com\/spreadsheets\/(?:u\/\d+\/)?d\/([\w-]{20,})/)?.[1]
 
 // Every saved link in one place. Google files open here; anything else opens in a new tab.
-export default function DocsView({ links, areas, projects, sources, openId, onAdd, onEdit, onLink, onUnlink, onChanged }) {
+export default function DocsView({ base, links, areas, projects, sources, openId, onAdd, onEdit, onLink, onUnlink, onChanged }) {
   const navigate = useNavigate()
   const sourceOf = l => sources.find(s => s.sheet_id === sheetId(l.url))
   const open = links.find(l => l.id === openId && googleEmbed(l.url)) || null
@@ -30,7 +30,7 @@ export default function DocsView({ links, areas, projects, sources, openId, onAd
                 {googleEmbed(l.url) ? <FileText size={15} color={color} style={{ flexShrink: 0 }} /> : <Link2 size={15} color={color} style={{ flexShrink: 0 }} />}
                 <span style={{ minWidth: 0 }}>
                   <span style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text)' }}>{l.title} {!googleEmbed(l.url) && <ExternalLink size={10} style={{ display: 'inline' }} />}</span>
-                  <span style={{ fontSize: 11, color: 'var(--text-3)' }}>{area?.name}{project && ` · ${project.name}`}</span>
+                  <span style={{ fontSize: 11, color: 'var(--text-3)' }}>{project ? project.name : googleEmbed(l.url) ? 'Opens here' : 'Opens in a new tab'}</span>
                 </span>
               </>
             )
@@ -38,7 +38,7 @@ export default function DocsView({ links, areas, projects, sources, openId, onAd
             return (
               <div key={l.id} className="flex items-center" style={{ border: `1px solid ${isOpen ? color : 'var(--border)'}`, background: isOpen ? tint : 'none', borderRadius: 'var(--radius)' }}>
                 {googleEmbed(l.url)
-                  ? <button style={box} aria-pressed={isOpen} onClick={() => navigate(isOpen ? '/business/docs' : `/business/docs?id=${l.id}`, { replace: true })}>{inside}</button>
+                  ? <button style={box} aria-pressed={isOpen} onClick={() => navigate(isOpen ? base : `${base}?id=${l.id}`, { replace: true })}>{inside}</button>
                   : <a style={box} href={l.url} target="_blank" rel="noreferrer">{inside}</a>}
                 <button className="btn-icon" onClick={() => onEdit(l)} aria-label={`Edit ${l.title}`}><Pencil size={12} /></button>
               </div>

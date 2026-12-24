@@ -31,7 +31,7 @@ export default function ReviewView({ space, userId, data, onPatch, onEdit, onCha
   // Projects and areas where nothing at all has happened for a while.
   const latest = dates => dates.filter(Boolean).sort().at(-1)
   const still = [
-    ...projects.filter(p => p.status === 'active').map(p => ({ key: p.id, name: p.name, to: `/business/projects?id=${p.id}`, at: latest([p.last_update_at, ...tasks.filter(t => t.project_id === p.id).map(t => t.last_update_at)]) })),
+    ...projects.filter(p => p.status === 'active').map(p => ({ key: p.id, name: p.name, to: `/business/${p.area_id}/projects?id=${p.id}`, at: latest([p.last_update_at, ...tasks.filter(t => t.project_id === p.id).map(t => t.last_update_at)]) })),
     ...areas.map(a => ({ key: a.id, name: a.name, to: `/business/${a.id}`, at: latest([a.updated_at, ...tasks.filter(t => t.area_id === a.id).map(t => t.last_update_at)]) })),
   ].filter(x => daysSince(x.at) >= space.stale_area_days)
   const milestones = open.filter(t => t.is_milestone && overdue(t))
@@ -76,7 +76,7 @@ export default function ReviewView({ space, userId, data, onPatch, onEdit, onCha
           <ul style={{ margin: '8px 0 0', paddingLeft: 18, fontSize: 14, display: 'grid', gap: 6, color: 'var(--text)' }}>
             {milestones.map(t => <li key={t.id}><button className="business-link" onClick={() => onEdit(t)}>{t.title}</button>: milestone was due {short(t.due_date)}.</li>)}
             {still.map(x => <li key={x.key}><Link to={x.to} className="business-link">{x.name}</Link>: nothing new for {daysSince(x.at)} days.</li>)}
-            {flat.map(r => <li key={r.o.id}><Link to={`/business/${r.area.id}`} className="business-link">{r.o.name}</Link>: the same for three weeks. Is it priorities, something blocked, or too little time?</li>)}
+            {flat.map(r => <li key={r.o.id}><Link to={`/business/${r.area.id}/numbers`} className="business-link">{r.o.name}</Link>: the same for three weeks. Is it priorities, something blocked, or too little time?</li>)}
           </ul>
         </section>
       )}

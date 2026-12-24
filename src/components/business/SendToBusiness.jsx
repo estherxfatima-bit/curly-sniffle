@@ -74,7 +74,7 @@ export default function SendToBusiness({ from, source, onSent, onClose }) {
           <button type="button" className="btn-icon" onClick={onClose} aria-label="Close"><X size={15} /></button>
         </div>
         <label style={field}>Task<input value={form.title} onChange={e => set({ title: e.target.value })} /></label>
-        <label style={field}>Area
+        <label style={field}>Business
           <select value={form.area_id} onChange={e => set({ area_id: e.target.value, project_id: '', owner_id: user.id })}>
             <option value="">Choose one…</option>
             {areas.map(a => <option key={a.id} value={a.id}>{spaces.length > 1 ? `${spaces.find(s => s.id === a.space_id)?.name}: ` : ''}{a.name}</option>)}
