@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { format, parseISO } from 'date-fns'
-import { ArrowLeft, Check, Lock, Plus, Sparkles, Star } from 'lucide-react'
+import { ArrowLeft, Check, Lock, SquarePen, Sparkles, Star } from 'lucide-react'
 import { RESOURCE_TYPES, doneOf, inOrder, stateOf, table, webLink, write } from '../../lib/learning'
 import { useSteps } from '../../hooks/useSteps'
 import Board from './Board'
@@ -8,13 +8,14 @@ import BoardPeek from './BoardPeek'
 import NotePage from './NotePage'
 import PlanPanel from './PlanPanel'
 import Reading from './Reading'
+import SectionTabs from './SectionTabs'
 import TopicFolder from './TopicFolder'
 import TrackForm from './TrackForm'
 import Writing from './Writing'
 
 const LOOSE = 'loose'
 
-export default function TrackPage({ track, goals, aiEnabled, userId, openStep, view, onView, cover, onCover, onBack, onChange, onDelete }) {
+export default function TrackPage({ track, topics, onSwitch, goals, aiEnabled, userId, openStep, view, onView, cover, onCover, onBack, onChange, onDelete }) {
   const [data, setData] = useState(null)
   const [files, setFiles] = useState([])
   const [open, setOpen] = useState(openStep || null) // what you picked; otherwise a sensible one shows
@@ -22,9 +23,9 @@ export default function TrackPage({ track, goals, aiEnabled, userId, openStep, v
   const [editing, setEditing] = useState(false)
   const [planning, setPlanning] = useState(false)
   const [problem, setProblem] = useState('')
-  const [adding, setAdding] = useState({ text: '', to: null, busy: false })
-  const [section, setSection] = useState(null)
-  const line = useRef(null)
+  const [busy, setBusy] = useState(false)
+  const [tab, setTab] = useState(undefined) // undefined until you pick a section
+  const [fresh, setFresh] = useState(null) // an entry just made, ready to be named
 
   async function load() {
     const [steps, modules, resources] = await Promise.all([
@@ -53,23 +54,15 @@ export default function TrackPage({ track, goals, aiEnabled, userId, openStep, v
     const sort_order = Math.max(-1, ...data.steps.map(s => s.sort_order)) + 1
     try {
       const step = await write(table('steps').insert({ track_id: track.id, title, module_id, notes, sort_order }).select().single())
-      setProblem(''); setSteps(l => [...l, step]); setOpen(step.id)
+      setProblem(''); setSteps(l => [...l, step]); setTab(module_id); setOpen(step.id)
+      return step
     } catch (e) { setProblem(e.message); throw e }
   }
-  async function submit(e) {
-    e.preventDefault()
-    const title = adding.text.trim()
-    if (!title || adding.busy) return
-    setAdding(a => ({ ...a, busy: true }))
-    try { await addStep(title, adding.to); setAdding({ text: '', to: null, busy: false }) } catch { setAdding(a => ({ ...a, busy: false })) }
-  }
-  async function addSection(e) {
-    e.preventDefault()
-    if (!section.trim()) return
-    try {
-      const m = await write(table('modules').insert({ track_id: track.id, title: section.trim(), sort_order: modules.length }).select().single())
-      setData(d => ({ ...d, modules: [...d.modules, m] })); setSection(null); setProblem('')
-    } catch (err) { setProblem(err.message) }
+  async function newEntry() {
+    if (busy) return
+    setBusy(true)
+    try { setFresh((await addStep('Untitled', cur)).id) } catch { /* the reason shows at the top */ }
+    setBusy(false)
   }
   async function saveTrack(patch) { await write(table('tracks').update(patch).eq('id', track.id)); onChange(patch); setEditing(false) }
   async function saveLoose(notes_text) { await write(table('tracks').update({ notes_text }).eq('id', track.id)); onChange({ notes_text }) }
@@ -87,21 +80,28 @@ export default function TrackPage({ track, goals, aiEnabled, userId, openStep, v
     await load()
   }
 
-  const shown = open === LOOSE || !steps.length ? LOOSE : steps.find(s => s.id === open) || steps.find(s => s.id === usual) || steps[0]
-  const near = shown !== LOOSE && steps.filter(s => sectionOf(s) === sectionOf(shown))
-  const done = doneOf(steps)
+  const first = steps.find(s => s.id === open) || steps.find(s => s.id === usual)
+  const cur = tab === undefined ? (first ? sectionOf(first) : null) : modules.some(m => m.id === tab) ? tab : null
+  const part = modules.find(m => m.id === cur)
+  const near = steps.filter(s => sectionOf(s) === cur)
+  const shown = open === LOOSE && !cur ? LOOSE : near.find(s => s.id === open) || near.find(s => s.id === usual) || near[0] || (cur ? null : LOOSE)
+  const pickTab = id => { setTab(id); setOpen(null); if (view === 'board') onView('steps') }
+  const done = doneOf(near)
   const plain = t => (t || '').replace(/^•\s*/gm, '').replace(/\s+/g, ' ').trim()
 
   const entry = s => (
     <li key={s.id} className={`${shown === s ? 'here' : ''} ${s.status === 'Done' ? 'done' : ''}`}>
       <button className="learn-tick" aria-pressed={s.status === 'Done'} aria-label={`Mark ${s.title} as ${s.status === 'Done' ? 'not done' : 'done'}`} onClick={() => update(s.id, { status: s.status === 'Done' ? 'In progress' : 'Done' }).catch(() => {})}>{s.status === 'Done' && <Check size={13} strokeWidth={3} />}</button>
-      <button className="learn-name" aria-current={shown === s || undefined} onClick={() => setOpen(s.id)}><b>{s.title}{s.is_weekly_focus && <Star size={12} fill="currentColor" aria-label="This week" />}</b><small>{plain(s.notes) || plain(s.reflection_notes) || plain(s.description) || 'No notes yet'}</small></button>
+      <button className="learn-name" aria-current={shown === s || undefined} onClick={() => setOpen(s.id)}><b>{s.title}{s.is_weekly_focus && <Star size={12} fill="currentColor" aria-label="This week" />}</b><small>{plain(s.notes) || plain(s.reflection_notes) || plain(s.description) || 'Nothing written yet'}</small><small>{format(parseISO(s.created_at), 'd MMM yyyy')}</small></button>
     </li>
   )
 
   return (
     <div className="learn">
-      <button className="learn-back" onClick={onBack}><ArrowLeft size={15} /> Learning</button>
+      <div className="note-where">
+        <button className="learn-back" onClick={onBack}><ArrowLeft size={15} /> Learning</button>
+        {topics.length > 1 && <select aria-label="Go to another topic" value={track.id} onChange={e => onSwitch(e.target.value)}>{topics.map(t => <option key={t.id} value={t.id}>{t.name.trim()}</option>)}</select>}
+      </div>
       {editing ? <TrackForm track={track} goals={goals} userId={userId} cover={cover} onCover={onCover} onSave={saveTrack} onCancel={() => setEditing(false)} onDelete={onDelete} /> : (
         <header className="learn-head">
           <TopicFolder id={track.id} cover={cover} />
@@ -112,35 +112,32 @@ export default function TrackPage({ track, goals, aiEnabled, userId, openStep, v
         </header>
       )}
       {problem && <p className="look-problem" role="alert">{problem}</p>}
-      <div className="learn-tabs" role="tablist">{[['steps', 'Notes'], ['board', 'Board']].map(([id, name]) => <button key={id} role="tab" aria-selected={view === id} onClick={() => onView(id)}>{name}</button>)}</div>
+      <div className={`note-book ${topics.length > 1 ? 'many' : ''}`}>
+      {topics.length > 1 && <nav className="note-topics" aria-label="Topics"><h3>Topics</h3>{topics.map(t => <button key={t.id} aria-current={t.id === track.id || undefined} onClick={() => t.id !== track.id && onSwitch(t.id)}><TopicFolder id={t.id} cover={t.cover} /><span>{t.name.trim()}</span></button>)}</nav>}
+      <div className="note-main">
+      <SectionTabs track={track} userId={userId} modules={modules} setModules={fn => setData(d => ({ ...d, modules: fn(d.modules) }))} current={cur} onBoard={view === 'board'} onPick={pickTab} onOpenBoard={() => onView('board')} onProblem={setProblem} />
       {view === 'board' ? <Board userId={userId} id={track.id} onStep={data && ((title, notes) => addStep(title, null, notes || null))} /> : !data ? !problem && <p>Loading…</p> : (
         <div className={`learn-book ${open ? 'reading' : ''}`}>
-          <nav className="learn-list" aria-label="Notes in this folder">
-            <form className="learn-add" onSubmit={submit}>
-              <input ref={line} aria-label="New note or step" value={adding.text} onChange={e => setAdding({ ...adding, text: e.target.value })} placeholder={adding.to ? `New in ${modules.find(m => m.id === adding.to)?.title}` : 'New note or step'} />
-              <button className="btn btn-learn" disabled={!adding.text.trim() || adding.busy} aria-label="Add"><Plus size={17} /></button>
-            </form>
-            {steps.length > 0 && <div className="learn-progress"><span>{done} of {steps.length} done</span><div className="learn-bar"><i style={{ width: `${done / steps.length * 100}%` }} /></div></div>}
-            <ul>{steps.filter(s => !sectionOf(s)).map(entry)}</ul>
-            {modules.map(m => {
-              const mine = steps.filter(s => s.module_id === m.id)
-              return <section key={m.id}><h3>{m.title}<button aria-label={`Add to ${m.title}`} title={`Add to ${m.title}`} onClick={() => { setAdding(a => ({ ...a, to: m.id })); line.current.focus() }}><Plus size={15} /></button></h3>{m.description && <p>{m.description}</p>}<ul>{mine.map(entry)}</ul></section>
-            })}
-            <ul><li className={`loose ${shown === LOOSE ? 'here' : ''}`}><button className="learn-name" aria-current={shown === LOOSE || undefined} onClick={() => setOpen(LOOSE)}><b>Loose thoughts</b><small>{plain(track.notes_text) || 'For anything without a home'}</small></button></li></ul>
-            {section === null
-              ? <div className="learn-list-foot"><button className="learn-quiet" onClick={() => setSection('')}>Add a section</button>{aiEnabled && <button className="learn-quiet" onClick={() => setPlanning(true)}><Sparkles size={14} /> Plan this for me</button>}</div>
-              : <form className="learn-add" onSubmit={addSection}><input autoFocus aria-label="Section name" value={section} onChange={e => setSection(e.target.value)} onKeyDown={e => e.key === 'Escape' && setSection(null)} onBlur={() => !section.trim() && setSection(null)} placeholder="Section name" /><button className="btn btn-learn" disabled={!section.trim()}>Add</button></form>}
+          <nav className="learn-list" aria-label="Entries in this section">
+            <button className="btn btn-learn note-new" disabled={busy} onClick={newEntry}><SquarePen size={16} /> New entry</button>
+            {part?.description && <p>{part.description}</p>}
+            <ul>{near.map(entry)}
+              {!cur && <li className={`loose ${shown === LOOSE ? 'here' : ''}`}><button className="learn-name" aria-current={shown === LOOSE || undefined} onClick={() => setOpen(LOOSE)}><b>Loose thoughts</b><small>{plain(track.notes_text) || 'For anything without a home'}</small></button></li>}</ul>
+            <div className="learn-list-foot">{near.length > 0 && <span>{done} of {near.length} done</span>}{aiEnabled && <button className="learn-quiet" onClick={() => setPlanning(true)}><Sparkles size={14} /> Plan this for me</button>}</div>
           </nav>
-          {shown === LOOSE
-            ? <article className="card learn-page"><button className="learn-back learn-only-small" onClick={() => setOpen(null)}><ArrowLeft size={15} /> All notes</button><h2 className="learn-page-title">Loose thoughts</h2><Writing key={LOOSE} quiet label="Loose thoughts" rows={14} value={track.notes_text} placeholder={steps.length ? "Anything that doesn't belong to one note" : 'Start writing, or add your first note on the left'} onSave={saveLoose} /></article>
-            : <NotePage key={shown.id} step={shown} files={files.filter(f => f.step_id === shown.id)} modules={modules} first={near[0] === shown} last={near.at(-1) === shown} aiEnabled={aiEnabled} userId={userId}
-              onBack={() => setOpen(null)} onUpdate={update} onDelete={async id => { await remove(id); setOpen(null) }} onMove={move} onFiles={setFiles} />}
+          {!shown ? <article className="card learn-page note-empty"><h2 className="learn-page-title">{part.title}</h2><p>Nothing in this section yet.</p><button className="btn btn-learn" disabled={busy} onClick={newEntry}><SquarePen size={16} /> Start the first entry</button></article> :
+            shown === LOOSE
+            ? <article className="card learn-page"><button className="learn-back learn-only-small" onClick={() => setOpen(null)}><ArrowLeft size={15} /> All entries</button><h2 className="learn-page-title">Loose thoughts</h2><Writing key={LOOSE} quiet label="Loose thoughts" rows={14} value={track.notes_text} placeholder={steps.length ? "Anything that doesn't belong to one entry" : 'Start writing, or make your first entry'} onSave={saveLoose} /></article>
+            : <NotePage key={shown.id} step={shown} fresh={fresh === shown.id} files={files.filter(f => f.step_id === shown.id)} modules={modules} first={near[0] === shown} last={near.at(-1) === shown} aiEnabled={aiEnabled} userId={userId}
+              onBack={() => setOpen(null)} onUpdate={(id, patch) => { if ('module_id' in patch) { setTab(patch.module_id); setOpen(id) } return update(id, patch) }} onDelete={async id => { await remove(id); setOpen(null) }} onMove={move} onFiles={setFiles} />}
           <div className="learn-rail">
             <Reading track={track} items={data.resources} onChange={fn => setData(d => ({ ...d, resources: fn(d.resources) }))} />
             <BoardPeek userId={userId} id={track.id} onOpen={() => onView('board')} />
           </div>
         </div>
       )}
+      </div>
+      </div>
       {planning && <PlanPanel track={track} resources={data.resources} userId={userId} onAdd={addPlan} onClose={() => setPlanning(false)} />}
     </div>
   )

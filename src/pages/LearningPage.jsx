@@ -104,10 +104,10 @@ export default function LearningPage() {
   const topics = data.tracks.filter(t => t.category !== RESEARCH)
   const open = topics.find(t => t.id === openId)
   if (open) return (
-    <TrackPage key={open.id} track={open} goals={data.goals} aiEnabled={data.ai} userId={userId} openStep={params.get('step')} view={params.get('view') === 'board' ? 'board' : 'steps'} onView={v => setParams(v === 'board' ? { track: open.id, view: v } : { track: open.id })}
+    <TrackPage key={open.id} track={open} topics={topics.map(t => ({ ...t, cover: coverOf(t.id) }))} onSwitch={id => show(id)} goals={data.goals} aiEnabled={data.ai} userId={userId} openStep={params.get('step')} view={params.get('view') === 'board' ? 'board' : 'steps'} onView={v => setParams(v === 'board' ? { track: open.id, view: v } : { track: open.id })}
       cover={coverOf(open.id)} onCover={cover => keepFolder({ id: open.id, cover })} onBack={() => setParams({})}
       onChange={patch => setData(d => ({ ...d, tracks: d.tracks.map(t => t.id === open.id ? { ...t, ...patch } : t) }))}
-      onDelete={async () => { await write(table('tracks').delete().eq('id', open.id)); await supabase.from('dashboard_layout').delete().eq('user_id', userId).eq('view', `board:${open.id}`); setData(d => ({ ...d, tracks: d.tracks.filter(t => t.id !== open.id) })); setParams({}) }} />
+      onDelete={async () => { await write(table('tracks').delete().eq('id', open.id)); await supabase.from('dashboard_layout').delete().eq('user_id', userId).in('view', [`board:${open.id}`, `sections:${open.id}`]); setData(d => ({ ...d, tracks: d.tracks.filter(t => t.id !== open.id) })); setParams({}) }} />
   )
 
   const stepsOf = t => data.steps.filter(s => s.track_id === t.id)
