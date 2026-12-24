@@ -1,3 +1,6 @@
+@import '@fontsource/caveat/latin-500.css';
+@import '@fontsource/anton/latin-400.css';
+
 .learn { display: flex; flex-direction: column; gap: 18px; max-width: 1240px; }
 .learn .page-header { margin-bottom: 0; }
 [data-look] .learn .page-header { padding: 10px 0 20px; }
@@ -38,18 +41,48 @@
 .board-note:focus { outline: none; }
 .board-note.chosen { outline: 2px solid var(--text); outline-offset: 3px; }
 .board-note img { display: block; width: 100%; border-radius: 6px; pointer-events: none; }
-.board-text { position: relative; padding: 14px 16px; font-size: 16px; line-height: 1.45; }
+.board-text { position: relative; padding: 14px 16px; font-size: calc(16px * var(--size, 1)); line-height: 1.45; }
 .board-note.note .board-text { min-height: 96px; }
 .board-text span, .learn .board-text textarea { display: block; font: inherit; line-height: inherit; letter-spacing: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
 .learn .board-text textarea { position: absolute; inset: 0; width: 100%; height: 100%; padding: inherit; border: 0; border-radius: 6px; background: transparent !important; box-shadow: none; color: inherit; resize: none; overflow: hidden; user-select: text; -webkit-user-select: text; cursor: text; }
 .board-text:has(textarea) span { visibility: hidden; }
 .board-note.text { color: var(--text); }
-.board-note.text .board-text { padding: 2px 4px; font-size: 34px; font-weight: 600; line-height: 1.08; letter-spacing: -.03em; }
+.board-note.text .board-text { padding: 2px 4px; font-size: calc(34px * var(--size, 1)); font-weight: 600; line-height: 1.08; letter-spacing: -.03em; }
 .board-size { position: absolute; right: -10px; bottom: -10px; width: 20px; height: 20px; border: 2px solid var(--text); border-radius: 50%; background: var(--card-bg); cursor: ew-resize; }
-.board-tools { position: absolute; left: 0; bottom: calc(100% + 12px); display: flex; align-items: center; gap: 6px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 22px; background: var(--card-bg); transform-origin: 0 100%; white-space: nowrap; cursor: default; }
-.board-tools button { display: grid; place-items: center; height: 26px; padding: 0 7px; background: none; font-size: 13.5px; color: var(--text); }
+.board-tools > div { display: flex; align-items: center; gap: 6px; }
+.board-tools { position: absolute; z-index: 3; left: 0; bottom: calc(100% + 12px); display: grid; gap: 7px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 22px; background: var(--card-bg); transform-origin: 0 100%; white-space: nowrap; cursor: default; }
+.board-tools button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; height: 26px; padding: 0 7px; background: none; font-size: 13.5px; color: var(--text); }
 .board-tools .paper { width: 22px; height: 22px; padding: 0; border: 1.5px solid rgba(44, 26, 17, .25); border-radius: 50%; }
 .board-tools .paper[aria-pressed="true"] { border: 2.5px solid var(--text); }
+.board-tools button[aria-pressed="true"]:not(.paper) { border-radius: 13px; background: var(--bg-2); }
+.board-tools.under { top: calc(100% + 12px); bottom: auto; transform-origin: 0 0; }
+.board-tools big { font-size: 19px; line-height: 1; }
+.board-tools small { font-size: 12px; }
+.board-tools .face { font-size: 15px; }
+.font-serif, .font-serif .board-text { font-family: 'Playfair Display', Georgia, serif; }
+.font-hand, .font-hand .board-text { font-family: 'Caveat', cursive; }
+.font-poster, .font-poster .board-text { font-family: 'Anton', Impact, sans-serif; }
+.font-type, .font-type .board-text { font-family: 'DM Mono', monospace; }
+.board-note.font-hand .board-text { font-size: calc(22px * var(--size, 1)); line-height: 1.2; }
+.board-note.text.font-hand .board-text { font-size: calc(46px * var(--size, 1)); line-height: 1; font-weight: 500; letter-spacing: -.01em; }
+.board-note.text.font-poster .board-text { font-size: calc(40px * var(--size, 1)); font-weight: 400; line-height: 1.1; letter-spacing: 0; }
+.board-note.text.font-type .board-text { font-weight: 400; letter-spacing: -.04em; }
+.board-note.ink { pointer-events: none; }
+.board-note.ink svg, .board-stroke { position: absolute; top: 0; left: 0; overflow: visible; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
+.board-stroke { width: 1px; height: 1px; pointer-events: none; }
+.board-note.ink .hit { stroke: transparent; pointer-events: stroke; }
+.board-note.ink .board-tools { pointer-events: auto; }
+.board.draw, .board.draw .board-note { cursor: crosshair; }
+.board.rub, .board.rub .board-note { cursor: cell; }
+.board-bar button[aria-pressed="true"] { border-color: var(--text); background: var(--text); color: var(--card-bg); }
+.board-pen { position: absolute; left: 50%; bottom: 16px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; width: max-content; max-width: calc(100% - 28px); padding: 9px 14px; border: 1px solid var(--border); border-radius: 26px; background: var(--card-bg); transform: translateX(-50%); cursor: default; }
+.board-pen button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 32px; height: 32px; padding: 0 9px; border-radius: 16px; background: none; font-size: 14.5px; color: var(--text); }
+.board-pen button[aria-pressed="true"]:not(.paper) { background: var(--bg-2); }
+.board-pen .paper { min-width: 0; width: 26px; height: 26px; padding: 0; border: 1.5px solid rgba(44, 26, 17, .25); border-radius: 50%; }
+.board-pen .paper[aria-pressed="true"] { outline: 2px solid var(--text); outline-offset: 2px; }
+.board-pen span { display: flex; }
+.board-pen i { border-radius: 50%; background: currentColor; }
+.board-pen .done { font-weight: 600; }
 .board-bar { position: absolute; top: 14px; left: 14px; right: 14px; display: flex; flex-wrap: wrap; gap: 8px; pointer-events: none; cursor: default; }
 .board-bar button { display: inline-flex; align-items: center; gap: 7px; height: 38px; padding: 0 14px; border: 1px solid var(--border); border-radius: 20px; background: var(--bg); font-size: 14.5px; color: var(--text); pointer-events: auto; }
 .board-zoom { display: flex; gap: 6px; margin-left: auto; }
@@ -151,6 +184,7 @@
   .learn .learn-head h1 { font-size: 1.8rem; }
   .board { height: calc(100dvh - 330px); min-height: 430px; }
   .board-bar button { padding: 0 11px; }
+  .board-pen { bottom: 78px; }
   .learn-step-body { padding-left: 0; }
   .learn .card { padding: 18px; }
 }
