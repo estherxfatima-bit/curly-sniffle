@@ -38,7 +38,7 @@ export function SortableCard({ id, size = 'wide', side, place, onSide, onClick, 
       {/* Edit-mode toolbar: resize + remove */}
       {editing && (
         <div style={{ position: 'absolute', top: 12, left: 12, zIndex: 4, display: 'flex', gap: 4 }}>
-          {side === 'top' ? null : side !== undefined ? (
+          {side !== undefined ? (
             <button
               className="btn-icon"
               title={side ? 'Move to the wide column' : 'Move to the slim column'}
@@ -67,7 +67,7 @@ export function SortableCard({ id, size = 'wide', side, place, onSide, onClick, 
       )}
 
       {/* Grip handle — touch-safe drag zone */}
-      {side !== 'top' && <div
+      <div
         {...attributes}
         {...listeners}
         title="Drag to reorder"
@@ -85,7 +85,7 @@ export function SortableCard({ id, size = 'wide', side, place, onSide, onClick, 
         onMouseLeave={e => (e.currentTarget.style.color = 'var(--border)')}
       >
         <GripVertical size={13} />
-      </div>}
+      </div>
 
       {/* Clickable card body */}
       <div
@@ -100,7 +100,7 @@ export function SortableCard({ id, size = 'wide', side, place, onSide, onClick, 
 
 // Container — provides DnD context + sortable context for a view's card grid
 // cardOrder: array of { id, size }. two: a wide column and a slim one, each
-// stacking its own cards, instead of rows. side 'top' runs across both.
+// stacking its own cards, instead of rows.
 export function DraggableCardList({ cardOrder, onReorder, two, children }) {
   const cards = Children.toArray(children)
   const sensors = useSensors(
@@ -124,9 +124,8 @@ export function DraggableCardList({ cardOrder, onReorder, two, children }) {
       <SortableContext items={ids} strategy={rectSortingStrategy}>
         <div className={`dashboard-grid ${two ? 'two' : ''}`}>
           {two ? <>
-            <div className="top">{cards.filter(c => c.props.side === 'top')}</div>
             <div>{cards.filter(c => !c.props.side)}</div>
-            <div>{cards.filter(c => c.props.side === true)}</div>
+            <div>{cards.filter(c => c.props.side)}</div>
           </> : children}
         </div>
       </SortableContext>

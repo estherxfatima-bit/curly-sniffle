@@ -46,7 +46,7 @@
         },
         {
           "key": "Content-Security-Policy",
-          "value": "sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox; default-src 'none'; script-src 'self' https://*.pinterest.com https://*.pinimg.com; style-src 'unsafe-inline'; img-src data: https://*.pinterest.com https://*.pinimg.com; connect-src https://*.pinterest.com; frame-ancestors 'self'; base-uri 'none'; form-action 'none'"
+          "value": "sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox; default-src 'none'; script-src 'unsafe-inline' https://*.pinterest.com https://*.pinimg.com; style-src 'unsafe-inline'; img-src data: https://*.pinterest.com https://*.pinimg.com; connect-src https://*.pinterest.com; frame-ancestors 'self'; base-uri 'none'; form-action 'none'"
         }
       ]
     }

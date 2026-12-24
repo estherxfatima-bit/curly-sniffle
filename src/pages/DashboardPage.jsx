@@ -340,11 +340,11 @@ export default function DashboardPage() {
     )
   }
 
-  // The looks open with your Pinterest boards, until it's removed.
+  // The looks come with the Pinterest picture, until it's removed.
   function orderOf(view) {
     const order = normalizeOrder(cardOrders[view], view)
     if (view !== 'daily' || !look || choice.board === 'off' || order.some(c => c.id === 'pinterest')) return order
-    return [{ id: 'pinterest', size: 'wide' }, ...order]
+    return [...order.slice(0, 1), { id: 'pinterest', size: 'square' }, ...order.slice(1)]
   }
 
   function changeCard(view, id, change) {

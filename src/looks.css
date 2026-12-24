@@ -50,7 +50,7 @@
 .look-header.with-photo { background: var(--look-ground); }
 .look-picture-buttons { position: absolute; right: 12px; bottom: 12px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
 .look-picture-buttons button { padding: 7px 12px; border-radius: 18px; background: var(--card-bg); font-size: 13px; font-weight: 500; color: var(--text); }
-.look-picture-buttons button:focus-visible, .look-options button:focus-visible, .pins-names button:focus-visible { outline: 2px solid var(--career); outline-offset: 2px; }
+.look-picture-buttons button:focus-visible, .look-options button:focus-visible, .pins form :focus-visible { outline: 2px solid var(--career); outline-offset: 2px; }
 .look-problem { margin: 8px 0 14px; font-size: 14px; color: var(--danger); }
 @media (hover: hover) {
   .look-picture-buttons { opacity: 0; transition: opacity .15s; }
@@ -70,20 +70,18 @@
   .dashboard-grid.two > div { display: contents; }
 }
 
-.dashboard-grid.two > .top { grid-column: 1 / -1; }
-.dashboard-grid.two > .top:empty { display: none; }
-.pins.strip { padding: 0; background: none; }
-.pins-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 12px; }
-.pins:not(.strip) .pins-head { padding-right: 24px; }
-.pins-names { display: flex; flex-wrap: wrap; gap: 6px; }
-.pins-names button { padding: 5px 12px; border-radius: 16px; background: var(--bg-2); font-size: 13.5px; color: var(--text-2); }
-.pins-names button[aria-pressed="true"] { background: var(--career); color: #fff; }
-.pins-tools { display: flex; align-items: center; gap: 6px; margin-left: auto; }
-.pins-add { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
-.pins-add input { flex: 1 1 260px; }
-.pins-add .btn { color: #fff; }
-.pins-add small { flex-basis: 100%; font-size: 13px; color: var(--text-2); }
-.pins-board iframe { display: block; width: 100%; border: 0; border-radius: 10px; }
+.card.pins { padding: 0; overflow: hidden; }
+.pins iframe { display: block; width: 100%; height: 340px; border: 0; background: var(--bg-2); }
+.pins-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 18px; font-size: 13.5px; }
+.pins-foot a { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; color: var(--text); text-decoration: none; }
+.pins-foot button { flex: none; background: none; font-size: 13.5px; color: var(--text-2); text-decoration: underline; text-underline-offset: 3px; }
+.pins-foot button:focus-visible, .pins-foot a:focus-visible { outline: 2px solid var(--career); outline-offset: 2px; }
+.pins form { display: grid; gap: 10px; padding: 24px 24px 18px; justify-items: start; }
+.pins form p { font-size: 14px; line-height: 1.45; }
+.pins form .btn { color: #fff; }
+.pins form label { display: grid; gap: 5px; width: 100%; margin-top: 6px; font-size: 13.5px; color: var(--text-2); }
+.pins-missing { padding: 24px 24px 10px; font-size: 14px; line-height: 1.5; }
+.pins > .look-problem { margin: 0; padding: 0 24px 14px; }
 
 .look-picker { margin-bottom: 22px; }
 .look-options { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 16px 14px; margin-top: 14px; }

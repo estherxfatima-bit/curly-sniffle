@@ -14,7 +14,7 @@ import QuickAddExpense from '../../finance/QuickAddExpense'
 import DailyQuote from '../DailyQuote'
 import BrainDump from '../../shared/BrainDump'
 import NoteForTomorrow from '../NoteForTomorrow'
-import PinterestBoards from '../PinterestBoards'
+import PinterestPicture from '../PinterestPicture'
 import { useLook } from '../../../hooks/useLook'
 import BusinessCard from '../../business/BusinessCard'
 import { useBusinessSpaces } from '../../../hooks/useBusinessSpaces'
@@ -52,7 +52,7 @@ export const DEFAULT_ORDER = [
   { id: 'note-tomorrow', size: 'square' },
 ]
 // In the looks these sit in the slim column unless they've been moved.
-const SLIM = ['quote', 'mood', 'water', 'reading', 'quick-add-expense', 'finance-snapshot', 'note-tomorrow']
+const SLIM = ['pinterest', 'quote', 'mood', 'water', 'reading', 'quick-add-expense', 'finance-snapshot', 'note-tomorrow']
 const HYDRATION_GOAL = 2500
 
 export default function DailyView({
@@ -78,7 +78,7 @@ export default function DailyView({
   const priorityTask = weekTasks.find(t => t.priority) || null
 
   const CARDS = {
-    pinterest: <PinterestBoards userId={user.id} strip={!!look} />,
+    pinterest: <PinterestPicture userId={user.id} />,
     business: <BusinessCard />,
     'business-week': <BusinessCard show="week" />,
     'business-each': <BusinessCard show="each" />,
@@ -283,7 +283,7 @@ export default function DailyView({
                 key={id}
                 id={id}
                 size={size}
-                side={!look ? undefined : id === 'pinterest' ? 'top' : side}
+                side={look ? side : undefined}
                 place={i}
                 onSide={() => onSide(id, !side)}
                 editing={editing}
