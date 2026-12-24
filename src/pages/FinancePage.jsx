@@ -889,6 +889,9 @@ export default function FinancePage() {
   const periodTotal = periodVariable.filter(isSpendableExpense).reduce((s, i) => s + i.amount, 0)
   const periodOverallBudget = overallBudget * BUDGET_SCALE[activeView]
   const periodAllocated = totalSavings * BUDGET_SCALE[activeView]
+  // What's actually been moved to pots this period, from transactions tagged as a transfer —
+  // compared against periodAllocated (the plan) so "allocated" isn't just a target nobody's hit.
+  const periodTransferred = periodVariable.filter(v => v.is_transfer).reduce((s, i) => s + i.amount, 0)
   const periodCategorySpend = {}
   VARIABLE_CATS.forEach(c => { periodCategorySpend[c] = periodVariableBudgeted.filter(v => v.category === c).reduce((s, v) => s + v.amount, 0) })
   const periodCategoryBudget = {}
@@ -1772,6 +1775,15 @@ export default function FinancePage() {
                 <div className="card" style={{ padding: '18px 20px' }}>
                   <p className="mono" style={{ fontSize: 11, color: 'var(--text-3)', marginBottom: 6 }}>Allocated to pots</p>
                   <p style={{ fontFamily: 'var(--font-serif)', fontSize: 'clamp(1.4rem, 6vw, 1.9rem)', fontWeight: 700, letterSpacing: '-0.02em' }}>£{periodAllocated.toFixed(0)}</p>
+                  {periodAllocated > 0 && (
+                    periodTransferred >= periodAllocated - 0.5 ? (
+                      <p className="mono" style={{ fontSize: 10, color: 'var(--finance)', marginTop: 4 }}>✓ topped up ({periodLabel})</p>
+                    ) : periodTransferred > 0 ? (
+                      <p className="mono" style={{ fontSize: 10, color: 'var(--text-3)', marginTop: 4 }}>£{periodTransferred.toFixed(0)} moved so far</p>
+                    ) : (
+                      <p className="mono" style={{ fontSize: 10, color: 'var(--text-3)', marginTop: 4 }}>Not topped up yet</p>
+                    )
+                  )}
                 </div>
                 <div className="card" style={{ padding: '18px 20px' }}>
                   <p className="mono" style={{ fontSize: 11, color: 'var(--text-3)', marginBottom: 6 }}>Waiting for review</p>
