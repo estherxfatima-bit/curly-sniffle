@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { format, addDays } from 'date-fns'
 import { supabase } from '../../lib/supabase'
@@ -33,15 +33,27 @@ export default function ReflectionModal({ onClose }) {
   const [priorities, setPriorities] = useState(['', '', ''])
   const [dayRating, setDayRating] = useState(0)
   const [saving, setSaving] = useState(false)
-  const [skipConfirm, setSkipConfirm] = useState(false)
   const today = format(new Date(), 'yyyy-MM-dd')
   const [promptIdx, setPromptIdx] = useState(() => dailyPromptIndex(today))
   const prompt = REFLECTION_PROMPTS[promptIdx]
   const dateLabel = format(new Date(), 'EEEE, d MMMM')
 
+  useEffect(() => {
+    function onKeyDown(e) { if (e.key === 'Escape') handleSkip() }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
   function cyclePrompt(e) {
     e.stopPropagation()
     setPromptIdx(i => (i + 1) % REFLECTION_PROMPTS.length)
+  }
+
+  function handleSkip() {
+    // Remembered for the rest of today so skipping once doesn't bring it back
+    // every time the dashboard reloads this evening.
+    sessionStorage.setItem(`reflection_skipped_${today}`, '1')
+    onClose()
   }
 
   async function handleSave() {
@@ -198,20 +210,10 @@ export default function ReflectionModal({ onClose }) {
           {saving ? 'Saving…' : '✓ Close out today'}
         </button>
 
-        {/* Skip — very small and low contrast */}
-        {!skipConfirm ? (
-          <button onClick={() => setSkipConfirm(true)} style={{ marginTop: 16, fontSize: 11, color: 'rgba(255,255,255,0.2)', background: 'none', padding: '4px 8px' }}>
-            skip for now
-          </button>
-        ) : (
-          <div style={{ marginTop: 14, textAlign: 'center' }}>
-            <p style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)', marginBottom: 8 }}>Are you sure? It only takes a minute.</p>
-            <div style={{ display: 'flex', gap: 8, justifyContent: 'center' }}>
-              <button onClick={() => setSkipConfirm(false)} style={{ fontSize: 12, color: 'rgba(180,160,255,0.7)', background: 'rgba(255,255,255,0.07)', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 6, padding: '5px 14px' }}>Go back</button>
-              <button onClick={onClose} style={{ fontSize: 12, color: 'rgba(255,255,255,0.3)', background: 'none', padding: '5px 14px' }}>Skip anyway</button>
-            </div>
-          </div>
-        )}
+        {/* Skip — a real, easy exit. No guilt-trip, no second confirmation. */}
+        <button onClick={handleSkip} style={{ marginTop: 16, fontSize: 13, color: 'rgba(220,210,255,0.6)', background: 'none', padding: '6px 10px' }}>
+          Not tonight — skip
+        </button>
       </div>
     </div>,
     document.body
