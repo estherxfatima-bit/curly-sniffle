@@ -1,4 +1,4 @@
--- Phase 80: Business spaces
+-- Phase 82: Business spaces
 -- A space is one business team: its people, areas (Cleaning, Airbnb…), tasks,
 -- money and files. Anyone can start their own space; nobody can see into a
 -- space they aren't a member of, including accountability partners.
