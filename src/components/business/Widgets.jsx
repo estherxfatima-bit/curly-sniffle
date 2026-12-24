@@ -11,6 +11,7 @@ import ProjectProgress from './ProjectProgress'
 import TaskRow from './TaskRow'
 import TeamBoard from './TeamBoard'
 import Bars from './Bars'
+import { EnquiriesWidget } from './Enquiries'
 import CustomWidget from './CustomWidget'
 
 const iso = d => format(d, 'yyyy-MM-dd')
@@ -126,6 +127,7 @@ export default function Widgets({ id, custom, area, space, spaces, data, userId,
     if (!list.length) return <Box title="Linked Google Sheet"><Empty>None linked. Add a sheet under Docs, open it, then press Read a summary.</Empty></Box>
     return <div style={{ display: 'grid', gap: 16 }}>{list.map(s => <SourcePanel key={s.id} source={s} docId={data.items.find(i => i.kind === 'link' && i.url?.includes(s.sheet_id))?.id} compact onChanged={on.reload} />)}</div>
   }
+  if (id === 'enquiries') return <EnquiriesWidget area={area} userId={userId} />
   if (id === 'goals') return (
     <Box title="Goals" more={['/goals', 'Goals page']}>
       {data.goals.length === 0 && <Empty>Goals you put in the Business category on your Goals page show here.</Empty>}

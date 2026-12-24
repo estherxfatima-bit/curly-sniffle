@@ -236,13 +236,3 @@ export function stalledDays(goal, pct, now = new Date()) {
   return days >= STALL_DAYS ? days : null
 }
 
-export const OPPORTUNITY_KINDS = ['Creative', 'Business', 'Career', 'Other']
-export const OPPORTUNITY_STATUSES = ['enquiry', 'talking', 'proposal', 'trial', 'won', 'lost']
-export const OPPORTUNITY_STATUS_LABELS = {
-  enquiry:  'Enquiry',
-  talking:  'Talking',
-  proposal: 'Proposal sent',
-  trial:    'Trial',
-  won:      'Won (paid)',
-  lost:     'Lost',
-}

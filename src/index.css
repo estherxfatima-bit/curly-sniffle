@@ -1328,3 +1328,35 @@ button.business-give:hover { border-color: var(--border-light); background: var(
   .business-item-top, .business-item-body, .business-item-foot { padding-left: 18px; padding-right: 18px; }
 }
 @media (prefers-reduced-motion: reduce) { .business-folder .front { transition: none; } .business-side .modal.business-item { animation: none; } }
+
+/* Enquiries: what's come in, what was won and how often */
+.enquiry-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 18px 28px; margin: 0 0 24px; }
+.enquiry-figures dt, .enquiry-figures small { font-size: 14px; color: var(--text-2); }
+.enquiry-figures dd { margin: 2px 0 0; font-size: 34px; font-weight: 600; line-height: 1.15; letter-spacing: -.03em; color: var(--text); }
+.card .enquiry-figures { grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); margin: 10px 0 12px; }
+.card .enquiry-figures dd { font-size: 25px; }
+.enquiry-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.enquiry-bar > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.enquiry-list > p { font-size: 15px; padding: 6px 0; }
+.enquiry { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.2fr) 100px 130px; align-items: center; gap: 18px; padding: 14px 0; font-size: 15px; color: var(--text); }
+.enquiry + .enquiry { border-top: 1px solid var(--border); }
+.enquiry > button { padding: 0; background: none; text-align: left; font-size: inherit; color: inherit; }
+.enquiry > button:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.enquiry b { font-weight: 600; }
+.enquiry small { display: block; margin-top: 2px; font-size: 13.5px; color: var(--text-2); }
+.enquiry .late small { color: var(--danger); }
+.enquiry > strong { font-weight: 600; text-align: right; }
+.enquiry select { width: 100%; height: 36px; padding: 0 10px; border-radius: 18px; font-size: 14px; }
+.enquiry-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; padding: 8px 0 20px; }
+.enquiry-form label { display: grid; gap: 5px; align-content: start; font-family: var(--font-body); font-size: 14px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--text-2); }
+.enquiry-form .wide { grid-column: 1 / -1; }
+.enquiry-form div.wide { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.enquiry-form div.wide > span { margin-left: auto; font-size: 14px; }
+.enquiry-form span button { background: none; font-size: 14px; font-weight: 600; color: var(--text); }
+.enquiry-form span button:first-child { color: var(--danger); }
+.enquiry-problem { margin-bottom: 14px; font-size: 14.5px; color: var(--danger); }
+@media (max-width: 768px) {
+  .enquiry { grid-template-columns: minmax(0, 1fr) auto; gap: 8px 14px; }
+  .enquiry > span { grid-row: 2; }
+  .enquiry select { grid-row: 2; }
+}
