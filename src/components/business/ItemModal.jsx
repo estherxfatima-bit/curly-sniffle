@@ -93,6 +93,7 @@ export default function ItemModal({ item, areas, members, items, blockers, secti
               ? <textarea id="bi-title" className="business-item-title" aria-label="What needs doing" rows={1} value={form.title} onChange={e => set('title', e.target.value.replace(/\n/g, ' '))} onKeyDown={e => { if (e.key === 'Enter') e.preventDefault() }} />
               : <Field id="bi-title" label={isTask ? 'What needs doing' : form.kind === 'note' ? 'What to remember' : 'Link name'}><input id="bi-title" autoFocus value={form.title} onChange={e => set('title', e.target.value)} /></Field>}
             {form.kind === 'link' && <Field id="bi-url" label="Link address"><input id="bi-url" value={form.url} onChange={e => set('url', e.target.value)} placeholder="https://" /><p style={{ fontSize: 13 }}>Google Docs, Sheets, Slides, Forms and Drive links open inside the app. Only people the file is shared with can see it.</p></Field>}
+            {item.asked_by && item.stage !== 'done' && <p className="business-asked">{members.find(m => m.user_id === item.asked_by)?.display_name || 'Someone'} asked {members.find(m => m.user_id === item.owner_id)?.display_name} to do this. No answer yet.</p>}
             <div className="business-fields">
               {isTask && <>
                 {select(['owner', 'owner_id'], 'Who', [['', 'No owner'], ...members.map(m => [m.user_id, m.display_name])])}

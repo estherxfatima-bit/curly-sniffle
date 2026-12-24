@@ -1,5 +1,4 @@
 import { supabase } from './supabase'
-import { paths } from './business'
 
 // Copies a business task into the signed-in person's day or week, linked back
 // so it ticks off in both places. Kept private: business tasks shouldn't show
@@ -40,7 +39,7 @@ export async function sendToBusiness({ from, source, values, space, userId, toke
     fetch('/api/notify', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token || ''}` },
-      body: JSON.stringify({ to_user_id: item.owner_id, type: 'business_task', title: `${me} gave you a task in ${space.name}`, body: item.title, link: paths.task(item), source_id: `business_task:${item.id}:${item.owner_id}`, space_id: space.id }),
+      body: JSON.stringify({ to_user_id: item.owner_id, type: 'business_task', title: `${me} asked you to do a task`, body: item.title, link: '/', source_id: `business_task:${item.id}:${item.owner_id}`, space_id: space.id }),
     }).catch(() => {}) // it's saved either way
   }
   return { data, item }
@@ -57,11 +56,11 @@ export async function autoPullToday({ userId, spaces, date }) {
     const { data: claimed } = await mine.lt('auto_pulled_on', date).select('user_id')
     if (!claimed?.length) continue
     const [itemsRes, copiesRes] = await Promise.all([
-      supabase.from('business_items').select('id, title, stage, due_date, is_milestone').eq('space_id', space.id).eq('kind', 'task').eq('owner_id', userId).eq('done', false).lte('due_date', date),
+      supabase.from('business_items').select('*').eq('space_id', space.id).eq('kind', 'task').eq('owner_id', userId).eq('done', false).lte('due_date', date),
       supabase.from('daily_todos').select('business_item_id').eq('user_id', userId).eq('complete', false).eq('archived', false).not('business_item_id', 'is', null),
     ])
     const have = new Set((copiesRes.data || []).map(r => r.business_item_id))
-    const rows = (itemsRes.data || []).filter(i => i.stage !== 'waiting' && !i.is_milestone && !have.has(i.id))
+    const rows = (itemsRes.data || []).filter(i => i.stage !== 'waiting' && !i.asked_by && !i.is_milestone && !have.has(i.id))
       .map(i => ({ user_id: userId, complete: false, is_private: true, business_item_id: i.id, text: i.title, date, category: space.name }))
     const failed = itemsRes.error || copiesRes.error || (rows.length && (await supabase.from('daily_todos').insert(rows)).error)
     if (failed) { // let the next visit try again

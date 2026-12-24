@@ -20,13 +20,14 @@ export default function Widgets({ id, area, space, spaces, data, userId, pulled,
   const members = area ? space.members : [...new Map(spaces.flatMap(s => s.members).map(m => [m.user_id, m])).values()]
   const items = inArea(data.items), open = items.filter(i => i.kind === 'task' && !i.done).sort(byUrgency)
   const waitingOn = t => openBlockers(t, blockers, data.items)
+  const membersOf = t => spaces.find(s => s.id === t.space_id)?.members || members
   const areaOf = t => areas.find(a => a.id === t.area_id)
   const nameOf = uid => members.find(m => m.user_id === uid)?.display_name
   const today = iso(new Date())
   const all = quick => (area ? `/business/${area.id}/tasks${quick ? `?view=${quick}` : ''}` : `/business/tasks${quick ? `?view=${quick}` : ''}`)
   const rows = (list, { max = 5, empty, to }) => <>
     {list.length === 0 && <Empty>{empty}</Empty>}
-    {list.slice(0, max).map(t => <TaskRow key={t.id} item={t} area={areaOf(t)} members={members} pulled={pulled} showArea={!area} brief waitingOn={waitingOn(t)} onToggle={on.toggle} onEdit={on.edit} onPull={on.pull} />)}
+    {list.slice(0, max).map(t => <TaskRow key={t.id} item={t} area={areaOf(t)} members={membersOf(t)} pulled={pulled} showArea={!area} brief waitingOn={waitingOn(t)} onToggle={on.toggle} onEdit={on.edit} onPull={on.pull} onGive={on.give} />)}
     {list.length > max && <Link className="business-more" style={{ marginTop: 10 }} to={to}>{list.length - max} more <ChevronRight size={13} /></Link>}
   </>
   const line = (t, right, icon) => (

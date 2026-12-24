@@ -79,6 +79,7 @@ export default function TaskViews({ items, blockers, sections, projects, project
     .filter(g => g.tasks.length > 0 || (!g.optional && !filtering && !project && ['section', 'stage'].includes(by)))
   const doneCount = tasks.filter(t => t.done).length
 
+  const give = (task, owner_id) => onPatch([task.id], { owner_id })
   const toggleClosed = key => setClosed(c => (c.includes(key) ? c.filter(k => k !== key) : [...c, key]))
   const pick = id => setPicked(p => (p.includes(id) ? p.filter(x => x !== id) : [...p, id]))
   async function bulk(patch) {
@@ -144,7 +145,7 @@ export default function TaskViews({ items, blockers, sections, projects, project
           onMove={(task, patch) => onPatch([task.id], patch)} />
       ) : view === 'calendar' ? (
         <TaskCalendar tasks={tasks} areaOf={areaOf} onAdd={patch => onAdd({ ...newTask, ...patch })} onPatch={onPatch}
-          row={i => <TaskRow key={i.id} item={i} area={areaOf(i)} members={members} pulled={pulled} showArea={!areaId && !project} waitingOn={waitingOn(i)} onToggle={onToggle} onEdit={onEdit} onPull={onPull} />} />
+          row={i => <TaskRow key={i.id} item={i} area={areaOf(i)} members={members} pulled={pulled} showArea={!areaId && !project} waitingOn={waitingOn(i)} onToggle={onToggle} onEdit={onEdit} onPull={onPull} onGive={give} />} />
       ) : view === 'timeline' ? (
         <Timeline tasks={tasks} allItems={items} blockers={blockers} areaOf={areaOf} onEdit={onEdit} />
       ) : groups.map(g => {
@@ -161,7 +162,7 @@ export default function TaskViews({ items, blockers, sections, projects, project
             )}
             {!isClosed && g.tasks.slice(0, showDone ? undefined : DONE_SHOWN).map(i => (
               <TaskRow key={i.id} item={i} area={areaOf(i)} members={members} pulled={pulled} showArea={!areaId && !project && !['section', 'area'].includes(by)} waitingOn={waitingOn(i)}
-                onToggle={onToggle} onEdit={onEdit} onPull={onPull} onPriority={(t, p) => onPatch([t.id], { priority_level: p })}
+                onToggle={onToggle} onEdit={onEdit} onPull={onPull} onGive={give} onPriority={(t, p) => onPatch([t.id], { priority_level: p })}
                 selected={picked.includes(i.id)} onSelect={selecting ? pick : undefined} />
             ))}
           </div>
