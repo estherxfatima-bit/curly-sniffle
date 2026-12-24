@@ -3,6 +3,7 @@ import Sidebar from './Sidebar'
 import MobileNav from './MobileNav'
 import AIPlanningPanel from './AIPlanningPanel'
 import GlobalSearch from './GlobalSearch'
+import QuickCaptureFab from './QuickCaptureFab'
 import ActiveTimerBar from '../timer/ActiveTimerBar'
 import { Sparkles } from 'lucide-react'
 
@@ -39,6 +40,8 @@ export default function AppLayout({ children }) {
       {showSearch && <GlobalSearch onClose={() => setShowSearch(false)} />}
 
       <ActiveTimerBar isMobile={isMobile} />
+
+      <QuickCaptureFab isMobile={isMobile} />
 
       {/* AI panel overlay — AIPlanningPanel renders its own backdrop via a portal */}
       {showAI && <AIPlanningPanel onClose={() => setShowAI(false)} />}

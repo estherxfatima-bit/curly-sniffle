@@ -129,9 +129,11 @@ export default function DashboardPage() {
       const { data: prefs } = await supabase.from('user_preferences')
         .select('reflection_enabled, reflection_time').eq('user_id', user.id).maybeSingle()
       if (!prefs?.reflection_enabled) return
+      const todayStr = format(new Date(), 'yyyy-MM-dd')
+      if (sessionStorage.getItem(`reflection_skipped_${todayStr}`)) return // skipped already this evening
       const [hh, mm] = (prefs.reflection_time || '20:00').split(':').map(Number)
       const { data: existing } = await supabase.from('daily_reflections')
-        .select('date').eq('user_id', user.id).eq('date', format(new Date(), 'yyyy-MM-dd')).maybeSingle()
+        .select('date').eq('user_id', user.id).eq('date', todayStr).maybeSingle()
       if (existing) return // already done today
 
       function triggerIfTime() {
