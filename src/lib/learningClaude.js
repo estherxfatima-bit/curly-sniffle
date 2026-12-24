@@ -19,6 +19,8 @@ async function proxy(body) {
   return res.json()
 }
 
+const textOf = data => (data.content || []).filter(c => c.type === 'text').map(c => c.text).join('\n')
+
 // Low-level call: returns plain text. skip_user_context=false so api.claude.js injects profile.
 export async function callClaudeRaw(prompt, system, maxTokens = 1024, skipContext = false) {
   const data = await proxy({
@@ -28,7 +30,7 @@ export async function callClaudeRaw(prompt, system, maxTokens = 1024, skipContex
     messages: [{ role: 'user', content: prompt }],
     skip_user_context: skipContext,
   })
-  return data.content[0].text
+  return textOf(data)
 }
 
 async function logAI(userId, type, title, inputTokens, outputTokens) {
@@ -37,7 +39,7 @@ async function logAI(userId, type, title, inputTokens, outputTokens) {
       user_id: userId, type, title,
       input_tokens: inputTokens, output_tokens: outputTokens,
     })
-  } catch (_) { /* non-fatal */ }
+  } catch { /* non-fatal */ }
 }
 
 // Generate curriculum for a learning track
@@ -89,13 +91,14 @@ Use for: [one specific sentence on exactly what to use this resource for — e.g
 
   const data = await proxy({
     model: MODEL,
-    max_tokens: 2500,
+    max_tokens: 6000,
     system,
     messages: [{ role: 'user', content: prompt }],
   })
-  const text = data.content[0].text
+  const text = textOf(data)
   const usage = data.usage || {}
   await logAI(userId, 'learning_curriculum', `Curriculum: ${track.name}`, usage.input_tokens, usage.output_tokens)
+  if (data.stop_reason === 'max_tokens') console.warn('[learning] the plan was cut short')
   return parseCurriculumResponse(text, track.curriculum_mode)
 }
 
@@ -103,8 +106,8 @@ function extractStepFields(block) {
   const hoursMatch = block.match(/Estimated hours?:\s*([\d.]+)/i)
   const estimated_minutes = hoursMatch ? Math.round(parseFloat(hoursMatch[1]) * 60) : null
 
-  const todoMatch = block.match(/What to do:\s*(.+?)(?=\nWhat you'll be able|$)/is)
-  const outcomeMatch = block.match(/What you(?:'ll| will) be able to do after:\s*(.+?)(?=\n[A-Z]|\n\d+\.|$)/is)
+  const todoMatch = block.match(/What to do:\s*(.+?)(?=\n\s*What you(?:['’]ll| will) be able|$)/is)
+  const outcomeMatch = block.match(/What you(?:['’]ll| will) be able to do after:\s*(.+?)(?=\n\s*[A-Z]|\n\s*\d+\.|$)/is)
 
   const actions = todoMatch
     ? todoMatch[1].trim().split('|').map(a => a.trim()).filter(Boolean)
@@ -120,6 +123,7 @@ function extractStepFields(block) {
 }
 
 function parseCurriculumResponse(text, mode) {
+  text = text.replace(/\r/g, '').replace(/\*\*/g, '').replace(/^#+\s*/gm, '')
   const approachMatch = text.match(/APPROACH NOTE:\n([\s\S]*?)(?=\nCURRICULUM:|$)/i)
   const approachNote = approachMatch?.[1]?.trim() || ''
 
@@ -134,11 +138,11 @@ function parseCurriculumResponse(text, mode) {
 
   if (mode === 'structured') {
     // Split on "Module:" lines
-    const moduleBlocks = curriculumRaw.split(/\n(?=Module:)/i)
+    const moduleBlocks = curriculumRaw.split(/\n(?=\s*Module:)/i)
     moduleBlocks.forEach(mBlock => {
-      const headerMatch = mBlock.match(/^Module:\s*(.+?)\s*—\s*(.+)/i)
+      const headerMatch = mBlock.match(/^\s*Module:\s*(.+?)(?:\s+[—–-]\s+(.+))?\s*$/im)
       if (!headerMatch) return
-      const currentModule = { title: headerMatch[1].trim(), description: headerMatch[2].trim(), lessons: [] }
+      const currentModule = { title: headerMatch[1].trim(), description: headerMatch[2]?.trim() || '', lessons: [] }
       modules.push(currentModule)
       // Split remainder on "Lesson:" lines
       const lessonParts = mBlock.split(/\n(?=\s*Lesson:)/i).slice(1)
@@ -195,7 +199,7 @@ Distil the key takeaway in 2–3 sentences.`
     system,
     messages: [{ role: 'user', content: prompt }],
   })
-  const text = data.content[0].text
+  const text = textOf(data)
   const usage = data.usage || {}
   await logAI(userId, 'learning_reflection', `Reflection: ${stepTitle}`, usage.input_tokens, usage.output_tokens)
   return text.trim()
