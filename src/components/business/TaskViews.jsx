@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { List, Columns3, GanttChart, Plus, ChartNoAxesColumn, ChevronDown, ChevronRight, ArrowUp, ArrowDown, Pencil, Trash2, CheckSquare, CalendarDays, SlidersHorizontal, X } from 'lucide-react'
+import { List, Columns3, GanttChart, Plus, ChartNoAxesColumn, ChevronDown, ChevronRight, CheckSquare, CalendarDays, SlidersHorizontal, X } from 'lucide-react'
 import Glossary from './Glossary'
 import { involves, isPressing, dueState, SORTS, GROUP_OPTIONS, STAGES, buildGroups, openBlockers } from '../../lib/business'
 import { PRIORITY_LEVELS, PRIORITY_LABELS } from '../../lib/constants'
@@ -10,7 +10,6 @@ import TaskCalendar from './TaskCalendar'
 import TaskDashboard from './TaskDashboard'
 
 const VIEWS = [['list', 'List', List], ['board', 'Board', Columns3], ['calendar', 'Calendar', CalendarDays], ['timeline', 'Timeline', GanttChart], ['dashboard', 'Dashboard', ChartNoAxesColumn]]
-const KEY = 'business-tasks'
 const DEFAULTS = { view: 'list', group: 'section', sort: 'due', boardGroup: 'stage' }
 const DONE_SHOWN = 60
 const SAVED = 'business-task-views'
@@ -18,13 +17,16 @@ const NO_FILTERS = { quick: '', project: '', owner: '', priority: '', label: '',
 const QUICK = [['', 'All'], ['mine', 'Mine'], ['pressing', 'Pressing'], ['overdue', 'Overdue'], ['waiting', 'Waiting'], ['unowned', 'No owner']]
 const loadViews = () => { try { return JSON.parse(localStorage.getItem(SAVED) || '[]') } catch { return [] } }
 
-function saved() {
-  try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || '{}') } } catch { return DEFAULTS }
+// Everything together is grouped by business to start with; one business, by section.
+const keyFor = one => (one ? 'business-tasks' : 'business-tasks-all')
+function saved(one) {
+  const base = one ? DEFAULTS : { ...DEFAULTS, group: 'area' }
+  try { return { ...base, ...JSON.parse(localStorage.getItem(keyFor(one)) || '{}') } } catch { return base }
 }
 
 // Give it a project to show only that project's tasks.
-export default function TaskViews({ items, blockers, sections, projects, project, areas, members, userId, quick, pulled, areaId, onArea, onAdd, onEdit, onToggle, onPull, onPatch, onSections, onTemplates }) {
-  const [prefs, setPrefs] = useState(saved)
+export default function TaskViews({ items, blockers, sections, projects, project, areas, members, userId, quick, pulled, areaId, onAdd, onEdit, onToggle, onPull, onPatch, onSections, onTemplates }) {
+  const [prefs, setPrefs] = useState(() => saved(areaId || project))
   const [filters, setFilters] = useState({ ...NO_FILTERS, quick: quick || '' })
   const [views, setViews] = useState(loadViews)
   const [showFilters, setShowFilters] = useState(false)
@@ -34,7 +36,7 @@ export default function TaskViews({ items, blockers, sections, projects, project
   const [picked, setPicked] = useState([])
   const pref = (k, v) => setPrefs(p => {
     const next = { ...p, [k]: v }
-    try { localStorage.setItem(KEY, JSON.stringify(next)) } catch { /* private browsing */ }
+    try { localStorage.setItem(keyFor(areaId || project), JSON.stringify(next)) } catch { /* private browsing */ }
     return next
   })
   const filter = (k, v) => setFilters(f => ({ ...f, [k]: v }))
@@ -65,7 +67,7 @@ export default function TaskViews({ items, blockers, sections, projects, project
   const wanted = view === 'board' ? prefs.boardGroup : prefs.group
   const by = project && wanted === 'project' ? 'section' : wanted
   const shownAreas = areaId ? areas.filter(a => a.id === areaId) : areas
-  const ctx = { sections, projects, areas: shownAreas, members, showArea: !areaId }
+  const ctx = { sections, projects, areas: shownAreas, members, showArea: !areaId && !project }
   const areaOf = i => areas.find(a => a.id === i.area_id)
   const waitingOn = i => openBlockers(i, blockers, items)
   const compare = SORTS[prefs.sort][1]
@@ -86,10 +88,8 @@ export default function TaskViews({ items, blockers, sections, projects, project
   return (
     <section className="card" aria-label="Tasks" style={{ minWidth: 0 }}>
       <div className="flex items-center gap-2 wrap mb-3">
-        <div className="flex gap-1 wrap" role="group" aria-label="View" style={{ marginRight: 'auto' }}>
-          {VIEWS.map(([id, label, Icon]) => (
-            <button key={id} className={`btn btn-sm ${view === id ? 'btn-business' : 'btn-ghost'}`} aria-pressed={view === id} onClick={() => pref('view', id)}><Icon size={13} /> {label}</button>
-          ))}
+        <div className="business-views" role="group" aria-label="View">
+          {VIEWS.map(([id, label, Icon]) => <button key={id} aria-pressed={view === id} onClick={() => pref('view', id)}><Icon size={14} /> {label}</button>)}
         </div>
         <button className="btn btn-sm btn-ghost" aria-expanded={showFilters} onClick={() => setShowFilters(v => !v)}><SlidersHorizontal size={13} /> Group and filter{Object.entries(filters).some(([k, v]) => k !== 'quick' && v) ? ' (on)' : ''}</button>
         {areaId && <button className="btn btn-sm btn-ghost" onClick={() => onTemplates(areaId)}>Templates</button>}
@@ -98,15 +98,19 @@ export default function TaskViews({ items, blockers, sections, projects, project
 
       <div className="flex items-center gap-1 wrap mb-3" role="group" aria-label="Quick views">
         {QUICK.map(([id, name]) => <button key={id} className="business-chip" aria-pressed={filters.quick === id} onClick={() => filter('quick', id)}>{name}</button>)}
-        {!project && views.map(v => (
-          <span key={v.name} className="flex items-center"><button className="business-chip" onClick={() => { setPrefs({ ...DEFAULTS, ...v.prefs }); setFilters({ ...NO_FILTERS, ...v.filters }); onArea(areas.some(a => a.id === v.areaId) ? v.areaId : null) }}>{v.name}</button>
+        {!project && views.filter(v => (v.areaId || null) === (areaId || null)).map(v => (
+          <span key={v.name} className="flex items-center"><button className="business-chip" onClick={() => { setPrefs({ ...DEFAULTS, ...v.prefs }); setFilters({ ...NO_FILTERS, ...v.filters }) }}>{v.name}</button>
             <button className="btn-icon" style={{ padding: 3 }} aria-label={`Delete view ${v.name}`} onClick={() => keepViews(views.filter(x => x !== v))}><X size={10} /></button></span>
         ))}
         {filtering && <button className="btn btn-xs btn-ghost" onClick={() => setFilters(NO_FILTERS)}>Clear</button>}
+        {view === 'list' && <span className="flex items-center gap-1 wrap business-list-tools">
+          <button aria-pressed={selecting} onClick={() => { setSelecting(v => !v); setPicked([]) }}><CheckSquare size={12} /> {selecting ? 'Stop selecting' : 'Select several'}</button>
+          {doneCount > 0 && by !== 'stage' && <button aria-pressed={showDone} onClick={() => setShowDone(v => !v)}>{showDone ? 'Hide' : 'Show'} done ({doneCount})</button>}
+          {by === 'section' && areaId && <button onClick={() => onSections.add(areaId)}><Plus size={12} /> Section</button>}
+        </span>}
       </div>
 
       {showFilters && <div className="business-filters mb-3">
-        {!project && <Pick label="Area" value={areaId || ''} onChange={onArea} options={[['', 'All areas'], ...areas.map(a => [a.id, a.name])]} />}
         {(view === 'list' || view === 'board') && (
           <Pick label={view === 'board' ? 'Columns' : 'Group by'} value={by} onChange={v => pref(view === 'board' ? 'boardGroup' : 'group', v)}
             options={view === 'board' ? GROUP_OPTIONS.filter(([id]) => ['stage', 'section', 'priority', 'owner'].includes(id)) : GROUP_OPTIONS.filter(([id]) => (id !== 'area' || !areaId) && (id !== 'project' || !project))} />
@@ -120,14 +124,6 @@ export default function TaskViews({ items, blockers, sections, projects, project
         {!project && <button className="btn btn-xs btn-ghost" style={{ alignSelf: 'end' }} onClick={saveView}>Save this view</button>}
       </div>}
 
-      {view === 'list' && (
-        <div className="flex items-center gap-2 wrap mb-3">
-          <button className="btn btn-xs btn-ghost" aria-pressed={selecting} onClick={() => { setSelecting(v => !v); setPicked([]) }}><CheckSquare size={11} /> {selecting ? 'Stop selecting' : 'Select several'}</button>
-          {doneCount > 0 && by !== 'stage' && <button className="btn btn-xs btn-ghost" aria-pressed={showDone} onClick={() => setShowDone(v => !v)}>{showDone ? 'Hide' : 'Show'} done ({doneCount})</button>}
-          {by === 'section' && areaId && <button className="btn btn-xs btn-ghost" onClick={() => onSections.add(areaId)}><Plus size={11} /> Section</button>}
-        </div>
-      )}
-
       {selecting && view === 'list' && (
         <div className="flex items-center gap-2 wrap mb-3" role="group" aria-label="Change selected tasks" style={{ position: 'sticky', top: 0, zIndex: 30, background: 'var(--business-tint)', borderRadius: 'var(--radius)', padding: '8px 12px' }}>
           <strong style={{ fontSize: 13 }}>{picked.length} selected</strong>
@@ -140,43 +136,34 @@ export default function TaskViews({ items, blockers, sections, projects, project
       )}
 
       {view === 'dashboard' ? (
-        <TaskDashboard tasks={tasks} sections={sections} areas={shownAreas} members={members} showArea={!areaId} />
+        <TaskDashboard tasks={tasks} sections={sections} areas={shownAreas} members={members} showArea={!areaId && !project} />
       ) : tasks.length === 0 && view !== 'calendar' && (filtering || !groups.length) ? (
         <p style={{ fontSize: 13, fontStyle: 'italic', padding: '10px 0' }}>{filtering ? 'Nothing matches those filters.' : 'No tasks yet.'}</p>
       ) : view === 'board' ? (
-        <Board groups={groups} areaOf={areaOf} members={members} waitingOn={waitingOn} showArea={!areaId} byStage={by === 'stage'} onEdit={onEdit} onAdd={patch => onAdd({ ...newTask, ...patch })}
+        <Board groups={groups} areaOf={areaOf} members={members} waitingOn={waitingOn} showArea={!areaId && !project} byStage={by === 'stage'} onEdit={onEdit} onAdd={patch => onAdd({ ...newTask, ...patch })}
           onMove={(task, patch) => onPatch([task.id], patch)} />
       ) : view === 'calendar' ? (
         <TaskCalendar tasks={tasks} areaOf={areaOf} onAdd={patch => onAdd({ ...newTask, ...patch })} onPatch={onPatch}
-          row={i => <TaskRow key={i.id} item={i} area={areaOf(i)} members={members} pulled={pulled} showArea={!areaId} waitingOn={waitingOn(i)} onToggle={onToggle} onEdit={onEdit} onPull={onPull} />} />
+          row={i => <TaskRow key={i.id} item={i} area={areaOf(i)} members={members} pulled={pulled} showArea={!areaId && !project} waitingOn={waitingOn(i)} onToggle={onToggle} onEdit={onEdit} onPull={onPull} />} />
       ) : view === 'timeline' ? (
         <Timeline tasks={tasks} allItems={items} blockers={blockers} areaOf={areaOf} onEdit={onEdit} />
       ) : groups.map(g => {
         const isClosed = closed.includes(g.key)
-        const siblings = g.section ? sections.filter(s => s.area_id === g.section.area_id) : []
-        const at = g.section ? siblings.findIndex(s => s.id === g.section.id) : -1
         return (
-          <div key={g.key} style={{ marginBottom: 14 }}>
+          <div key={g.key} className={g.tasks.length ? 'business-group-box' : 'business-group-box empty'}>
             {g.name && (
-              <div className="flex items-center gap-1 business-group" style={{ borderBottom: `2px solid ${g.color || 'var(--border-light)'}`, padding: '6px 0' }}>
-                <button className="flex items-center gap-2" aria-expanded={!isClosed} onClick={() => toggleClosed(g.key)} style={{ background: 'none', flex: 1, minWidth: 0, textAlign: 'left', color: 'var(--text)', fontSize: 14, fontWeight: 600, padding: 0 }}>
-                  {isClosed ? <ChevronRight size={14} /> : <ChevronDown size={14} />} {g.name} <span style={{ color: 'var(--text-3)', fontWeight: 400, fontSize: 12 }}>{g.tasks.filter(t => !t.done).length}</span>
+              <div className="flex items-center gap-1 business-group">
+                <button className="flex items-center gap-2" aria-expanded={!isClosed} onClick={() => toggleClosed(g.key)} >
+                  {isClosed ? <ChevronRight size={14} /> : <ChevronDown size={14} />} {g.color && by !== 'section' && <i className="business-dot" style={{ background: g.color }} />} {g.name} <span>{g.tasks.filter(t => !t.done).length}</span>
                 </button>
-                {g.section && <>
-                  <button className="btn-icon" disabled={at === 0} style={{ opacity: at === 0 ? 0.3 : 1 }} aria-label={`Move ${g.section.name} up`} onClick={() => onSections.move(g.section, -1)}><ArrowUp size={12} /></button>
-                  <button className="btn-icon" disabled={at === siblings.length - 1} style={{ opacity: at === siblings.length - 1 ? 0.3 : 1 }} aria-label={`Move ${g.section.name} down`} onClick={() => onSections.move(g.section, 1)}><ArrowDown size={12} /></button>
-                  <button className="btn-icon" aria-label={`Rename ${g.section.name}`} onClick={() => onSections.rename(g.section)}><Pencil size={12} /></button>
-                  <button className="btn-icon" aria-label={`Delete section ${g.section.name}`} onClick={() => onSections.remove(g.section)}><Trash2 size={12} /></button>
-                </>}
                 {g.patch && <button className="btn-icon" aria-label={`Add a task to ${g.name}`} onClick={() => onAdd({ ...newTask, ...g.patch })}><Plus size={14} /></button>}
               </div>
             )}
             {!isClosed && g.tasks.slice(0, showDone ? undefined : DONE_SHOWN).map(i => (
-              <TaskRow key={i.id} item={i} area={areaOf(i)} members={members} pulled={pulled} showArea={!areaId && by !== 'section'} waitingOn={waitingOn(i)}
+              <TaskRow key={i.id} item={i} area={areaOf(i)} members={members} pulled={pulled} showArea={!areaId && !project && !['section', 'area'].includes(by)} waitingOn={waitingOn(i)}
                 onToggle={onToggle} onEdit={onEdit} onPull={onPull} onPriority={(t, p) => onPatch([t.id], { priority_level: p })}
                 selected={picked.includes(i.id)} onSelect={selecting ? pick : undefined} />
             ))}
-            {!isClosed && g.tasks.length === 0 && <p style={{ fontSize: 12, color: 'var(--text-3)', padding: '8px 0' }}>Nothing open here.</p>}
           </div>
         )
       })}

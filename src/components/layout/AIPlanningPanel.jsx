@@ -268,7 +268,7 @@ export default function AIPlanningPanel({ onClose }) {
             )}
             <p className="mono mb-2" style={{ fontSize: 10 }}>Quick start</p>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-              {(context?.business ? [...QUICK_PROMPTS, `What does ${context.business.spaces.map(s => s.name).join(' and ')} need from me this week?`] : QUICK_PROMPTS).map(p => (
+              {(context?.business ? [...QUICK_PROMPTS, `What do my businesses need from me this week?`] : QUICK_PROMPTS).map(p => (
                 <button
                   key={p}
                   className="btn btn-xs btn-ghost"

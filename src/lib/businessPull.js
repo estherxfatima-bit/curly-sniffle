@@ -1,4 +1,5 @@
 import { supabase } from './supabase'
+import { paths } from './business'
 
 // Copies a business task into the signed-in person's day or week, linked back
 // so it ticks off in both places. Kept private: business tasks shouldn't show
@@ -39,7 +40,7 @@ export async function sendToBusiness({ from, source, values, space, userId, toke
     fetch('/api/notify', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token || ''}` },
-      body: JSON.stringify({ to_user_id: item.owner_id, type: 'business_task', title: `${me} gave you a task in ${space.name}`, body: item.title, link: '/business/tasks', source_id: `business_task:${item.id}:${item.owner_id}`, space_id: space.id }),
+      body: JSON.stringify({ to_user_id: item.owner_id, type: 'business_task', title: `${me} gave you a task in ${space.name}`, body: item.title, link: paths.task(item), source_id: `business_task:${item.id}:${item.owner_id}`, space_id: space.id }),
     }).catch(() => {}) // it's saved either way
   }
   return { data, item }

@@ -36,7 +36,7 @@ export default function MeetingModal({ meeting, areas, projects, onSave, onDelet
         <div className="business-fields">
           <div className="form-group"><label htmlFor="bm-held_on">Date</label><input type="date" {...field('held_on')} /></div>
           <div className="form-group"><label htmlFor="bm-attendees">Who was there</label><input {...field('attendees')} /></div>
-          <div className="form-group"><label htmlFor="bm-area_id">Area</label><select {...field('area_id')}><option value="">Everything</option>{areas.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select></div>
+          <div className="form-group"><label htmlFor="bm-area_id">Which business</label><select {...field('area_id')}><option value="">All of them</option>{areas.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select></div>
           {projects.length > 0 && <div className="form-group"><label htmlFor="bm-project_id">Project</label><select {...field('project_id')}><option value="">No project</option>{projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></div>}
         </div>
         <div className="form-group"><label htmlFor="bm-notes">Notes, or paste a transcript</label><textarea {...field('notes')} maxLength={200000} style={{ minHeight: 170 }} /></div>

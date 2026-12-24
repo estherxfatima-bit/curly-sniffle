@@ -37,7 +37,7 @@ export default function ProjectModal({ project, areas, members, onSave, onDelete
         <div className="form-group"><label htmlFor="bp-name">Name</label><input {...field('name')} maxLength={120} autoFocus={!project.id} /></div>
         <div className="form-group"><label htmlFor="bp-brief">What it's for, and what finished looks like</label><textarea {...field('brief')} /></div>
         <div className="business-fields">
-          <div className="form-group"><label htmlFor="bp-area_id">Area</label><select {...field('area_id')}>{areas.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select></div>
+          <div className="form-group"><label htmlFor="bp-area_id">Business</label><select {...field('area_id')}>{areas.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select></div>
           <div className="form-group"><label htmlFor="bp-owner_id">Who leads it</label>
             <select {...field('owner_id')}><option value="">Not decided</option>{members.map(m => <option key={m.user_id} value={m.user_id}>{m.display_name}</option>)}</select></div>
           <div className="form-group"><label htmlFor="bp-status">Status</label><select {...field('status')}>{Object.entries(PROJECT_STATUS).map(([id, s]) => <option key={id} value={id}>{s.label}</option>)}</select></div>

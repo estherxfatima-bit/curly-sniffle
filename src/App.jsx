@@ -64,6 +64,7 @@ function AppRoutes() {
             <Route path="/opportunities" element={<OpportunitiesPage />} />
             <Route path="/business" element={<BusinessPage />} />
             <Route path="/business/:areaId" element={<BusinessPage />} />
+            <Route path="/business/:areaId/:tab" element={<BusinessPage />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="/admin/ai-usage" element={<AdminAiUsagePage />} />
             <Route path="*"         element={<Navigate to="/" replace />} />

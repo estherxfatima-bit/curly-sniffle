@@ -32,6 +32,8 @@ export const CARD_LABELS = {
   'brain-dump': 'Brain dump',
   'note-tomorrow': 'Note for tomorrow',
   business: 'Business: pressing',
+  'business-week': 'Business: next 7 days',
+  'business-each': 'Your businesses',
 }
 
 export const DEFAULT_ORDER = [
@@ -71,6 +73,8 @@ export default function DailyView({
 
   const CARDS = {
     business: <BusinessCard />,
+    'business-week': <BusinessCard show="week" />,
+    'business-each': <BusinessCard show="each" />,
 
     quote: (
       <div className="card" style={{ textAlign: 'center' }}>
@@ -236,7 +240,7 @@ export default function DailyView({
   }
 
   const available = Object.entries(CARD_LABELS)
-    .filter(([id]) => !order.some(o => o.id === id) && (id !== 'business' || isMember))
+    .filter(([id]) => !order.some(o => o.id === id) && (!id.startsWith('business') || isMember))
     .map(([id, label]) => ({ id, label }))
 
   return (
@@ -275,7 +279,7 @@ export default function DailyView({
                 editing={editing}
                 onResize={s => onResize(id, s)}
                 onRemove={() => onRemoveCard(id)}
-                onClick={id !== 'business' && id !== 'quote' && id !== 'todos' && id !== 'mood' && id !== 'reading' && id !== 'calendar' && id !== 'finance-snapshot' && id !== 'quick-add-expense' && id !== 'brain-dump' && id !== 'note-tomorrow' ? () => openPanel(id === 'habits' ? 'habits' : id === 'water' ? 'water' : id === 'priority' ? 'tasks' : id, { habits, tasks: weekTasks, hydration }) : undefined}
+                onClick={!id.startsWith('business') && id !== 'quote' && id !== 'todos' && id !== 'mood' && id !== 'reading' && id !== 'calendar' && id !== 'finance-snapshot' && id !== 'quick-add-expense' && id !== 'brain-dump' && id !== 'note-tomorrow' ? () => openPanel(id === 'habits' ? 'habits' : id === 'water' ? 'water' : id === 'priority' ? 'tasks' : id, { habits, tasks: weekTasks, hydration }) : undefined}
               >
                 {CARDS[id] || null}
               </SortableCard>
