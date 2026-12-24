@@ -216,6 +216,9 @@ button { font-family: var(--font-body); cursor: pointer; border: none; outline: 
 .btn-personal { background: var(--personal); color: #fff; }
 .btn-personal:hover { opacity: 0.87; }
 
+.btn-business { background: var(--business); color: #fff; }
+.btn-business:hover { opacity: 0.87; }
+
 .btn-danger { background: transparent; color: var(--danger); border: 1.5px solid var(--danger); }
 .btn-danger:hover { background: var(--personal-tint); }
 
@@ -334,6 +337,10 @@ input[type="range"]::-webkit-slider-thumb {
 .header-wellness {
   background: linear-gradient(140deg, rgba(61,138,98,0.06) 0%, transparent 65%);
   --section-color: var(--wellness);
+}
+.header-business {
+  background: linear-gradient(140deg, rgba(124,58,237,0.06) 0%, transparent 65%);
+  --section-color: var(--business);
 }
 .header-personal {
   background: linear-gradient(140deg, rgba(196,64,96,0.06) 0%, transparent 65%);

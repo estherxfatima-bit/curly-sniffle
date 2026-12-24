@@ -1,6 +1,7 @@
 import { NavLink, useNavigate } from 'react-router-dom'
 import { LayoutDashboard, CalendarDays, Film, Heart, MoreHorizontal, Search } from 'lucide-react'
 import { useState } from 'react'
+import { useBusinessMembers } from '../../hooks/useBusinessMembers'
 import NotificationsBell from './NotificationsBell'
 
 // Phase 7: primary 4 tabs — Dashboard, Week, Content, Wellness
@@ -12,6 +13,7 @@ const primaryItems = [
 ]
 
 const overflowItems = [
+  { to: '/business', label: 'Business', membersOnly: true },
   { to: '/calendar', label: 'Calendar' },
   { to: '/goals',    label: 'Goals'    },
   { to: '/opportunities', label: 'Opportunities' },
@@ -27,6 +29,7 @@ const overflowItems = [
 export default function MobileNav({ onOpenSearch }) {
   const [showOverflow, setShowOverflow] = useState(false)
   const navigate = useNavigate()
+  const { isMember } = useBusinessMembers()
 
   return (
     <>
@@ -46,7 +49,7 @@ export default function MobileNav({ onOpenSearch }) {
           boxShadow: 'var(--shadow-lg)',
         }}>
           <div className="mobile-more-handle" />
-          {overflowItems.map(item => (
+          {overflowItems.filter(i => !i.membersOnly || isMember).map(item => (
             <button
               key={item.to}
               onClick={() => { navigate(item.to); setShowOverflow(false) }}
