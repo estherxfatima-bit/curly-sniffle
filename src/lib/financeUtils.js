@@ -230,3 +230,56 @@ export function matchCategoryRule(description, rules) {
   const hit = rules.find(r => r.keyword && haystack.includes(r.keyword))
   return hit ? hit.category : null
 }
+
+// ── Duplicate detection ───────────────────────────────────────────
+// Statement/screenshot imports are checked against the user's full
+// transaction history and anything else already staged for review, not
+// just an exact hash — a screenshot of the same purchase a bank statement
+// already recorded won't share a byte-identical description, but it will
+// share the date and amount. Flags are shown to the user, never used to
+// silently drop a row.
+
+function daysBetween(a, b) {
+  return Math.abs((new Date(a) - new Date(b)) / 86400000)
+}
+
+function sameAmount(a, b) {
+  return Math.abs(a - b) < 0.005
+}
+
+function descriptionsOverlap(a, b) {
+  const wa = merchantKeyword(a)
+  const wb = merchantKeyword(b)
+  if (!wa || !wb) return false
+  return wa === wb || a.toUpperCase().includes(wb) || b.toUpperCase().includes(wa)
+}
+
+// candidate: { date, description, amount }. existing/pending: arrays of the
+// same shape plus an `id`. Returns { confidence: 'exact'|'likely'|null, match }.
+export function findDuplicateMatch(candidate, existing, pending) {
+  const pool = [...(existing || []), ...(pending || [])]
+  for (const row of pool) {
+    if (!sameAmount(row.amount, candidate.amount)) continue
+    const sameDay = row.date === candidate.date
+    const closeDay = daysBetween(row.date, candidate.date) <= 1
+    const overlap = descriptionsOverlap(row.description || row.name || '', candidate.description)
+    if (sameDay && overlap) return { confidence: 'exact', match: row }
+    if ((closeDay && overlap) || (sameDay && !overlap)) return { confidence: 'likely', match: row }
+  }
+  return { confidence: null, match: null }
+}
+
+// A row counts as real spending only once it's confirmed not to be a
+// transfer (pot top-up, account-to-account move) — used everywhere spend
+// totals are calculated so transfers can never be double-counted as spend.
+export function isSpendableExpense(v) {
+  return !v.is_transfer
+}
+
+// Validates that a transaction's split parts add up to the original amount
+// (within rounding), so a split can't silently lose or invent money.
+export function splitTotalMatches(splits, total) {
+  if (!splits?.length) return false
+  const sum = splits.reduce((s, p) => s + (parseFloat(p.amount) || 0), 0)
+  return Math.abs(sum - total) < 0.01
+}
