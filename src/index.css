@@ -865,3 +865,8 @@ input[type="range"]::-webkit-slider-thumb {
   from { opacity: 0; transform: translateY(20px); }
   to   { opacity: 1; transform: translateY(0); }
 }
+
+/* ── Business ── */
+.business-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); column-gap: 12px; }
+.timeline-names { width: 230px; }
+@media (max-width: 768px) { .timeline-names { width: 124px; } }

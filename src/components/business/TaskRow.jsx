@@ -1,14 +1,14 @@
 import { useState } from 'react'
-import { Check, ExternalLink, CalendarPlus, Flame } from 'lucide-react'
-import { AREA_BY_ID, isPressing } from '../../lib/business'
+import { Check, ExternalLink, CalendarPlus, Flame, Lock, Flag, Repeat, ListChecks } from 'lucide-react'
+import { areaStyle, isPressing } from '../../lib/business'
 import DueLabel from './DueLabel'
 
-export default function TaskRow({ item, members, onToggle, onEdit, onPull, pulled, showArea }) {
+export default function TaskRow({ item, area, members, onToggle, onEdit, onPull, pulled, showArea, waitingOn = [] }) {
   const [menu, setMenu] = useState(false)
-  const owner = members.find(m => m.user_id === item.owner_id)?.display_name || 'Both'
-  const area = AREA_BY_ID[item.area]
+  const owner = members.find(m => m.user_id === item.owner_id)?.display_name || 'Everyone'
   const inToday = pulled?.today.includes(item.id)
   const inWeek = pulled?.week.includes(item.id)
+  const subs = item.subtasks || []
 
   return (
     <div className="flex items-start gap-3" style={{ padding: '9px 0', borderBottom: '1px solid var(--border)' }}>
@@ -23,12 +23,21 @@ export default function TaskRow({ item, members, onToggle, onEdit, onPull, pulle
       <button onClick={() => onEdit(item)} style={{ flex: 1, minWidth: 0, background: 'none', textAlign: 'left', padding: 0 }}>
         <span style={{ display: 'block', fontSize: 14, lineHeight: 1.4, color: item.done ? 'var(--text-3)' : 'var(--text)', textDecoration: item.done ? 'line-through' : 'none' }}>
           {!showArea && isPressing(item) && <Flame size={12} color="var(--danger)" aria-label="Pressing" style={{ display: 'inline', marginRight: 5, verticalAlign: -1 }} />}
+          {item.is_milestone && <Flag size={12} color={areaStyle(area).color} aria-label="Milestone" style={{ display: 'inline', marginRight: 5, verticalAlign: -1 }} />}
           {item.title}
         </span>
         {item.detail && !item.done && <span style={{ display: 'block', fontSize: 12, color: 'var(--text-2)', lineHeight: 1.45, marginTop: 2 }}>{item.detail}</span>}
+        {!item.done && waitingOn.length > 0 && (
+          <span style={{ display: 'block', fontSize: 12, color: 'var(--warning)', marginTop: 3 }}>
+            <Lock size={11} style={{ display: 'inline', verticalAlign: -1 }} /> Waiting on: {waitingOn.map(w => w.title).join(', ')}
+          </span>
+        )}
         <span style={{ display: 'block', fontSize: 11, color: 'var(--text-3)', marginTop: 3 }}>
-          {showArea && <><span style={{ color: area.color, fontWeight: 600 }}>{area.label}</span> · </>}
+          {showArea && <><span style={{ color: areaStyle(area).color, fontWeight: 600 }}>{area?.name}</span> · </>}
           {owner} {!item.done && <DueLabel item={item} />}
+          {item.stage === 'doing' && ' · doing'}{item.stage === 'waiting' && ' · waiting'}
+          {subs.length > 0 && <> · <ListChecks size={11} style={{ display: 'inline', verticalAlign: -1 }} /> {subs.filter(s => s.complete).length}/{subs.length}</>}
+          {item.repeats && <> · <Repeat size={10} style={{ display: 'inline', verticalAlign: -1 }} /> {item.repeats}</>}
           {(inToday || inWeek) && <span style={{ color: 'var(--success)' }}> · in your {inToday ? 'day' : 'week'}</span>}
         </span>
       </button>

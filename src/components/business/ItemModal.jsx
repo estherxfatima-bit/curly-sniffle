@@ -1,21 +1,30 @@
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
-import { X, Trash2 } from 'lucide-react'
+import { X, Trash2, Plus, Check } from 'lucide-react'
 import useLockBodyScroll from '../../hooks/useLockBodyScroll'
-import { AREAS } from '../../lib/business'
+import { STAGES, REPEATS, wouldLoop, sortTasks } from '../../lib/business'
+import { ItemComments, ItemFiles } from './ItemExtras'
 
 const KINDS = [['task', 'To do'], ['note', 'Keep in mind'], ['link', 'Link']]
 
-export default function ItemModal({ item, members, onSave, onDelete, onClose }) {
+export default function ItemModal({ item, areas, members, items, blockers, sections, onSave, onDelete, onClose, onCommented }) {
   useLockBodyScroll()
   const [form, setForm] = useState({
-    area: item.area, kind: item.kind || 'task', title: item.title || '', detail: item.detail || '',
-    url: item.url || '', owner_id: item.owner_id || '', due_date: item.due_date || '', pressing: !!item.pressing,
+    area_id: item.area_id, kind: item.kind || 'task', title: item.title || '', detail: item.detail || '',
+    url: item.url || '', owner_id: item.owner_id || '', start_date: item.start_date || '', due_date: item.due_date || '',
+    pressing: !!item.pressing, stage: item.stage || 'todo', section: item.section || '', repeats: item.repeats || '',
+    is_milestone: !!item.is_milestone, subtasks: item.subtasks || [],
   })
+  const [blockedBy, setBlockedBy] = useState(blockers.filter(b => b.item_id === item.id).map(b => b.blocked_by))
+  const [newSub, setNewSub] = useState('')
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }))
   const isTask = form.kind === 'task'
+  const canBlock = items.filter(i => i.kind === 'task' && !i.done && i.id !== item.id && !blockedBy.includes(i.id) && !(item.id && wouldLoop(item.id, i.id, blockers))).sort(sortTasks)
+
+  const withNewSub = () => (newSub.trim() ? [...form.subtasks, { id: crypto.randomUUID(), text: newSub.trim(), complete: false }] : form.subtasks)
+  const addSub = () => { set('subtasks', withNewSub()); setNewSub('') }
 
   async function submit(e) {
     e.preventDefault()
@@ -23,82 +32,123 @@ export default function ItemModal({ item, members, onSave, onDelete, onClose }) 
     let url = form.url.trim()
     if (!title) { setError('Give it a title first.'); return }
     if (form.kind === 'link' && !url) { setError('Paste the link address.'); return }
+    if (isTask && form.start_date && form.due_date && form.start_date > form.due_date) { setError('The start date is after the due date.'); return }
     if (url && !/^https?:\/\//i.test(url)) url = `https://${url}`
     setSaving(true)
+    const task = v => (isTask ? v : null)
     const message = await onSave({
-      area: form.area, kind: form.kind, title,
-      detail: form.detail.trim() || null,
-      url: url || null,
-      owner_id: isTask ? form.owner_id || null : null,
-      due_date: isTask ? form.due_date || null : null,
-      pressing: isTask && form.pressing,
-    })
+      area_id: form.area_id, kind: form.kind, title,
+      detail: form.detail.trim() || null, url: url || null,
+      owner_id: task(form.owner_id || null), start_date: task(form.start_date || null), due_date: task(form.due_date || null),
+      section: task(form.section.trim() || null), repeats: task(form.repeats || null),
+      pressing: isTask && form.pressing, is_milestone: isTask && form.is_milestone,
+      stage: isTask ? form.stage : 'todo', subtasks: isTask ? withNewSub() : [],
+    }, isTask ? blockedBy : [])
     setSaving(false)
     if (message) setError(message)
   }
 
   return createPortal(
     <div className="modal-overlay" onClick={onClose}>
-      <form className="modal" role="dialog" aria-label={item.id ? 'Edit item' : 'Add item'} onClick={e => e.stopPropagation()} onSubmit={submit}>
-        <div className="modal-header">
-          <h2>{item.id ? 'Edit' : 'Add'}</h2>
-          <button type="button" className="btn-icon" onClick={onClose} aria-label="Close"><X size={16} /></button>
-        </div>
-        <div className="flex gap-2 wrap mb-4">
-          {KINDS.map(([id, label]) => (
-            <button key={id} type="button" className={`btn btn-sm ${form.kind === id ? 'btn-business' : 'btn-ghost'}`} onClick={() => set('kind', id)}>{label}</button>
-          ))}
-        </div>
-        <div className="form-group">
-          <label htmlFor="bi-title">{isTask ? 'What needs doing' : form.kind === 'note' ? 'What to remember' : 'Link name'}</label>
-          <input id="bi-title" autoFocus value={form.title} onChange={e => set('title', e.target.value)} />
-        </div>
-        <div className="flex gap-3 wrap">
-          <div className="form-group" style={{ flex: 1, minWidth: 140 }}>
-            <label htmlFor="bi-area">Business</label>
-            <select id="bi-area" value={form.area} onChange={e => set('area', e.target.value)}>
-              {AREAS.map(a => <option key={a.id} value={a.id}>{a.label}</option>)}
-            </select>
+      <div className="modal" role="dialog" aria-label={item.id ? 'Edit item' : 'Add item'} onClick={e => e.stopPropagation()} style={{ maxWidth: 620 }}>
+        <form onSubmit={submit}>
+          <div className="modal-header">
+            <h2>{item.id ? 'Edit' : 'Add'}</h2>
+            <button type="button" className="btn-icon" onClick={onClose} aria-label="Close"><X size={16} /></button>
           </div>
-          {isTask && (
-            <>
-              <div className="form-group" style={{ flex: 1, minWidth: 120 }}>
-                <label htmlFor="bi-owner">Who</label>
+          {!item.id && (
+            <div className="flex gap-2 wrap mb-4">
+              {KINDS.map(([id, label]) => (
+                <button key={id} type="button" className={`btn btn-sm ${form.kind === id ? 'btn-business' : 'btn-ghost'}`} onClick={() => set('kind', id)}>{label}</button>
+              ))}
+            </div>
+          )}
+          <Field id="bi-title" label={isTask ? 'What needs doing' : form.kind === 'note' ? 'What to remember' : 'Link name'}>
+            <input id="bi-title" autoFocus={!item.id} value={form.title} onChange={e => set('title', e.target.value)} />
+          </Field>
+          <div className="business-fields">
+            <Field id="bi-area" label="Area">
+              <select id="bi-area" value={form.area_id} onChange={e => set('area_id', e.target.value)}>
+                {areas.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
+              </select>
+            </Field>
+            {isTask && <>
+              <Field id="bi-owner" label="Who">
                 <select id="bi-owner" value={form.owner_id} onChange={e => set('owner_id', e.target.value)}>
-                  <option value="">Both</option>
+                  <option value="">Everyone</option>
                   {members.map(m => <option key={m.user_id} value={m.user_id}>{m.display_name}</option>)}
                 </select>
+              </Field>
+              <Field id="bi-stage" label="Stage">
+                <select id="bi-stage" value={form.stage} onChange={e => set('stage', e.target.value)}>
+                  {STAGES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+                </select>
+              </Field>
+              <Field id="bi-start" label="Start"><input id="bi-start" type="date" value={form.start_date} onChange={e => set('start_date', e.target.value)} /></Field>
+              <Field id="bi-due" label="Due"><input id="bi-due" type="date" value={form.due_date} onChange={e => set('due_date', e.target.value)} /></Field>
+              <Field id="bi-repeat" label="Repeats">
+                <select id="bi-repeat" value={form.repeats} onChange={e => set('repeats', e.target.value)}>
+                  {REPEATS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+                </select>
+              </Field>
+            </>}
+          </div>
+          {isTask && <>
+            <Field id="bi-section" label="Section (optional)">
+              <input id="bi-section" list="bi-sections" value={form.section} onChange={e => set('section', e.target.value)} placeholder="Pick one or type a new one" />
+              <datalist id="bi-sections">{sections.map(s => <option key={s} value={s} />)}</datalist>
+            </Field>
+            <div className="flex gap-4 wrap mb-4">
+              <label className="flex items-center gap-2" style={{ fontSize: 13, cursor: 'pointer' }}><input type="checkbox" checked={form.pressing} onChange={e => set('pressing', e.target.checked)} /> Pressing</label>
+              <label className="flex items-center gap-2" style={{ fontSize: 13, cursor: 'pointer' }}><input type="checkbox" checked={form.is_milestone} onChange={e => set('is_milestone', e.target.checked)} /> Milestone</label>
+            </div>
+            <Field id="bi-sub" label="Subtasks">
+              {form.subtasks.map(s => (
+                <div key={s.id} className="flex items-center gap-2">
+                  <button type="button" className={`toggle-dot ${s.complete ? 'done' : ''}`} style={{ padding: 0 }} aria-label={`${s.complete ? 'Reopen' : 'Tick'} ${s.text}`}
+                    onClick={() => set('subtasks', form.subtasks.map(x => x.id === s.id ? { ...x, complete: !x.complete } : x))}>{s.complete && <Check size={11} color="#fff" strokeWidth={3} />}</button>
+                  <input value={s.text} aria-label="Subtask" onChange={e => set('subtasks', form.subtasks.map(x => x.id === s.id ? { ...x, text: e.target.value } : x))} style={{ padding: '5px 9px', fontSize: 13 }} />
+                  <button type="button" className="btn-icon" aria-label={`Remove ${s.text}`} onClick={() => set('subtasks', form.subtasks.filter(x => x.id !== s.id))}><X size={12} /></button>
+                </div>
+              ))}
+              <div className="flex gap-2">
+                <input id="bi-sub" value={newSub} onChange={e => setNewSub(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addSub() } }} placeholder="Add a subtask" style={{ padding: '6px 10px', fontSize: 13 }} />
+                <button type="button" className="btn btn-xs btn-ghost" onClick={addSub} aria-label="Add subtask"><Plus size={12} /></button>
               </div>
-              <div className="form-group" style={{ flex: 1, minWidth: 140 }}>
-                <label htmlFor="bi-due">Due</label>
-                <input id="bi-due" type="date" value={form.due_date} onChange={e => set('due_date', e.target.value)} />
-              </div>
-            </>
-          )}
-        </div>
-        {isTask && (
-          <label className="flex items-center gap-2 mb-4" style={{ fontSize: 13, cursor: 'pointer' }}>
-            <input type="checkbox" checked={form.pressing} onChange={e => set('pressing', e.target.checked)} />
-            Pressing (keep it at the top)
-          </label>
+            </Field>
+            <Field id="bi-block" label="Can't be finished until">
+              {blockedBy.map(id => (
+                <div key={id} className="flex items-center gap-2" style={{ fontSize: 13 }}>
+                  <span style={{ flex: 1 }}>{items.find(i => i.id === id)?.title}</span>
+                  <button type="button" className="btn-icon" aria-label="Remove link" onClick={() => setBlockedBy(prev => prev.filter(x => x !== id))}><X size={12} /></button>
+                </div>
+              ))}
+              <select id="bi-block" value="" onChange={e => e.target.value && setBlockedBy(prev => [...prev, e.target.value])}>
+                <option value="">Pick a task that has to be done first</option>
+                {canBlock.map(i => <option key={i.id} value={i.id}>{i.title}</option>)}
+              </select>
+            </Field>
+          </>}
+          <Field id="bi-detail" label="Details (optional)"><textarea id="bi-detail" value={form.detail} onChange={e => set('detail', e.target.value)} /></Field>
+          <Field id="bi-url" label={form.kind === 'link' ? 'Link address' : 'Link (optional)'}><input id="bi-url" value={form.url} onChange={e => set('url', e.target.value)} placeholder="https://" /></Field>
+          {error && <p role="alert" style={{ color: 'var(--danger)', fontSize: 13, marginBottom: 12 }}>{error}</p>}
+          <div className="flex items-center justify-between gap-2">
+            {item.id ? <button type="button" className="btn btn-ghost btn-sm" onClick={onDelete}><Trash2 size={13} /> Delete</button> : <span />}
+            <button type="submit" className="btn btn-business" disabled={saving}>{saving ? 'Saving…' : 'Save'}</button>
+          </div>
+        </form>
+        {item.id && isTask && (
+          <div style={{ borderTop: '1px solid var(--border)', marginTop: 24, paddingTop: 18 }}>
+            <ItemFiles item={item} />
+            <ItemComments item={item} members={members} onCommented={onCommented} />
+          </div>
         )}
-        <div className="form-group">
-          <label htmlFor="bi-detail">Details (optional)</label>
-          <textarea id="bi-detail" value={form.detail} onChange={e => set('detail', e.target.value)} />
-        </div>
-        <div className="form-group">
-          <label htmlFor="bi-url">{form.kind === 'link' ? 'Link address' : 'Link (optional)'}</label>
-          <input id="bi-url" value={form.url} onChange={e => set('url', e.target.value)} placeholder="https://" />
-        </div>
-        {error && <p role="alert" style={{ color: 'var(--danger)', fontSize: 13, marginBottom: 12 }}>{error}</p>}
-        <div className="flex items-center justify-between gap-2">
-          {item.id ? (
-            <button type="button" className="btn btn-ghost btn-sm" onClick={onDelete}><Trash2 size={13} /> Delete</button>
-          ) : <span />}
-          <button type="submit" className="btn btn-business" disabled={saving}>{saving ? 'Saving…' : 'Save'}</button>
-        </div>
-      </form>
+      </div>
     </div>,
     document.body,
   )
+}
+
+function Field({ id, label, children }) {
+  return <div className="form-group" style={{ minWidth: 0 }}><label htmlFor={id}>{label}</label>{children}</div>
 }

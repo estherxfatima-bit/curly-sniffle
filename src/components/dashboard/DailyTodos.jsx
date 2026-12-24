@@ -9,7 +9,7 @@ import PriorityDot from '../shared/PriorityDot'
 import SubtaskList from '../shared/SubtaskList'
 import { deleteCalendarEvent } from '../../lib/googleCalendar'
 import BusinessPicker from '../business/BusinessPicker'
-import { useBusinessMembers } from '../../hooks/useBusinessMembers'
+import { useBusinessSpaces } from '../../hooks/useBusinessSpaces'
 import WeeklyPlanPicker from './WeeklyPlanPicker'
 import GoalTaskPicker from './GoalTaskPicker'
 import BrainDumpPicker from './BrainDumpPicker'
@@ -63,7 +63,7 @@ export default function DailyTodos({ compact = false, date = null, onDateChange 
   const [goals, setGoals] = useState([])
   const [milestones, setMilestones] = useState([])
   const [milestoneTasks, setMilestoneTasks] = useState([])
-  const { isMember: isBusinessMember } = useBusinessMembers()
+  const isBusinessMember = useBusinessSpaces().spaces.length > 0
   const [showBusinessPicker, setShowBusinessPicker] = useState(false)
   const [showWeeklyPicker, setShowWeeklyPicker] = useState(false)
   const [showGoalPicker, setShowGoalPicker] = useState(false)

@@ -6,7 +6,6 @@ import {
 } from 'lucide-react'
 import { useAuth } from '../../hooks/useAuth'
 import { useTheme } from '../../hooks/useTheme'
-import { useBusinessMembers } from '../../hooks/useBusinessMembers'
 import NotificationsBell from './NotificationsBell'
 
 const navItems = [
@@ -14,7 +13,7 @@ const navItems = [
   { to: '/weekly',    label: 'Weekly',      icon: CalendarDays,    section: 'career'   },
   { to: '/calendar',  label: 'Calendar',    icon: Calendar,        section: 'career'   },
   { to: '/goals',     label: 'Goals',       icon: Target,          section: 'career'   },
-  { to: '/business',  label: 'Business',    icon: Building2,       section: 'business', membersOnly: true },
+  { to: '/business',  label: 'Business',    icon: Building2,       section: 'business' },
   { to: '/opportunities', label: 'Opportunities', icon: Briefcase,  section: 'creative' },
   { to: '/habits',    label: 'Habits',      icon: CheckSquare,     section: 'personal' },
   { to: '/content',   label: 'Content',     icon: Film,            section: 'creative' },
@@ -42,7 +41,6 @@ const SECTION_COLORS = {
 export default function Sidebar({ onOpenSearch }) {
   const { user, signOut } = useAuth()
   const { theme, toggle } = useTheme()
-  const { isMember } = useBusinessMembers()
   const name = user?.user_metadata?.full_name || user?.email?.split('@')[0] || ''
   const initials = name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()
 
@@ -101,7 +99,7 @@ export default function Sidebar({ onOpenSearch }) {
 
       {/* Nav */}
       <nav style={{ flex: 1, padding: '14px 10px', overflowY: 'auto' }}>
-        {navItems.filter(i => !i.membersOnly || isMember).map(({ to, label, icon: Icon, section }) => (
+        {navItems.map(({ to, label, icon: Icon, section }) => (
           <NavLink
             key={to}
             to={to}

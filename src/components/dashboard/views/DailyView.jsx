@@ -14,7 +14,7 @@ import DailyQuote from '../DailyQuote'
 import BrainDump from '../../shared/BrainDump'
 import NoteForTomorrow from '../NoteForTomorrow'
 import BusinessCard from '../../business/BusinessCard'
-import { useBusinessMembers } from '../../../hooks/useBusinessMembers'
+import { useBusinessSpaces } from '../../../hooks/useBusinessSpaces'
 import { groupHabitsByTimeOfDay } from '../../../lib/habitUtils'
 
 export const CARD_LABELS = {
@@ -55,7 +55,7 @@ export default function DailyView({
   savedDailyQuote, onSaveDailyQuote, onToggleHabit,
   editing, onResize, onRemoveCard, onAddCard,
 }) {
-  const { isMember } = useBusinessMembers()
+  const isMember = useBusinessSpaces().spaces.length > 0
   const order = (cardOrder?.length ? cardOrder : DEFAULT_ORDER)
 
   function openPanel(type, data) { onOpenPanel({ type, data }) }

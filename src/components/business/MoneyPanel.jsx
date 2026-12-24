@@ -1,15 +1,10 @@
 import { useState } from 'react'
 import { format, parseISO } from 'date-fns'
 import { BarChart, Bar, Cell, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts'
-import { AREA_BY_ID } from '../../lib/business'
+import { areaStyle } from '../../lib/business'
 
 const MONTHS_SHOWN = 12
 const gbp = v => v == null ? '–' : `${v < 0 ? '-' : ''}£${Math.abs(Math.round(v)).toLocaleString('en-GB')}`
-const TITLES = {
-  cleaning: ['Cleaning income and costs', 'Income', 'Costs'],
-  airbnb:   ['Airbnb earnings, after fees', 'Earned', 'Costs'],
-  company:  ['Money in and out of the business account', 'Money in', 'Money out'],
-}
 
 function Key({ color, faded, children }) {
   return (
@@ -31,10 +26,11 @@ function MoneyTooltip({ active, payload, inLabel, outLabel, hasCosts }) {
   )
 }
 
-export default function MoneyPanel({ areaId, rows, onSave, onDelete }) {
+export default function MoneyPanel({ area, rows, onSave, onDelete }) {
   const [view, setView] = useState('chart')
-  const area = AREA_BY_ID[areaId]
-  const [title, inLabel, outLabel] = TITLES[areaId]
+  const { color } = areaStyle(area)
+  const title = area.money_title || `${area.name}: money in and out`
+  const inLabel = 'Money in', outLabel = 'Money out'
   const data = rows.map(r => ({ ...r, income: Number(r.income), costs: r.costs == null ? null : Number(r.costs) }))
     .sort((a, b) => (a.month < b.month ? -1 : 1)).slice(-MONTHS_SHOWN)
   const hasCosts = data.some(r => r.costs != null)
@@ -67,9 +63,9 @@ export default function MoneyPanel({ areaId, rows, onSave, onDelete }) {
       ) : (
         <>
           <div className="flex items-center gap-3 wrap mb-2">
-            {(hasCosts || hasBooked) && <Key color={area.color}>{inLabel}</Key>}
+            {(hasCosts || hasBooked) && <Key color={color}>{inLabel}</Key>}
             {hasCosts && <Key color="var(--text-3)">{outLabel}</Key>}
-            {hasBooked && <Key color={area.color} faded>Booked so far, not final</Key>}
+            {hasBooked && <Key color={color} faded>Booked so far, not final</Key>}
           </div>
           <ResponsiveContainer width="100%" height={210}>
             <BarChart data={data} barGap={2} barCategoryGap="22%" margin={{ top: 4, right: 0, left: 0, bottom: 0 }}>
@@ -78,7 +74,7 @@ export default function MoneyPanel({ areaId, rows, onSave, onDelete }) {
               <YAxis tickFormatter={v => v >= 1000 ? `£${v / 1000}k` : `£${v}`} tick={{ fontSize: 11, fill: 'var(--text-3)' }} axisLine={false} tickLine={false} width={38} />
               <Tooltip cursor={{ fill: 'var(--bg-2)' }} content={<MoneyTooltip inLabel={inLabel} outLabel={outLabel} hasCosts={hasCosts} />} />
               <Bar dataKey="income" radius={[4, 4, 0, 0]} maxBarSize={26} isAnimationActive={false}>
-                {data.map(r => <Cell key={r.month} fill={area.color} fillOpacity={r.booked ? 0.4 : 1} />)}
+                {data.map(r => <Cell key={r.month} fill={color} fillOpacity={r.booked ? 0.4 : 1} />)}
               </Bar>
               {hasCosts && <Bar dataKey="costs" fill="var(--text-3)" radius={[4, 4, 0, 0]} maxBarSize={26} isAnimationActive={false} />}
             </BarChart>

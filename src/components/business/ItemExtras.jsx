@@ -1,0 +1,121 @@
+import { useState, useEffect } from 'react'
+import { format, parseISO } from 'date-fns'
+import { Paperclip, X, Send } from 'lucide-react'
+import { supabase } from '../../lib/supabase'
+import { useAuth } from '../../hooks/useAuth'
+
+const BUCKET = 'business-files'
+const MAX_MB = 10
+
+export function ItemComments({ item, members, onCommented }) {
+  const { user } = useAuth()
+  const [comments, setComments] = useState([])
+  const [text, setText] = useState('')
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    let live = true
+    supabase.from('business_comments').select('*').eq('item_id', item.id).order('created_at')
+      .then(({ data }) => { if (live) setComments(data || []) })
+    return () => { live = false }
+  }, [item.id])
+
+  async function send(e) {
+    e.preventDefault()
+    const body = text.trim()
+    if (!body) return
+    const { data, error: err } = await supabase.from('business_comments')
+      .insert({ space_id: item.space_id, item_id: item.id, user_id: user.id, body }).select().single()
+    if (err) { setError(`Couldn't send: ${err.message}`); return }
+    setComments(prev => [...prev, data])
+    setText('')
+    setError('')
+    onCommented(item, data)
+  }
+
+  async function remove(id) {
+    const { error: err } = await supabase.from('business_comments').delete().eq('id', id)
+    if (!err) setComments(prev => prev.filter(c => c.id !== id))
+  }
+
+  return (
+    <section aria-label="Comments">
+      <h4 className="mb-2">Comments</h4>
+      {comments.map(c => (
+        <div key={c.id} className="flex items-start gap-2" style={{ padding: '6px 0' }}>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <p style={{ fontSize: 11, color: 'var(--text-3)' }}><strong style={{ color: 'var(--text-2)' }}>{members.find(m => m.user_id === c.user_id)?.display_name || 'Someone who left'}</strong> · {format(parseISO(c.created_at), 'd MMM, HH:mm')}</p>
+            <p style={{ fontSize: 13, color: 'var(--text)', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{c.body}</p>
+          </div>
+          {c.user_id === user.id && <button className="btn-icon" aria-label="Delete comment" onClick={() => remove(c.id)}><X size={12} /></button>}
+        </div>
+      ))}
+      <form onSubmit={send} className="flex gap-2" style={{ marginTop: 6 }}>
+        <input value={text} onChange={e => setText(e.target.value)} placeholder="Write a comment" aria-label="Write a comment" />
+        <button type="submit" className="btn btn-business btn-sm" aria-label="Send comment"><Send size={13} /></button>
+      </form>
+      {error && <p role="alert" style={{ color: 'var(--danger)', fontSize: 12 }}>{error}</p>}
+    </section>
+  )
+}
+
+export function ItemFiles({ item }) {
+  const [files, setFiles] = useState([])
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const folder = `${item.space_id}/${item.id}`
+
+  useEffect(() => {
+    let live = true
+    supabase.storage.from(BUCKET).list(folder).then(({ data }) => { if (live) setFiles(data || []) })
+    return () => { live = false }
+  }, [folder])
+
+  async function upload(e) {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    if (file.size > MAX_MB * 1024 * 1024) { setError(`Files can be up to ${MAX_MB} MB.`); return }
+    setBusy(true)
+    const name = `${Date.now()}-${file.name.replace(/[^\w.-]+/g, '_')}`
+    const { error: err } = await supabase.storage.from(BUCKET).upload(`${folder}/${name}`, file)
+    setBusy(false)
+    if (err) { setError(`Couldn't upload: ${err.message}`); return }
+    setError('')
+    setFiles(prev => [...prev, { name }])
+  }
+
+  async function open(name) {
+    const tab = window.open('', '_blank') // opened now so the browser doesn't block it
+    const { data, error: err } = await supabase.storage.from(BUCKET).createSignedUrl(`${folder}/${name}`, 300)
+    if (err || !tab) { tab?.close(); setError("Couldn't open that file."); return }
+    tab.opener = null
+    tab.location.href = data.signedUrl
+  }
+
+  async function remove(name) {
+    if (!confirm('Delete this file?')) return
+    const { error: err } = await supabase.storage.from(BUCKET).remove([`${folder}/${name}`])
+    if (err) { setError("Couldn't delete that file."); return }
+    setFiles(prev => prev.filter(f => f.name !== name))
+  }
+
+  return (
+    <section aria-label="Files" className="mb-5">
+      <div className="flex items-center justify-between">
+        <h4>Files</h4>
+        <label className="btn btn-xs btn-ghost" style={{ cursor: 'pointer' }}>
+          <Paperclip size={11} /> {busy ? 'Uploading…' : 'Add file'}
+          <input type="file" onChange={upload} disabled={busy} style={{ display: 'none' }} />
+        </label>
+      </div>
+      {files.map(f => (
+        <div key={f.name} className="flex items-center gap-2" style={{ fontSize: 13 }}>
+          <button onClick={() => open(f.name)} style={{ flex: 1, minWidth: 0, background: 'none', color: 'var(--business)', textAlign: 'left', padding: '4px 0', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{f.name.replace(/^\d+-/, '')}</button>
+          <button className="btn-icon" aria-label="Delete file" onClick={() => remove(f.name)}><X size={12} /></button>
+        </div>
+      ))}
+      {error && <p role="alert" style={{ color: 'var(--danger)', fontSize: 12 }}>{error}</p>}
+    </section>
+  )
+}

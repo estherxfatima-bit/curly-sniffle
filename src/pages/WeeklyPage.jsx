@@ -23,7 +23,7 @@ import TimelineView from '../components/weekly/TimelineView'
 import WeeklyAgenda from '../components/calendar/WeeklyAgenda'
 import ArcRing from '../components/ui/ArcRing'
 import BusinessPicker from '../components/business/BusinessPicker'
-import { useBusinessMembers } from '../hooks/useBusinessMembers'
+import { useBusinessSpaces } from '../hooks/useBusinessSpaces'
 import GoalTaskPicker from '../components/dashboard/GoalTaskPicker'
 import BrainDump from '../components/shared/BrainDump'
 
@@ -66,7 +66,7 @@ export default function WeeklyPage() {
   const [milestoneTasks, setMilestoneTasks] = useState([])
   const [loading, setLoading] = useState(true)
   const [showAddRow, setShowAddRow] = useState(false)
-  const { isMember: isBusinessMember } = useBusinessMembers()
+  const isBusinessMember = useBusinessSpaces().spaces.length > 0
   const [showBusinessPicker, setShowBusinessPicker] = useState(false)
   const [showGoalPicker, setShowGoalPicker] = useState(false)
   const [showReview, setShowReview] = useState(false)
