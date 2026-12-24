@@ -6,7 +6,7 @@ import StepRow from './StepRow'
 
 // Things to look into. They sit in one hidden, private topic, and any of them
 // can become a folder of its own with its notes and links.
-export default function Research({ list, userId, aiEnabled, onList, onStarted }) {
+export default function Research({ list, userId, onList, onStarted }) {
   const [items, setItems] = useState(list ? undefined : [])
   const [files, setFiles] = useState([])
   const [open, setOpen] = useState(null)
@@ -50,8 +50,8 @@ export default function Research({ list, userId, aiEnabled, onList, onStarted })
       {problem && <p className="look-problem" role="alert">{problem}</p>}
       {items && !items.length && <p className="learn-none">Topics you want to look into. When one gets serious, turn it into a folder.</p>}
       {shown?.length > 0 && <ul className="learn-steps">{shown.map(s => (
-        <StepRow key={s.id} step={s} files={files.filter(f => f.step_id === s.id)} modules={[]} first={items[0] === s} last={items.at(-1) === s} open={open === s.id} onOpen={() => setOpen(open === s.id ? null : s.id)}
-          aiEnabled={aiEnabled} userId={userId} onUpdate={update} onDelete={remove} onMove={move} onFiles={setFiles} onStart={() => start(s)} />
+        <StepRow key={s.id} step={s} files={files.filter(f => f.step_id === s.id)} first={items[0] === s} last={items.at(-1) === s} open={open === s.id} onOpen={() => setOpen(open === s.id ? null : s.id)}
+          userId={userId} onUpdate={update} onDelete={remove} onMove={move} onFiles={setFiles} onStart={() => start(s)} />
       ))}</ul>}
       {items && <AddLine placeholder="Add a topic" onAdd={add} />}
     </section>

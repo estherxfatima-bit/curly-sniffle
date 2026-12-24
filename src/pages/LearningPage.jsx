@@ -134,7 +134,7 @@ export default function LearningPage() {
           <ul>{week.map(s => <li key={s.id} className={s.status === 'Done' ? 'done' : ''}><button className="learn-tick" aria-pressed={s.status === 'Done'} aria-label={`Mark ${s.title} as ${s.status === 'Done' ? 'not done' : 'done'}`} onClick={() => tick(s)}>{s.status === 'Done' && '✓'}</button><button className="learn-name" onClick={() => show(s.track_id, s.id)}><b>{s.title}</b><small>{data.tracks.find(t => t.id === s.track_id)?.name.trim()}</small></button></li>)}</ul>
         </section>
       )}
-          <Research list={list} userId={userId} aiEnabled={data.ai} onList={t => setData(d => ({ ...d, tracks: [...d.tracks, t] }))} onStarted={t => { setData(d => ({ ...d, tracks: [...d.tracks, t] })); show(t.id) }} />
+          <Research list={list} userId={userId} onList={t => setData(d => ({ ...d, tracks: [...d.tracks, t] }))} onStarted={t => { setData(d => ({ ...d, tracks: [...d.tracks, t] })); show(t.id) }} />
         </div>
       </div>
     </div>
