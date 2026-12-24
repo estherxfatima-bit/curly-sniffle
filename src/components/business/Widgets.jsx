@@ -4,10 +4,10 @@ import { format, addDays, parseISO } from 'date-fns'
 import { ChevronRight, ExternalLink, FileText, Flag, Link2, Pin, Plus } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { areaStyle, byUrgency, dueState, familyName, googleEmbed, hasPhase83, involves, isDecision, openBlockers, paths } from '../../lib/business'
-import { roleOn, rolesOf } from '../../lib/businessRoles'
 import MoneyPanel from './MoneyPanel'
 import OutcomesPanel from './OutcomesPanel'
 import SourcePanel from './SourcePanel'
+import PersonCards from './PersonCards'
 import ProjectProgress from './ProjectProgress'
 import TaskRow from './TaskRow'
 
@@ -74,27 +74,9 @@ export default function Widgets({ id, area, space, spaces, data, userId, pulled,
     )
   }
   if (id === 'people') {
-    const people = [...members.map(m => [m.user_id, m.display_name]), [null, 'No owner']].map(([uid, name]) => {
-      const theirs = open.filter(t => (uid ? involves(t, uid) : !t.owner_id))
-      return { uid, name, total: theirs.length, late: theirs.filter(t => dueState(t) === 'overdue').length }
-    }), most = Math.max(1, ...people.map(p => p.total))
-    return (
-      <Box title="Who has what" more={['/business/review', 'Weekly review']}>
-        {people.map(p => (
-          <div key={p.uid || 'none'} style={{ padding: '7px 0' }}>
-            <p className="flex justify-between" style={{ fontSize: 14, color: 'var(--text)' }}><span>{p.name}{p.uid === userId && ' (you)'}</span><span>{p.total} open{p.late > 0 && <span style={{ color: 'var(--danger)' }}>, {p.late} overdue</span>}</span></p>
-            <div className="business-meter"><i style={{ width: `${(p.total / most) * 100}%` }} /></div>
-          </div>
-        ))}
-      </Box>
-    )
+    const shared = spaces.filter(s => s.members.length > 1), shown = area ? [space] : shared.length ? shared : spaces
+    return <div style={{ display: 'grid', gap: 16 }}>{shown.map(s => <PersonCards key={s.id} space={s} userId={userId} tasks={open.filter(t => t.space_id === s.id)} onEdit={on.edit} onSaveRoles={on.saveRoles} onSort={on.shareOut} allTasks={who => all(who === userId ? 'mine' : who || 'unowned')} />)}</div>
   }
-  if (id === 'roles') return (
-    <Box title="Who does what" more={[paths.area(area.id, 'settings'), 'Edit roles']}>
-      {rolesOf(area).length === 0 && <Empty>No roles yet. Add them in Settings, and new tasks go to the right person.</Empty>}
-      {rolesOf(area).map(r => { const n = open.filter(t => roleOn(area, t.labels)?.id === r.id).length; return <div key={r.id} className="business-row"><span>{r.name}<small>{nameOf(r.owner_id) || 'Nobody yet'}</small></span><small>{n ? `${n} open` : 'None open'}</small></div> })}
-    </Box>
-  )
   if (id === 'dump') return <Dump area={area} space={space} spaces={area ? [space] : spaces} userId={userId} split={hasPhase83(areas)} count={data.dumps.filter(d => !hasPhase83(areas) || (area ? d.area_id === area.id : !d.area_id)).length} on={on} />
   if (id === 'meetings') {
     const list = [...(area ? inArea(data.meetings) : data.meetings)].reverse(), base = area ? paths.area(area.id, 'notes') : '/business/notes'

@@ -287,8 +287,6 @@ function BusinessView({ chosen, spaces, onSwitch, onNewSpace }) {
     if (!confirm(`Delete the ${s.name} section? Its tasks stay, without a section.`)) return
     const { error: err } = await supabase.from('business_sections').delete().eq('id', s.id)
     if (err) { setError(`Couldn't delete it: ${err.message}`); return }
-    const home = all.areas.find(a => a.id === s.area_id)
-    if (rolesOf(home).some(r => r.section_id === s.id)) await saveArea(home.id, { roles: rolesOf(home).map(r => (r.section_id === s.id ? { ...r, section_id: null } : r)) })
     await load()
   }
 
@@ -349,18 +347,15 @@ function BusinessView({ chosen, spaces, onSwitch, onNewSpace }) {
     patchData('areas', list => list.map(a => a.id === id ? saved : a))
   }
 
-  // Renaming a role renames it on its tasks too.
-  async function saveRoles(inArea, roles, renamed) {
-    await saveArea(inArea.id, { roles })
-    if (!renamed) return
-    const theirs = all.items.filter(i => i.area_id === inArea.id && i.labels?.includes(renamed.from))
-    await Promise.all(theirs.map(i => supabase.from('business_items').update({ labels: i.labels.map(l => (l === renamed.from ? renamed.to : l)) }).eq('id', i.id)))
-    if (theirs.length) await load()
+  async function saveRoles(inSpace, roles) {
+    const { error: err } = await supabase.from('business_spaces').update({ roles }).eq('id', inSpace.id)
+    if (err) { fail(`Couldn't save that: ${err.message}`, () => saveRoles(inSpace, roles)); return }
+    await reloadSpaces(user.id)
   }
-  async function sortByRole(list) {
+  async function sortByRole(inSpace, list) {
     const results = await Promise.all(list.map(({ task, role }) => {
-      const next = withRole(task, role, area)
-      return supabase.from('business_items').update({ labels: next.labels, owner_id: next.owner_id || null, section_id: next.section_id || null }).eq('id', task.id)
+      const next = withRole(task, role, rolesOf(inSpace))
+      return supabase.from('business_items').update({ labels: next.labels, owner_id: next.owner_id || null }).eq('id', task.id)
     }))
     const failed = results.filter(r => r.error)
     const given = list.filter(({ task, role }, i) => !results[i].error && !task.owner_id && role.owner_id && role.owner_id !== user.id)
@@ -370,7 +365,7 @@ function BusinessView({ chosen, spaces, onSwitch, onNewSpace }) {
     })
     await load()
     if (failed.length) fail(`${failed.length} didn't save: ${failed[0].error.message}`)
-    else setNotice({ text: `${list.length} ${list.length === 1 ? 'task' : 'tasks'} sorted` })
+    else setNotice({ text: `${list.length} ${list.length === 1 ? 'task' : 'tasks'} shared out` })
   }
 
   async function saveNumbers(id, rows) {
@@ -463,7 +458,7 @@ function BusinessView({ chosen, spaces, onSwitch, onNewSpace }) {
 
   const add = (values = {}) => setModal({ space_id: space.id, kind: 'task', ...values, area_id: values.area_id || area?.id || areas[0]?.id })
   const newProject = () => setProjectModal({ area_id: area.id })
-  const on = { give: (task, owner_id) => patchTasks([task.id], { owner_id }), toggle, edit: setModal, pull, add, reload: load, fail, saveMonth, deleteMonth, saveArea }
+  const on = { saveRoles, shareOut: sortByRole, give: (task, owner_id) => patchTasks([task.id], { owner_id }), toggle, edit: setModal, pull, add, reload: load, fail, saveMonth, deleteMonth, saveArea }
   const widget = id => <Widgets id={id} area={area} space={space} spaces={spaces} data={data} userId={user.id} pulled={pulled} on={on} />
   const saveLayout = async order => { const err = await layout.save(order); if (err) fail(`Your layout didn't save: ${err.message}`, () => saveLayout(order)) }
   const widgets = <WidgetGrid key={`widgets-${area?.id}`} order={layout.order} fallback={defaultLayout(area, data)} available={widgetsFor(area)} render={widget} onSave={saveLayout} />
@@ -527,11 +522,11 @@ function BusinessView({ chosen, spaces, onSwitch, onNewSpace }) {
         : page === 'notes' ? notes
         : page === 'docs' ? <DocsView base={paths.area(area.id, 'docs')} links={items.filter(i => i.kind === 'link' && i.area_id === area.id)} areas={areas} projects={projects} sources={data.sources} openId={params.get('id')} onAdd={() => add({ kind: 'link' })} onEdit={setModal} onLink={linkSheet} onUnlink={unlinkSheet} onChanged={load} />
         : page === 'numbers' ? <div style={{ display: 'grid', gap: 16 }}>{widget('money')}{widget('results')}{data.sources.some(s => s.area_id === area.id) && widget('sheet')}</div>
-        : <AreaSettings key={`settings-${area.id}`} space={space} area={area} areas={areas} data={data} sections={sections.filter(s => s.area_id === area.id)} onSaveArea={saveArea} onSaveRoles={saveRoles} onSort={sortByRole} onSections={{ add: addSection, rename: renameSection, move: moveSection, remove: removeSection }} onReload={load} onError={fail} onSpace={onSwitch} />}
+        : <AreaSettings key={`settings-${area.id}`} space={space} area={area} areas={areas} data={data} sections={sections.filter(s => s.area_id === area.id)} onSaveArea={saveArea} onSections={{ add: addSection, rename: renameSection, move: moveSection, remove: removeSection }} onReload={load} onError={fail} onSpace={onSwitch} />}
 
       {modal && (
         <ItemModal
-          key={modal.id || 'new'} item={modal} {...only({ areas: all.areas, items: all.items, blockers: all.blockers, sections: all.sections, projects: all.projects }, spaceOf(modal))} members={spaceOf(modal).members}
+          key={modal.id || 'new'} item={modal} {...only({ areas: all.areas, items: all.items, blockers: all.blockers, sections: all.sections, projects: all.projects }, spaceOf(modal))} members={spaceOf(modal).members} roles={rolesOf(spaceOf(modal))}
           labels={[...new Set(all.items.filter(i => i.space_id === spaceOf(modal).id).flatMap(i => i.labels || []))].sort()} onNewSection={addSection}
           onSave={saveItem} onDelete={deleteItem} onClose={() => setModal(null)}
           onCommented={(item, c) => notify(item, spaceOf(item).members.map(m => m.user_id), 'business_comment', `${nameOf(user.id)} commented on ${item.title}`, c.body.slice(0, 140), `business_comment:${c.id}`, paths.task(item))}

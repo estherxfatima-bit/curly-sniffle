@@ -1068,15 +1068,25 @@ input[type="range"]::-webkit-slider-thumb {
 .business-item-title { min-height: 0; margin: 0 0 16px -8px; padding: 6px 8px; border-color: transparent; background: none; font-family: var(--font-serif); font-size: 1.5rem; font-weight: 600; line-height: 1.25; resize: none; field-sizing: content; }
 .business-item-title:hover { border-color: var(--border); }
 
-/* Roles */
-.business-role { display: grid; grid-template-columns: 1.1fr 1fr 1.2fr auto; gap: 8px; align-items: center; margin-bottom: 14px; padding-bottom: 14px; border-bottom: 1px solid var(--border); }
-.business-role label { grid-column: 1 / -1; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 10px; font-size: 13px; color: var(--text-2); }
-.business-role label input { padding: 6px 10px; font-size: 13px; }
-.business-role-sort { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--border); font-size: 14px; color: var(--text); }
-p.business-role-sort { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
-.business-role-sort label { display: flex; align-items: flex-start; gap: 10px; padding: 7px 0; font-size: 15px; cursor: pointer; }
-.business-role-sort label input { margin-top: 4px; }
-.business-role-sort small { display: block; font-size: 13px; color: var(--text-2); }
+/* A card for each person */
+.business-people-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 16px; }
+.business-people-cards header { display: flex; align-items: baseline; gap: 12px; }
+.business-people-cards h3 { flex: 1; font-size: 1.6rem; font-style: italic; }
+.business-people-cards header p { font-size: 14px; }
+.business-people-cards b, .business-nobody b { font-weight: 600; color: var(--danger); }
+.business-kinds { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin: 10px 0 8px; }
+.business-kinds > span { padding: 4px 11px; border-radius: 14px; background: var(--bg-2); font-size: 13px; color: var(--text); }
+.business-kinds .business-more { padding: 4px 2px; background: none; }
+.business-kinds > p { width: 100%; font-size: 14px; }
+.business-kinds form { display: flex; gap: 8px; width: 100%; margin-top: 4px; }
+.business-people-cards .business-row > small { font-size: 12.5px; }
+.business-people-cards article > .business-more { margin-top: 8px; }
+.business-nobody { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; margin-top: 14px; font-size: 15px; color: var(--text); }
+.business-share { margin-top: 14px; }
+.business-share > p { font-size: 14px; margin: 2px 0 8px; }
+.business-share label { display: flex; align-items: flex-start; gap: 10px; padding: 7px 0; font-size: 15px; color: var(--text); cursor: pointer; }
+.business-share label input { margin-top: 4px; }
+.business-share small { display: block; font-size: 13px; color: var(--text-2); }
 
 /* Being asked to do something */
 .business-requests.everywhere { --business: var(--career); }
@@ -1139,10 +1149,6 @@ p.business-role-sort { display: flex; align-items: center; flex-wrap: wrap; gap:
   .business-cover.top.full { min-height: 170px; padding: 18px; }
   .business-cover-edit { grid-template-columns: minmax(0, 1fr); }
   .business-task { flex-wrap: wrap; row-gap: 6px; }
-  .business-role { grid-template-columns: 1fr auto; }
-  .business-role > select { grid-column: 1 / -1; }
-  .business-role > .btn-icon { grid-row: 1; grid-column: 2; }
-  .business-role label { grid-template-columns: 1fr; gap: 4px; }
   .business-task-main { flex: 1 1 66%; }
   .business-give-box { margin-left: auto; }
   .business-list-tools { margin-left: 0; width: 100%; }

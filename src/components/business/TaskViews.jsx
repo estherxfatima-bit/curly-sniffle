@@ -27,7 +27,7 @@ function saved(one) {
 // Give it a project to show only that project's tasks.
 export default function TaskViews({ items, blockers, sections, projects, project, areas, members, userId, quick, pulled, areaId, onAdd, onEdit, onToggle, onPull, onPatch, onSections, onTemplates }) {
   const [prefs, setPrefs] = useState(() => saved(areaId || project))
-  const [filters, setFilters] = useState({ ...NO_FILTERS, quick: quick || '' })
+  const [filters, setFilters] = useState(() => (members.some(m => m.user_id === quick) ? { ...NO_FILTERS, owner: quick } : { ...NO_FILTERS, quick: quick || '' }))
   const [views, setViews] = useState(loadViews)
   const [showFilters, setShowFilters] = useState(false)
   const [closed, setClosed] = useState([])

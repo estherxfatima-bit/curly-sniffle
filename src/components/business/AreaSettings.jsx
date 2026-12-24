@@ -3,12 +3,10 @@ import { useNavigate, Link } from 'react-router-dom'
 import { ArrowDown, ArrowUp, ImagePlus, Plus, Trash2 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { AREA_STATUS, COLORS, hasPhase83, statusOf } from '../../lib/business'
-import { hasRoles } from '../../lib/businessRoles'
 import Cover from './Cover'
-import Roles from './Roles'
 
 // Settings for one business only. People and alerts belong to the company.
-export default function AreaSettings({ space, area, areas, data, sections, onSaveArea, onSaveRoles, onSort, onSections, onReload, onError, onSpace }) {
+export default function AreaSettings({ space, area, areas, data, sections, onSaveArea, onSections, onReload, onError, onSpace }) {
   const navigate = useNavigate()
   const [name, setName] = useState(area.name)
   const [newSection, setNewSection] = useState('')
@@ -89,9 +87,6 @@ export default function AreaSettings({ space, area, areas, data, sections, onSav
           <span style={{ fontSize: 13 }}>{at === 0 ? 'First.' : `Number ${at + 1} of ${areas.length}.`}</span>
         </div>
       </section>
-
-      {hasRoles(area) && <Roles area={area} others={areas.filter(a => a.id !== area.id)} sections={sections} members={space.members} tasks={data.items.filter(i => i.area_id === area.id && i.kind === 'task' && !i.done)}
-        onSave={(roles, renamed) => onSaveRoles(area, roles, renamed)} onAddSection={onSections.add} onSort={onSort} />}
 
       <section className="card" aria-label="Task sections">
         <h3>Task sections</h3>
