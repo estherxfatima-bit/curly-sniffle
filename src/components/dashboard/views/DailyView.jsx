@@ -1,4 +1,5 @@
-import { Check, CheckCircle, Droplets, Star, Calendar as CalendarIcon } from 'lucide-react'
+import { useState, useEffect } from 'react'
+import { Check, CheckCircle, Droplets, Star, Calendar as CalendarIcon, Target, LayoutGrid } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../../../lib/supabase'
 import ArcRing from '../../ui/ArcRing'
@@ -53,6 +54,11 @@ export default function DailyView({
   editing, onResize, onRemoveCard, onAddCard,
 }) {
   const order = (cardOrder?.length ? cardOrder : DEFAULT_ORDER)
+
+  // Focus mode: narrow the whole dashboard down to just the one priority and
+  // today's to-dos, with everything else a tap away instead of on screen.
+  const [focusMode, setFocusMode] = useState(() => localStorage.getItem('dailyFocusMode') === '1')
+  useEffect(() => { localStorage.setItem('dailyFocusMode', focusMode ? '1' : '0') }, [focusMode])
 
   function openPanel(type, data) { onOpenPanel({ type, data }) }
 
@@ -229,26 +235,48 @@ export default function DailyView({
 
   return (
     <div>
-      {editing && (
-        <div className="mb-4">
-          <AddWidgetMenu available={available} onAdd={onAddCard} />
+      <div className="flex items-center justify-end mb-3" onClick={e => e.stopPropagation()}>
+        <button
+          className={`btn btn-sm ${focusMode ? 'btn-career' : 'btn-ghost'}`}
+          style={focusMode ? { color: '#fff' } : {}}
+          onClick={() => setFocusMode(v => !v)}
+          title={focusMode ? 'Show the full dashboard' : 'Narrow down to just one priority and your to-dos'}
+        >
+          {focusMode ? <><LayoutGrid size={13} /> Show everything</> : <><Target size={13} /> Focus mode</>}
+        </button>
+      </div>
+
+      {focusMode ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16, maxWidth: 560, margin: '0 auto' }}>
+          <div style={{ cursor: 'pointer' }} onClick={() => openPanel('tasks', { habits, tasks: weekTasks, hydration })}>
+            {CARDS.priority}
+          </div>
+          {CARDS.todos}
         </div>
+      ) : (
+        <>
+          {editing && (
+            <div className="mb-4">
+              <AddWidgetMenu available={available} onAdd={onAddCard} />
+            </div>
+          )}
+          <DraggableCardList cardOrder={order} onReorder={onReorder}>
+            {order.map(({ id, size }) => (
+              <SortableCard
+                key={id}
+                id={id}
+                size={size}
+                editing={editing}
+                onResize={s => onResize(id, s)}
+                onRemove={() => onRemoveCard(id)}
+                onClick={id !== 'quote' && id !== 'todos' && id !== 'mood' && id !== 'reading' && id !== 'calendar' && id !== 'finance-snapshot' && id !== 'quick-add-expense' && id !== 'brain-dump' && id !== 'note-tomorrow' ? () => openPanel(id === 'habits' ? 'habits' : id === 'water' ? 'water' : id === 'priority' ? 'tasks' : id, { habits, tasks: weekTasks, hydration }) : undefined}
+              >
+                {CARDS[id] || null}
+              </SortableCard>
+            ))}
+          </DraggableCardList>
+        </>
       )}
-      <DraggableCardList cardOrder={order} onReorder={onReorder}>
-        {order.map(({ id, size }) => (
-          <SortableCard
-            key={id}
-            id={id}
-            size={size}
-            editing={editing}
-            onResize={s => onResize(id, s)}
-            onRemove={() => onRemoveCard(id)}
-            onClick={id !== 'quote' && id !== 'todos' && id !== 'mood' && id !== 'reading' && id !== 'calendar' && id !== 'finance-snapshot' && id !== 'quick-add-expense' && id !== 'brain-dump' && id !== 'note-tomorrow' ? () => openPanel(id === 'habits' ? 'habits' : id === 'water' ? 'water' : id === 'priority' ? 'tasks' : id, { habits, tasks: weekTasks, hydration }) : undefined}
-          >
-            {CARDS[id] || null}
-          </SortableCard>
-        ))}
-      </DraggableCardList>
     </div>
   )
 }
