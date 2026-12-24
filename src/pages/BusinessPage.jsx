@@ -7,6 +7,7 @@ import { useAuth } from '../hooks/useAuth'
 import { useBusinessSpaces, reloadSpaces } from '../hooks/useBusinessSpaces'
 import { familyName, paths, roomVars, sourceValue } from '../lib/business'
 import { defaultLayout, widgetsFor } from '../lib/businessWidgets'
+import { rolesOf, withRole } from '../lib/businessRoles'
 import { useWidgetLayout } from '../hooks/useWidgetLayout'
 import { syncSource } from '../lib/businessSync'
 import { pullBusinessItem, loadPulledIds } from '../lib/businessPull'
@@ -286,6 +287,8 @@ function BusinessView({ chosen, spaces, onSwitch, onNewSpace }) {
     if (!confirm(`Delete the ${s.name} section? Its tasks stay, without a section.`)) return
     const { error: err } = await supabase.from('business_sections').delete().eq('id', s.id)
     if (err) { setError(`Couldn't delete it: ${err.message}`); return }
+    const home = all.areas.find(a => a.id === s.area_id)
+    if (rolesOf(home).some(r => r.section_id === s.id)) await saveArea(home.id, { roles: rolesOf(home).map(r => (r.section_id === s.id ? { ...r, section_id: null } : r)) })
     await load()
   }
 
@@ -344,6 +347,30 @@ function BusinessView({ chosen, spaces, onSwitch, onNewSpace }) {
     if (err) { fail(`Couldn't save: ${err.message}`, () => saveArea(id, values)); return }
     fail('')
     patchData('areas', list => list.map(a => a.id === id ? saved : a))
+  }
+
+  // Renaming a role renames it on its tasks too.
+  async function saveRoles(inArea, roles, renamed) {
+    await saveArea(inArea.id, { roles })
+    if (!renamed) return
+    const theirs = all.items.filter(i => i.area_id === inArea.id && i.labels?.includes(renamed.from))
+    await Promise.all(theirs.map(i => supabase.from('business_items').update({ labels: i.labels.map(l => (l === renamed.from ? renamed.to : l)) }).eq('id', i.id)))
+    if (theirs.length) await load()
+  }
+  async function sortByRole(list) {
+    const results = await Promise.all(list.map(({ task, role }) => {
+      const next = withRole(task, role, area)
+      return supabase.from('business_items').update({ labels: next.labels, owner_id: next.owner_id || null, section_id: next.section_id || null }).eq('id', task.id)
+    }))
+    const failed = results.filter(r => r.error)
+    const given = list.filter(({ task, role }, i) => !results[i].error && !task.owner_id && role.owner_id && role.owner_id !== user.id)
+    ;[...new Set(given.map(x => x.role.owner_id))].forEach(to => {
+      const theirs = given.filter(x => x.role.owner_id === to)
+      notify(theirs[0].task, [to], 'business_task', `${nameOf(user.id)} asked you to do ${theirs.length === 1 ? 'a task' : `${theirs.length} tasks`}`, theirs.map(x => x.task.title).join(', ').slice(0, 140), `business_task:sorted:${to}:${Date.now()}`, '/')
+    })
+    await load()
+    if (failed.length) fail(`${failed.length} didn't save: ${failed[0].error.message}`)
+    else setNotice({ text: `${list.length} ${list.length === 1 ? 'task' : 'tasks'} sorted` })
   }
 
   async function saveNumbers(id, rows) {
@@ -500,7 +527,7 @@ function BusinessView({ chosen, spaces, onSwitch, onNewSpace }) {
         : page === 'notes' ? notes
         : page === 'docs' ? <DocsView base={paths.area(area.id, 'docs')} links={items.filter(i => i.kind === 'link' && i.area_id === area.id)} areas={areas} projects={projects} sources={data.sources} openId={params.get('id')} onAdd={() => add({ kind: 'link' })} onEdit={setModal} onLink={linkSheet} onUnlink={unlinkSheet} onChanged={load} />
         : page === 'numbers' ? <div style={{ display: 'grid', gap: 16 }}>{widget('money')}{widget('results')}{data.sources.some(s => s.area_id === area.id) && widget('sheet')}</div>
-        : <AreaSettings key={`settings-${area.id}`} space={space} area={area} areas={areas} data={data} sections={sections.filter(s => s.area_id === area.id)} onSaveArea={saveArea} onSections={{ add: addSection, rename: renameSection, move: moveSection, remove: removeSection }} onReload={load} onError={fail} onSpace={onSwitch} />}
+        : <AreaSettings key={`settings-${area.id}`} space={space} area={area} areas={areas} data={data} sections={sections.filter(s => s.area_id === area.id)} onSaveArea={saveArea} onSaveRoles={saveRoles} onSort={sortByRole} onSections={{ add: addSection, rename: renameSection, move: moveSection, remove: removeSection }} onReload={load} onError={fail} onSpace={onSwitch} />}
 
       {modal && (
         <ItemModal

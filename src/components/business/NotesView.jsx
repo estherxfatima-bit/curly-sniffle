@@ -110,7 +110,7 @@ export default function NotesView({ space, area, userId, data, openId, onAdd, on
             <button className="btn-icon" title="Clear it" aria-label={`Clear: ${d.body}`} onClick={() => sortOut([d.id])}><X size={13} /></button>
           </div>
         ))}
-        {dumps.length > 1 && <TaskFinder {...finder} label="Sort these for me" text={dumps.map((d, i) => `${i + 1}. ${d.body}`).join('\n')} sources={dumps} areaId={area?.id} />}
+        {dumps.length > 0 && <TaskFinder {...finder} label={dumps.length > 1 ? 'Sort these for me' : 'Sort this for me'} text={dumps.map((d, i) => `${i + 1}. ${d.body}`).join('\n')} sources={dumps} areaId={area?.id} />}
       </section>
 
       <section className="card" aria-label="Meetings">

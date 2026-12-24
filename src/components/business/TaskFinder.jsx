@@ -37,7 +37,7 @@ export default function TaskFinder({ label, text, areaId, extra, sources, space,
       {found?.cut && <p style={{ fontSize: 12, marginBottom: 6 }}>These notes are very long, so only the first part was read.</p>}
       {found?.map((t, i) => (
         <div key={i} className="flex items-center gap-2" style={{ padding: '8px 0', borderTop: '1px solid var(--border)' }}>
-          <span style={{ flex: 1, fontSize: 14 }}>{t.title}<small style={{ display: 'block', fontSize: 12, color: 'var(--text-3)' }}>{[t.area_name, t.owner_name || 'No owner', t.due_date && format(parseISO(t.due_date), 'd MMM')].filter(Boolean).join(' · ')}</small></span>
+          <span style={{ flex: 1, fontSize: 14 }}>{t.title}<small style={{ display: 'block', fontSize: 12, color: 'var(--text-3)' }}>{[t.area_name, t.role_name, t.owner_name || 'No owner', t.due_date && format(parseISO(t.due_date), 'd MMM')].filter(Boolean).join(' · ')}</small></span>
           <button className={`btn btn-xs ${added.includes(i) ? 'btn-ghost' : 'btn-business'}`} disabled={added.includes(i)} onClick={() => add(t, i)}>{added.includes(i) ? <><Check size={12} /> Added</> : <><Plus size={12} /> Add</>}</button>
         </div>
       ))}

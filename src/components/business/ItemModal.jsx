@@ -4,6 +4,7 @@ import { X, Trash2, Plus, Check, ExternalLink } from 'lucide-react'
 import useLockBodyScroll from '../../hooks/useLockBodyScroll'
 import { EFFORT, STAGES, REPEATS, roomVars, wouldLoop, sortTasks } from '../../lib/business'
 import { PRIORITY_LEVELS, PRIORITY_LABELS } from '../../lib/constants'
+import { guessRole, roleOn, rolesOf, withRole } from '../../lib/businessRoles'
 import { ItemComments, ItemFiles } from './ItemExtras'
 
 const KINDS = [['task', 'To do'], ['note', 'Keep in mind'], ['link', 'Link']]
@@ -25,6 +26,15 @@ export default function ItemModal({ item, areas, members, items, blockers, secti
   const [saving, setSaving] = useState(false)
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }))
   const isTask = form.kind === 'task'
+  // A new task's kind of work is guessed from its title, until someone picks one.
+  const [guessing, setGuessing] = useState(!item.id)
+  const areaOf = id => areas.find(a => a.id === id)
+  const setTitle = title => setForm(f => {
+    const inArea = areaOf(f.area_id), role = guessing && f.kind === 'task' ? guessRole(inArea, title) : null
+    return { ...f, title, ...(guessing && f.kind === 'task' && role?.id !== roleOn(inArea, f.labels)?.id ? withRole(f, role, inArea) : {}) }
+  })
+  const role = roleOn(areaOf(form.area_id), form.labels)
+  const pickRole = name => { setGuessing(false); setForm(f => ({ ...f, ...withRole(f, rolesOf(areaOf(f.area_id)).find(r => r.name === name) || null, areaOf(f.area_id)) })) }
   const panel = !!item.id && isTask // an existing task opens beside the page; anything else is a small box
   const more = !!(form.section_id || form.start_date || form.repeats || form.effort || form.labels.length || form.is_milestone || form.collaborator_ids.length || form.url)
   const [showMore] = useState(more && !!item.id)
@@ -91,10 +101,11 @@ export default function ItemModal({ item, areas, members, items, blockers, secti
             )}
             {panel
               ? <textarea id="bi-title" className="business-item-title" aria-label="What needs doing" rows={1} value={form.title} onChange={e => set('title', e.target.value.replace(/\n/g, ' '))} onKeyDown={e => { if (e.key === 'Enter') e.preventDefault() }} />
-              : <Field id="bi-title" label={isTask ? 'What needs doing' : form.kind === 'note' ? 'What to remember' : 'Link name'}><input id="bi-title" autoFocus value={form.title} onChange={e => set('title', e.target.value)} /></Field>}
+              : <Field id="bi-title" label={isTask ? 'What needs doing' : form.kind === 'note' ? 'What to remember' : 'Link name'}><input id="bi-title" autoFocus value={form.title} onChange={e => setTitle(e.target.value)} /></Field>}
             {form.kind === 'link' && <Field id="bi-url" label="Link address"><input id="bi-url" value={form.url} onChange={e => set('url', e.target.value)} placeholder="https://" /><p style={{ fontSize: 13 }}>Google Docs, Sheets, Slides, Forms and Drive links open inside the app. Only people the file is shared with can see it.</p></Field>}
             {item.asked_by && item.stage !== 'done' && <p className="business-asked">{members.find(m => m.user_id === item.asked_by)?.display_name || 'Someone'} asked {members.find(m => m.user_id === item.owner_id)?.display_name} to do this. No answer yet.</p>}
             <div className="business-fields">
+              {isTask && rolesOf(area).length > 0 && <Field id="bi-role" label="Kind of work"><select id="bi-role" value={role?.name || ''} onChange={e => pickRole(e.target.value)}><option value="">Not set</option>{rolesOf(area).map(r => <option key={r.id} value={r.name}>{r.name}</option>)}</select></Field>}
               {isTask && <>
                 {select(['owner', 'owner_id'], 'Who', [['', 'No owner'], ...members.map(m => [m.user_id, m.display_name])])}
                 <Field id="bi-due" label="Due"><input id="bi-due" type="date" value={form.due_date} onChange={e => set('due_date', e.target.value)} /></Field>
@@ -102,7 +113,10 @@ export default function ItemModal({ item, areas, members, items, blockers, secti
                 {select(['priority', 'priority_level'], 'Priority', [['', 'No priority'], ...PRIORITY_LEVELS.map(p => [p, PRIORITY_LABELS[p]])])}
                 {(form.stage === 'waiting' || blockedBy.length > 0 || form.follow_up_date) && <Field id="bi-follow" label="Follow up on"><input id="bi-follow" type="date" value={form.follow_up_date} onChange={e => set('follow_up_date', e.target.value)} /></Field>}
               </>}
-              {select(['area', 'area_id'], 'Business', areas.map(a => [a.id, a.name]), e => setForm(f => ({ ...f, area_id: e.target.value, section_id: '' })))}
+              {select(['area', 'area_id'], 'Business', areas.map(a => [a.id, a.name]), e => setForm(f => {
+                const clear = { ...f, ...withRole(f, null, areaOf(f.area_id)), area_id: e.target.value, section_id: '' }
+                return { ...clear, ...(guessing && f.kind === 'task' ? withRole(clear, guessRole(areaOf(e.target.value), f.title), areaOf(e.target.value)) : {}) }
+              }))}
               {projects.length > 0 && select(['project', 'project_id'], 'Project', [['', 'No project'], ...projects.map(p => [p.id, p.name])])}
             </div>
             <Field id="bi-detail" label={form.kind === 'task' ? 'Details' : 'Details (optional)'}><textarea id="bi-detail" value={form.detail} onChange={e => set('detail', e.target.value)} placeholder={isTask ? 'Anything the other person would need to know' : ''} /></Field>
