@@ -3,7 +3,8 @@ import { useNavigate, Link } from 'react-router-dom'
 import { ArrowDown, ArrowUp, ImagePlus, Plus, Trash2 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { AREA_STATUS, COLORS, hasPhase83, statusOf } from '../../lib/business'
-import Cover from './Cover'
+import { PATTERNS, PLAINS, colourOf, isPhoto, patternCover, patternOf, patternUrl } from '../../lib/folders'
+import Folder, { FolderShape } from './Folder'
 
 // Settings for one business only. People and alerts belong to the company.
 export default function AreaSettings({ space, area, areas, data, sections, onSaveArea, onSections, onReload, onError, onSpace }) {
@@ -11,6 +12,8 @@ export default function AreaSettings({ space, area, areas, data, sections, onSav
   const [name, setName] = useState(area.name)
   const [newSection, setNewSection] = useState('')
   const [busy, setBusy] = useState(false)
+  const chosen = isPhoto(area.cover) ? '' : patternOf(area)
+  const [own, setOwn] = useState(colourOf(chosen) || '#d96f8b')
   const used = [['items', 'task, note or link', 'tasks, notes and links'], ['projects', 'project', 'projects'], ['months', 'month of figures', 'months of figures']]
     .map(([k, one, many]) => [data[k].filter(x => x.area_id === area.id).length, one, many]).filter(([n]) => n)
   const at = areas.findIndex(a => a.id === area.id)
@@ -23,7 +26,7 @@ export default function AreaSettings({ space, area, areas, data, sections, onSav
     if (failed) onError(`Couldn't move it: ${failed.error.message}`)
     onReload()
   }
-  // Shrunk in the browser first: a phone photo is far bigger than a cover needs.
+  // Shrunk in the browser first: a phone photo is far bigger than this needs.
   async function addCover(e) {
     const file = e.target.files?.[0]
     e.target.value = ''
@@ -38,14 +41,14 @@ export default function AreaSettings({ space, area, areas, data, sections, onSav
       const { error } = await supabase.storage.from('business-files').upload(path, small, { contentType: 'image/jpeg' })
       if (error) throw error
       await onSaveArea(area.id, { cover: path })
-      if (old) await supabase.storage.from('business-files').remove([old])
+      if (isPhoto(old)) await supabase.storage.from('business-files').remove([old])
     } catch (err) { onError(`Couldn't use that photo: ${err.message}. Try a JPG or PNG.`) }
     setBusy(false)
   }
-  async function removeCover() {
+  async function pickPattern(name) {
     const old = area.cover
-    await onSaveArea(area.id, { cover: null })
-    await supabase.storage.from('business-files').remove([old])
+    await onSaveArea(area.id, { cover: patternCover(name) })
+    if (isPhoto(old)) await supabase.storage.from('business-files').remove([old])
   }
   async function remove() {
     if (!confirm(`Delete ${area.name}? This can't be undone.`)) return
@@ -62,14 +65,17 @@ export default function AreaSettings({ space, area, areas, data, sections, onSav
         <label className="business-field" htmlFor="as-name">Name</label>
         <input id="as-name" value={name} maxLength={60} onChange={e => setName(e.target.value)} onBlur={() => { const next = name.trim(); if (!next) setName(area.name); else if (next !== area.name) onSaveArea(area.id, { name: next }) }} />
         {hasPhase83(areas) && <>
-          <p className="business-field">Cover photo</p>
-          <div className="business-cover-edit">
-            <Cover area={area} />
+          <p className="business-field">Folder</p>
+          <div className="business-folder-edit">
+            <Folder area={area} />
             <div>
-              <label className="btn btn-sm btn-ghost"><ImagePlus size={14} /> {busy ? 'Uploading…' : area.cover ? 'Change photo' : 'Add a photo'}<input type="file" accept="image/*" aria-label="Cover photo" disabled={busy} onChange={addCover} /></label>
-              {area.cover && <button className="btn btn-sm btn-ghost" onClick={removeCover}>Remove</button>}
-              <p>One of your own works best. It's stored privately with this company's files.</p>
+              <label className="btn btn-sm btn-business"><ImagePlus size={14} /> {busy ? 'Uploading…' : isPhoto(area.cover) ? 'Change photo' : 'Use your own photo'}<input type="file" accept="image/*" aria-label="Photo" disabled={busy} onChange={addCover} /></label>
+              <p>Or pick a plain colour or a pattern. {space.members.length > 1 ? 'Everyone in this business sees the same folder.' : ''}</p>
             </div>
+          </div>
+          <div className="business-folder-picks" role="group" aria-label="Pattern or colour">
+            {[...PLAINS, ...PATTERNS].map(([id, label]) => <button key={id} aria-pressed={chosen === id} onClick={() => pickPattern(id)}><FolderShape image={patternUrl(id)} color={id} />{label}</button>)}
+            <label className={colourOf(chosen) && !PLAINS.some(([id]) => id === chosen) ? 'chosen' : ''}><FolderShape color={own} />Any colour<input type="color" value={own} onChange={e => setOwn(e.target.value)} onBlur={() => { if (own !== chosen) pickPattern(own) }} /></label>
           </div>
           <p className="business-field">Where it's at</p>
           <div className="business-swatches" role="group" aria-label="Where it's at">

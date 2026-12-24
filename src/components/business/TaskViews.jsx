@@ -1,7 +1,10 @@
 import { useState } from 'react'
 import { List, Columns3, GanttChart, Plus, ChartNoAxesColumn, ChevronDown, ChevronRight, CheckSquare, CalendarDays, SlidersHorizontal, X } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import Glossary from './Glossary'
-import { involves, isPressing, dueState, SORTS, GROUP_OPTIONS, STAGES, buildGroups, openBlockers } from '../../lib/business'
+import Lists from './Lists'
+import { EVERYTHING, listsIn } from '../../lib/businessLists'
+import { involves, isPressing, dueState, SORTS, GROUP_OPTIONS, STAGES, buildGroups, openBlockers, paths } from '../../lib/business'
 import { PRIORITY_LEVELS, PRIORITY_LABELS } from '../../lib/constants'
 import TaskRow from './TaskRow'
 import Board from './Board'
@@ -25,12 +28,14 @@ function saved(one) {
 }
 
 // Give it a project to show only that project's tasks.
-export default function TaskViews({ items, blockers, sections, projects, project, areas, members, userId, quick, pulled, areaId, onAdd, onEdit, onToggle, onPull, onPatch, onSections, onTemplates }) {
+export default function TaskViews({ items, blockers, sections, projects, project, areas, members, userId, quick, pulled, areaId, onAdd, onEdit, onToggle, onPull, onPatch, onSections, onTemplates, onNewProject }) {
   const [prefs, setPrefs] = useState(() => saved(areaId || project))
   const [filters, setFilters] = useState(() => (members.some(m => m.user_id === quick) ? { ...NO_FILTERS, owner: quick } : { ...NO_FILTERS, quick: quick || '' }))
   const [views, setViews] = useState(loadViews)
   const [showFilters, setShowFilters] = useState(false)
   const [closed, setClosed] = useState([])
+  const listKey = `business-list-${areaId}`
+  const [wantedList, setWantedList] = useState(() => { if (quick) return EVERYTHING; try { return localStorage.getItem(listKey) } catch { return null } })
   const [showDone, setShowDone] = useState(false)
   const [selecting, setSelecting] = useState(false)
   const [picked, setPicked] = useState([])
@@ -41,8 +46,16 @@ export default function TaskViews({ items, blockers, sections, projects, project
   })
   const filter = (k, v) => setFilters(f => ({ ...f, [k]: v }))
 
-  const all = items.filter(i => i.kind === 'task' && (project ? i.project_id === project.id : !areaId || i.area_id === areaId))
-  const newTask = project ? { area_id: project.area_id, project_id: project.id } : { area_id: areaId }
+  const inPlace = items.filter(i => i.kind === 'task' && (project ? i.project_id === project.id : !areaId || i.area_id === areaId))
+  // Inside a business you work in one list at a time. It opens where you left it.
+  const lists = areaId && !project ? listsIn(areaId, inPlace, projects, sections) : []
+  const list = wantedList === EVERYTHING ? null : lists.find(l => l.key === wantedList) || lists.find(l => l.open) || lists[0]
+  function openList(key) {
+    setWantedList(key); setPicked([]); setFilters(NO_FILTERS)
+    try { localStorage.setItem(listKey, key) } catch { /* private browsing */ }
+  }
+  const all = list ? list.tasks : inPlace
+  const newTask = project ? { area_id: project.area_id, project_id: project.id } : { area_id: areaId, ...list?.add }
   const labels = [...new Set(all.flatMap(t => t.labels || []))].sort((a, b) => a.localeCompare(b))
   const text = filters.text.trim().toLowerCase()
   const inQuick = {
@@ -76,7 +89,9 @@ export default function TaskViews({ items, blockers, sections, projects, project
   const groups = buildGroups(by, visible, ctx)
     .map(g => ({ ...g, tasks: [...g.tasks].sort(doneLast) }))
     // Hide empty catch-alls, and empty groups while filtering. Empty sections stay, so they can be filled.
-    .filter(g => g.tasks.length > 0 || (!g.optional && !filtering && !project && ['section', 'stage'].includes(by)))
+    .filter(g => g.tasks.length > 0 || (!g.optional && !filtering && !project && !list && ['section', 'stage'].includes(by)))
+  // One list with one section in it doesn't need that heading repeated.
+  if (list && by === 'section' && groups.length === 1) groups[0] = { ...groups[0], name: '' }
   const doneCount = tasks.filter(t => t.done).length
 
   const give = (task, owner_id) => onPatch([task.id], { owner_id })
@@ -86,8 +101,9 @@ export default function TaskViews({ items, blockers, sections, projects, project
     if (await onPatch(picked, patch)) { setPicked([]); setSelecting(false) }
   }
 
-  return (
+  const page = (
     <section className="card" aria-label="Tasks" style={{ minWidth: 0 }}>
+      {list && <div className="business-list-name"><h2>{list.name}</h2>{list.project && <Link to={paths.project(list.project)} className="business-more">Project page <ChevronRight size={13} /></Link>}</div>}
       <div className="flex items-center gap-2 wrap mb-3">
         <div className="business-views" role="group" aria-label="View">
           {VIEWS.map(([id, label, Icon]) => <button key={id} aria-pressed={view === id} onClick={() => pref('view', id)}><Icon size={14} /> {label}</button>)}
@@ -107,7 +123,7 @@ export default function TaskViews({ items, blockers, sections, projects, project
         {view === 'list' && <span className="flex items-center gap-1 wrap business-list-tools">
           <button aria-pressed={selecting} onClick={() => { setSelecting(v => !v); setPicked([]) }}><CheckSquare size={12} /> {selecting ? 'Stop selecting' : 'Select several'}</button>
           {doneCount > 0 && by !== 'stage' && <button aria-pressed={showDone} onClick={() => setShowDone(v => !v)}>{showDone ? 'Hide' : 'Show'} done ({doneCount})</button>}
-          {by === 'section' && areaId && <button onClick={() => onSections.add(areaId)}><Plus size={12} /> Section</button>}
+          {by === 'section' && areaId && !list && <button onClick={() => onSections.add(areaId)}><Plus size={12} /> Section</button>}
         </span>}
       </div>
 
@@ -148,10 +164,12 @@ export default function TaskViews({ items, blockers, sections, projects, project
           row={i => <TaskRow key={i.id} item={i} area={areaOf(i)} members={members} pulled={pulled} showArea={!areaId && !project} waitingOn={waitingOn(i)} onToggle={onToggle} onEdit={onEdit} onPull={onPull} onGive={give} />} />
       ) : view === 'timeline' ? (
         <Timeline tasks={tasks} allItems={items} blockers={blockers} areaOf={areaOf} onEdit={onEdit} />
-      ) : groups.map(g => {
+      ) : <div className="business-table">
+        <div className="business-thead" aria-hidden="true"><span /><span>Task</span><span>Who</span><span>Due</span><span>Priority</span><span>Labels</span><span /></div>
+        {groups.map(g => {
         const isClosed = closed.includes(g.key)
         return (
-          <div key={g.key} className={g.tasks.length ? 'business-group-box' : 'business-group-box empty'}>
+          <div key={g.key} className={`business-group-box ${g.tasks.length ? '' : 'empty'} ${g.name ? '' : 'plain'}`}>
             {g.name && (
               <div className="flex items-center gap-1 business-group">
                 <button className="flex items-center gap-2" aria-expanded={!isClosed} onClick={() => toggleClosed(g.key)} >
@@ -167,10 +185,13 @@ export default function TaskViews({ items, blockers, sections, projects, project
             ))}
           </div>
         )
-      })}
+        })}
+      </div>}
       <Glossary />
     </section>
   )
+  if (!lists.length) return page
+  return <div className="business-with-lists"><Lists lists={lists} chosen={list?.key || EVERYTHING} total={inPlace.filter(t => !t.done).length} onChoose={openList} onNew={onNewProject} />{page}</div>
 }
 
 function Pick({ label, value, onChange, options }) {

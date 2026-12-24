@@ -1,6 +1,7 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { AuthProvider, useAuth } from './hooks/useAuth'
 import { ThemeProvider } from './hooks/useTheme'
+import { LookProvider } from './hooks/useLook'
 import { TimerProvider } from './hooks/useTimer'
 import AppLayout from './components/layout/AppLayout'
 import AuthPage from './pages/AuthPage'
@@ -80,9 +81,11 @@ export default function App() {
     <BrowserRouter>
       <ThemeProvider>
         <AuthProvider>
-          <TimerProvider>
-            <AppRoutes />
-          </TimerProvider>
+          <LookProvider>
+            <TimerProvider>
+              <AppRoutes />
+            </TimerProvider>
+          </LookProvider>
         </AuthProvider>
       </ThemeProvider>
     </BrowserRouter>

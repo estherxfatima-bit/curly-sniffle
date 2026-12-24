@@ -9,7 +9,7 @@ export const WIDGETS = [
   { id: 'decisions',  label: 'Decisions to make',     about: 'Tasks labelled Decision' },
   { id: 'milestones', label: 'Milestones',            about: 'The big dates ahead' },
   { id: 'projects',   label: 'Projects',              about: 'How far along each one is' },
-  { id: 'people',     label: 'Who has what',          about: 'A column each, and one for what nobody has', only: 'area' },
+  { id: 'people',     label: 'Who has what',          about: 'Tasks per person, and what nobody has' },
   { id: 'done',       label: 'Finished lately',       about: 'What got done in the last 14 days' },
   { id: 'dump',       label: 'Brain dump',            about: 'Jot something down to sort later' },
   { id: 'meetings',   label: 'Meetings',              about: 'The latest notes and open actions' },
@@ -24,7 +24,7 @@ export const WIDGETS = [
 export const widgetsFor = area => WIDGETS.filter(w => !w.only || w.only === (area ? 'area' : 'space'))
 
 export function defaultLayout(area, { outcomes, months }, shared) {
-  if (!area) return [{ id: 'dump', size: 'wide' }]
+  if (!area) return [{ id: 'dump', size: 'square' }, { id: 'people', size: 'square' }]
   const has = list => list.some(x => x.area_id === area.id)
   return [
     area.money_on_overview && { id: 'money', size: 'wide' },

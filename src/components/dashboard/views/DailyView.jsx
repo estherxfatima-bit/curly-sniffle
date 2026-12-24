@@ -14,6 +14,8 @@ import QuickAddExpense from '../../finance/QuickAddExpense'
 import DailyQuote from '../DailyQuote'
 import BrainDump from '../../shared/BrainDump'
 import NoteForTomorrow from '../NoteForTomorrow'
+import PinterestPicture from '../PinterestPicture'
+import { useLook } from '../../../hooks/useLook'
 import BusinessCard from '../../business/BusinessCard'
 import { useBusinessSpaces } from '../../../hooks/useBusinessSpaces'
 import { groupHabitsByTimeOfDay } from '../../../lib/habitUtils'
@@ -31,6 +33,7 @@ export const CARD_LABELS = {
   'quick-add-expense': 'Quick add expense',
   'brain-dump': 'Brain dump',
   'note-tomorrow': 'Note for tomorrow',
+  pinterest: 'Pinterest',
   business: 'Business: pressing',
   'business-week': 'Business: next 7 days',
   'business-each': 'Your businesses',
@@ -48,6 +51,8 @@ export const DEFAULT_ORDER = [
   { id: 'brain-dump', size: 'wide' },
   { id: 'note-tomorrow', size: 'square' },
 ]
+// In the looks these sit in the slim column unless they've been moved.
+const SLIM = ['pinterest', 'quote', 'mood', 'water', 'reading', 'quick-add-expense', 'finance-snapshot', 'note-tomorrow']
 const HYDRATION_GOAL = 2500
 
 export default function DailyView({
@@ -56,8 +61,9 @@ export default function DailyView({
   onHydrationAdd,
   financeTotalVariable, financeOverallBudget, onAddExpense,
   savedDailyQuote, onSaveDailyQuote, onToggleHabit,
-  editing, onResize, onRemoveCard, onAddCard,
+  editing, onResize, onSide, onRemoveCard, onAddCard,
 }) {
+  const { look } = useLook()
   const isMember = useBusinessSpaces().spaces.length > 0
   const order = (cardOrder?.length ? cardOrder : DEFAULT_ORDER)
 
@@ -72,12 +78,13 @@ export default function DailyView({
   const priorityTask = weekTasks.find(t => t.priority) || null
 
   const CARDS = {
+    pinterest: <PinterestPicture userId={user.id} />,
     business: <BusinessCard />,
     'business-week': <BusinessCard show="week" />,
     'business-each': <BusinessCard show="each" />,
 
     quote: (
-      <div className="card" style={{ textAlign: 'center' }}>
+      <div className="card look-quote" style={{ textAlign: 'center' }}>
         <DailyQuote
           userId={user.id}
           date={today}
@@ -270,16 +277,19 @@ export default function DailyView({
               <AddWidgetMenu available={available} onAdd={onAddCard} />
             </div>
           )}
-          <DraggableCardList cardOrder={order} onReorder={onReorder}>
-            {order.map(({ id, size }) => (
+          <DraggableCardList cardOrder={order} onReorder={onReorder} two={!!look}>
+            {order.map(({ id, size, side = SLIM.includes(id) }, i) => (
               <SortableCard
                 key={id}
                 id={id}
                 size={size}
+                side={look ? side : undefined}
+                place={i}
+                onSide={() => onSide(id, !side)}
                 editing={editing}
                 onResize={s => onResize(id, s)}
                 onRemove={() => onRemoveCard(id)}
-                onClick={!id.startsWith('business') && id !== 'quote' && id !== 'todos' && id !== 'mood' && id !== 'reading' && id !== 'calendar' && id !== 'finance-snapshot' && id !== 'quick-add-expense' && id !== 'brain-dump' && id !== 'note-tomorrow' ? () => openPanel(id === 'habits' ? 'habits' : id === 'water' ? 'water' : id === 'priority' ? 'tasks' : id, { habits, tasks: weekTasks, hydration }) : undefined}
+                onClick={!id.startsWith('business') && id !== 'pinterest' && id !== 'quote' && id !== 'todos' && id !== 'mood' && id !== 'reading' && id !== 'calendar' && id !== 'finance-snapshot' && id !== 'quick-add-expense' && id !== 'brain-dump' && id !== 'note-tomorrow' ? () => openPanel(id === 'habits' ? 'habits' : id === 'water' ? 'water' : id === 'priority' ? 'tasks' : id, { habits, tasks: weekTasks, hydration }) : undefined}
               >
                 {CARDS[id] || null}
               </SortableCard>
