@@ -231,6 +231,53 @@ Return JSON:
   return JSON.parse(jsonMatch[0])
 }
 
+// Extracts transaction rows visible in one or more screenshots (banking app
+// transaction lists, payment confirmations, receipts). Never invents a value
+// that isn't legible — unclear fields come back null with confidence
+// "uncertain" so the review screen can highlight them instead of silently
+// guessing. `images` is [{ base64, mimeType }].
+export async function extractTransactionsFromImages(images) {
+  const system = `You extract transaction details (date, merchant/description, amount) visible in screenshots of banking apps, payment confirmations, or receipts.
+Only report a value when it is clearly legible in the image. If a field is unclear, missing, or ambiguous, return null for that field and mark its confidence as "uncertain" — never guess, infer, or make up a plausible-looking value.
+Respond in valid JSON only.`
+
+  const content = [
+    ...images.map(img => ({
+      type: 'image',
+      source: { type: 'base64', media_type: img.mimeType, data: img.base64 },
+    })),
+    {
+      type: 'text',
+      text: `Extract every distinct transaction visible across these ${images.length} image(s) (0-indexed in the order given). Return JSON:
+{
+  "transactions": [
+    {
+      "date": "YYYY-MM-DD or null",
+      "description": "merchant/payee text as shown, or null",
+      "amount": positive number or null (always positive, direction goes in "direction"),
+      "direction": "money_out" or "money_in" or null if unclear (look for a minus sign, red text, 'sent'/'paid', vs a plus sign, green text, 'received'/'refund'),
+      "confidence": { "date": "certain or uncertain", "description": "certain or uncertain", "amount": "certain or uncertain", "direction": "certain or uncertain" },
+      "source_image_index": 0-based index of which image this came from
+    }
+  ]
+}
+If nothing legible is found in an image, don't invent a transaction for it. Never fabricate a date, amount, direction, or merchant that isn't actually visible.`,
+    },
+  ]
+
+  const data = await callClaudeProxy({
+    model: 'claude-opus-4-8',
+    max_tokens: 2048,
+    system,
+    messages: [{ role: 'user', content }],
+  })
+  const text = data.content[0].text
+  const jsonMatch = text.match(/\{[\s\S]*\}/)
+  if (!jsonMatch) throw new Error('No JSON in Claude response')
+  const parsed = JSON.parse(jsonMatch[0])
+  return parsed.transactions || []
+}
+
 export async function extractEventFromImage(base64Image, mimeType = 'image/jpeg') {
   const system = `You extract event details from screenshots or images of invites, posts, or announcements. Be precise. If a field is unclear, return null for it. Respond in valid JSON only.`
 

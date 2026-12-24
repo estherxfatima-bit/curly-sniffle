@@ -6,19 +6,19 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../hooks/useAuth'
 import { generateFinanceSummary, generateDebtAllocationRecommendation } from '../lib/aiLog'
 import ArcRing from '../components/ui/ArcRing'
-import BudgetRing from '../components/finance/BudgetRing'
 import QuickAddFab from '../components/finance/QuickAddFab'
 import SpendingReminderBanner from '../components/finance/SpendingReminderBanner'
-import StatementImport from '../components/finance/StatementImport'
+import ImportTransactions from '../components/finance/ImportTransactions'
+import ImportsHistory from '../components/finance/ImportsHistory'
 import { SortableCard, DraggableCardList } from '../components/dashboard/DraggableCard'
 import AddWidgetMenu from '../components/dashboard/AddWidgetMenu'
-import { VARIABLE_CATS, CAT_COLORS, CAT_EMOJI, toMonthly, sanitizeAmountInput, shouldShowSpendingReminder, isReminderDismissedToday, dismissReminderToday } from '../lib/financeUtils'
+import { VARIABLE_CATS, CAT_COLORS, CAT_EMOJI, toMonthly, sanitizeAmountInput, shouldShowSpendingReminder, isReminderDismissedToday, dismissReminderToday, isSpendableExpense } from '../lib/financeUtils'
 import PeriodNav from '../components/ui/PeriodNav'
 import { getCurrentPeriodBounds, getTrailingBounds } from '../lib/periodNav'
 import useLockBodyScroll from '../hooks/useLockBodyScroll'
 import { Plus, Trash2, Sparkles, Pencil, Check as CheckIcon, X as XIcon, AlertCircle, Upload } from 'lucide-react'
 
-const TAX_RATE = 0.25 // 25% tax pot estimate for self-employed
+const DEFAULT_TAX_RATE = 0.25 // used only until the user's own saved rate loads
 
 const EXPENSE_CATS = ['Housing', 'Transport', 'Food', 'Subscriptions', 'Health', 'Education', 'Entertainment', 'Other']
 const FREQUENCIES = ['monthly', 'weekly', 'annual', 'one-off']
@@ -152,7 +152,11 @@ export default function FinancePage() {
   const [editingBudgets, setEditingBudgets] = useState(false)
   const [budgetInputs, setBudgetInputs] = useState({})
   const [hiddenCats, setHiddenCats] = useState([])
+  const [taxRate, setTaxRate] = useState(DEFAULT_TAX_RATE)
+  const [editingTaxRate, setEditingTaxRate] = useState(false)
+  const [taxRateInput, setTaxRateInput] = useState('')
   const [showCarryForwardPrompt, setShowCarryForwardPrompt] = useState(false)
+  const [showCompareLastMonth, setShowCompareLastMonth] = useState(false)
 
   // Settled debts & financial history
   const [showSettledDebts, setShowSettledDebts] = useState(false)
@@ -163,10 +167,10 @@ export default function FinancePage() {
   // Category filter for variable expenses list
   const [filterCat, setFilterCat] = useState(null)
 
-  // Accounts & monthly setup — collapsed by default to cut down the amount
-  // shown on page load (income/fixed/savings/debts/investments are things
-  // you set up once and revisit occasionally, not a daily glance).
-  const [showAccounts, setShowAccounts] = useState(false)
+  // Overview / Bills & Pots / Accounts & Net worth / Imports — recurring setup
+  // (income, bills, pots, debts, net worth) lives in its own tab instead of
+  // always being on screen, since it's checked occasionally, not daily.
+  const [activeTab, setActiveTab] = useState('overview')
 
   // "Add new" forms are hidden behind a button by default — one per list —
   // since adding a new income source/debt/etc. is rare next to just viewing them.
@@ -178,10 +182,11 @@ export default function FinancePage() {
   const [showAddSavingsAccount, setShowAddSavingsAccount] = useState(false)
   const [showAddInvestment, setShowAddInvestment] = useState(false)
 
-  // Bank statement import
+  // Statement/screenshot import
   const [showImport, setShowImport] = useState(false)
+  const [showAddTransaction, setShowAddTransaction] = useState(false)
   const [categoryRules, setCategoryRules] = useState([])
-  const [importedHashes, setImportedHashes] = useState(new Set())
+  const [pendingReviewCount, setPendingReviewCount] = useState(0)
 
   // Spending reminder banner
   const [reminderDismissed, setReminderDismissed] = useState(isReminderDismissedToday())
@@ -196,6 +201,11 @@ export default function FinancePage() {
 
   useEffect(() => { if (user) load() }, [user])
 
+  async function refreshPendingReviewCount() {
+    const { count } = await supabase.from('pending_transactions').select('id', { count: 'exact', head: true }).eq('user_id', user.id)
+    setPendingReviewCount(count || 0)
+  }
+
   async function load() {
     setLoading(true)
     const [incRes, fixRes, varRes, savRes, budRes, layoutRes, prefRes, debtsRes, savAccRes, invRes, owedRes, rulesRes] = await Promise.all([
@@ -205,7 +215,7 @@ export default function FinancePage() {
       supabase.from('savings_allocations').select('*').eq('user_id', user.id).order('created_at'),
       supabase.from('budgets').select('*').eq('user_id', user.id),
       supabase.from('dashboard_layout').select('card_order').eq('user_id', user.id).eq('view', 'finance').maybeSingle(),
-      supabase.from('user_preferences').select('hidden_budget_categories').eq('user_id', user.id).maybeSingle(),
+      supabase.from('user_preferences').select('hidden_budget_categories, tax_rate').eq('user_id', user.id).maybeSingle(),
       supabase.from('debts').select('*').eq('user_id', user.id).order('created_at', { ascending: true }),
       supabase.from('savings_accounts').select('*').eq('user_id', user.id).order('created_at'),
       supabase.from('investments').select('*').eq('user_id', user.id).order('created_at'),
@@ -218,9 +228,10 @@ export default function FinancePage() {
     setSavings(savRes.data || [])
     setBudgets(budRes.data || [])
     setCategoryRules(rulesRes.data || [])
-    setImportedHashes(new Set((varRes.data || []).map(v => v.import_hash).filter(Boolean)))
+    refreshPendingReviewCount()
     setCardOrder(normalizeOrder(layoutRes.data?.card_order))
     setHiddenCats(prefRes.data?.hidden_budget_categories || [])
+    setTaxRate(prefRes.data?.tax_rate ?? DEFAULT_TAX_RATE)
     setDebts(debtsRes.data || [])
     setSavingsAccounts(savAccRes.data || [])
     setInvestments(invRes.data || [])
@@ -274,30 +285,11 @@ export default function FinancePage() {
     setVariable(prev => [data, ...prev])
   }
 
-  // Bulk-insert reviewed statement rows, then save any newly-learned category
-  // rules so the same merchant auto-categorises on the next import.
-  async function importStatementTransactions(rows, newRules) {
-    const payload = rows.map(r => ({
-      user_id: user.id, name: r.description, amount: r.amount,
-      category: r.category, date: r.date, import_hash: r.hash,
-    }))
-    const { data, error } = await supabase.from('variable_expenses').insert(payload).select()
-    if (error) { alert(`Couldn't import: ${error.message}`); return }
-    setVariable(prev => [...(data || []), ...prev])
-    setImportedHashes(prev => new Set([...prev, ...rows.map(r => r.hash)]))
-
-    if (newRules.length) {
-      const { data: savedRules } = await supabase
-        .from('expense_category_rules')
-        .upsert(
-          newRules.map(r => ({ user_id: user.id, keyword: r.keyword, category: r.category })),
-          { onConflict: 'user_id,keyword' }
-        )
-        .select('keyword, category')
-      if (savedRules) {
-        setCategoryRules(prev => [...prev.filter(r => !savedRules.some(s => s.keyword === r.keyword)), ...savedRules])
-      }
-    }
+  // Called once ImportTransactions has committed rows to variable_expenses —
+  // just needs to fold them into local state and refresh the review count.
+  function handleImportCommitted(committedRows) {
+    setVariable(prev => [...(committedRows || []), ...prev])
+    refreshPendingReviewCount()
   }
 
   // Log a £0 "no spend" entry for today so the spending reminder doesn't nag and the day is on record.
@@ -837,6 +829,19 @@ export default function FinancePage() {
     setShowCarryForwardPrompt(false)
   }
 
+  // Self-employed tax pot rate — per-user setting, not a fixed value for everyone.
+  async function saveTaxRate() {
+    const pct = parseFloat(taxRateInput)
+    if (isNaN(pct) || pct < 0 || pct > 100) return
+    const rate = Math.round(pct) / 100
+    setTaxRate(rate)
+    setEditingTaxRate(false)
+    await supabase.from('user_preferences').upsert(
+      { user_id: user.id, tax_rate: rate, updated_at: new Date().toISOString() },
+      { onConflict: 'user_id' }
+    )
+  }
+
   // Card layout persistence
   async function saveCardOrder(newOrder) {
     setCardOrder(newOrder)
@@ -852,13 +857,14 @@ export default function FinancePage() {
   // Calculations
   const totalIncome   = income.reduce((s, i) => s + toMonthly(i.amount, i.frequency), 0)
   const selfEmpIncome = income.filter(i => i.is_self_employed).reduce((s, i) => s + toMonthly(i.amount, i.frequency), 0)
-  const taxPot        = selfEmpIncome * TAX_RATE
+  const taxPot        = selfEmpIncome * taxRate
   const totalFixed    = fixed.reduce((s, i) => s + i.amount, 0)
   const totalSavings  = savings.reduce((s, i) => s + toMonthly(i.amount, i.frequency), 0)
   const varThisMonth  = variable.filter(v => v.date.startsWith(thisMonth))
   // One-off expenses (moving costs, large irregular purchases) are tracked
-  // separately so they don't distort category budget comparisons.
-  const varThisMonthBudgeted = varThisMonth.filter(v => !v.is_one_off)
+  // separately so they don't distort category budget comparisons. Transfers
+  // and pot top-ups are real money movements but never spending.
+  const varThisMonthBudgeted = varThisMonth.filter(v => !v.is_one_off && isSpendableExpense(v))
   const totalVariable = varThisMonthBudgeted.reduce((s, i) => s + i.amount, 0)
   const totalOwedToMe = moneyOwed.filter(o => !o.settled).reduce((s, o) => s + o.amount, 0)
   const takeHome      = totalIncome - taxPot - totalFixed - totalSavings - totalVariable + totalOwedToMe
@@ -878,9 +884,11 @@ export default function FinancePage() {
   const periodEndStr = format(periodEnd, 'yyyy-MM-dd')
 
   const periodVariable = variable.filter(v => v.date >= periodStartStr && v.date <= periodEndStr)
-  const periodVariableBudgeted = periodVariable.filter(v => !v.is_one_off)
-  const periodTotal = periodVariable.reduce((s, i) => s + i.amount, 0)
+  const periodVariableBudgeted = periodVariable.filter(v => !v.is_one_off && isSpendableExpense(v))
+  // "Spent" never includes transfers/pot top-ups — those moved money, they didn't spend it.
+  const periodTotal = periodVariable.filter(isSpendableExpense).reduce((s, i) => s + i.amount, 0)
   const periodOverallBudget = overallBudget * BUDGET_SCALE[activeView]
+  const periodAllocated = totalSavings * BUDGET_SCALE[activeView]
   const periodCategorySpend = {}
   VARIABLE_CATS.forEach(c => { periodCategorySpend[c] = periodVariableBudgeted.filter(v => v.category === c).reduce((s, v) => s + v.amount, 0) })
   const periodCategoryBudget = {}
@@ -889,13 +897,8 @@ export default function FinancePage() {
   // Disposable income for the selected period: income/tax/fixed costs are monthly
   // constants, scaled to the period, minus that period's actual variable spending.
   const monthlyDisposableBase = totalIncome - taxPot - totalFixed - totalSavings + totalOwedToMe
-  const periodIncome = totalIncome * BUDGET_SCALE[activeView]
   const periodDisposableAllowance = monthlyDisposableBase * BUDGET_SCALE[activeView]
   const periodTakeHome = periodDisposableAllowance - periodTotal
-
-  // Disposable income colour: red if overspent, amber if thin margin, else green
-  const disposablePct = periodIncome > 0 ? (periodTakeHome / periodIncome) * 100 : (periodTakeHome >= 0 ? 100 : -1)
-  const disposableColor = periodTakeHome < 0 ? 'var(--danger)' : disposablePct < 15 ? 'var(--warning)' : 'var(--success)'
 
   // Net worth
   const totalSavingsBalance   = savingsAccounts.reduce((s, a) => s + (a.current_balance || 0), 0)
@@ -922,13 +925,14 @@ export default function FinancePage() {
 
   // Spending trend chart — trailing window + granularity follow the period view
   const { start: trailStart, end: trailEnd } = getTrailingBounds(refDate, activeView)
+  const spendableVariable = variable.filter(isSpendableExpense)
   const spendChartData = []
   let spendChartTitle
   if (activeView === 'daily') {
     spendChartTitle = 'Daily spending — last 14 days'
     for (let d = trailStart; d <= trailEnd; d = subDays(d, -1)) {
       const dStr = format(d, 'yyyy-MM-dd')
-      const total = variable.filter(v => v.date === dStr).reduce((s, v) => s + v.amount, 0)
+      const total = spendableVariable.filter(v => v.date === dStr).reduce((s, v) => s + v.amount, 0)
       spendChartData.push({ week: format(d, 'd MMM'), total })
     }
   } else if (activeView === 'weekly') {
@@ -937,14 +941,14 @@ export default function FinancePage() {
       const we = endOfWeek(ws, { weekStartsOn: 1 })
       const wsStr = format(ws, 'yyyy-MM-dd')
       const weStr = format(we, 'yyyy-MM-dd')
-      const total = variable.filter(v => v.date >= wsStr && v.date <= weStr).reduce((s, v) => s + v.amount, 0)
+      const total = spendableVariable.filter(v => v.date >= wsStr && v.date <= weStr).reduce((s, v) => s + v.amount, 0)
       spendChartData.push({ week: format(ws, 'd MMM'), total })
     }
   } else {
     spendChartTitle = 'Monthly spending — last 6 months'
     for (let ms = trailStart; ms <= trailEnd; ms = subMonths(ms, -1)) {
       const key = format(ms, 'yyyy-MM')
-      const total = variable.filter(v => v.date.startsWith(key)).reduce((s, v) => s + v.amount, 0)
+      const total = spendableVariable.filter(v => v.date.startsWith(key)).reduce((s, v) => s + v.amount, 0)
       spendChartData.push({ week: format(ms, 'MMM yy'), total })
     }
   }
@@ -958,6 +962,25 @@ export default function FinancePage() {
 
   const filteredVariable = filterCat ? periodVariable.filter(v => v.category === filterCat) : periodVariable
   const periodLabel = activeView === 'daily' ? 'today' : activeView === 'weekly' ? 'this week' : 'this month'
+
+  // Whether there's anything at all to show a dashboard about — gates the
+  // financial-health card so an empty account shows a setup prompt instead
+  // of a fabricated "all good" score.
+  const hasAnyFinanceData = income.length > 0 || fixed.length > 0 || variable.length > 0 || budgets.length > 0 || savings.length > 0
+
+  // Remaining budget is only ever a real figure the user set — never a
+  // guess derived from income. No budget set means "not set", not a number.
+  const anyCategoryBudgetSet = VARIABLE_CATS.some(c => (periodCategoryBudget[c] || 0) > 0)
+  const budgetIsSet = periodOverallBudget > 0 || anyCategoryBudgetSet
+  const budgetedTotal = periodOverallBudget > 0
+    ? periodOverallBudget
+    : VARIABLE_CATS.reduce((s, c) => s + (periodCategoryBudget[c] || 0), 0)
+  const budgetedSpend = periodOverallBudget > 0
+    ? periodTotal
+    : VARIABLE_CATS.filter(c => (periodCategoryBudget[c] || 0) > 0).reduce((s, c) => s + (periodCategorySpend[c] || 0), 0)
+  const remainingBudget = budgetedTotal - budgetedSpend
+  const remainingBudgetPct = budgetedTotal > 0 ? (remainingBudget / budgetedTotal) * 100 : 0
+  const remainingBudgetColor = remainingBudget < 0 ? 'var(--danger)' : remainingBudgetPct < 15 ? 'var(--warning)' : 'var(--success)'
 
   const monthlyBadge = (
     <span className="mono" style={{ fontSize: 10, color: 'var(--text-3)', fontWeight: 400, border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '1px 6px', marginLeft: 8 }}>
@@ -1348,19 +1371,47 @@ export default function FinancePage() {
           })()
         ) : (
           <>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 12 }}>
-              {VARIABLE_CATS.filter(cat => !hiddenCats.includes(cat)).map(cat => (
-                <div key={cat} onClick={e => { e.stopPropagation(); setFilterCat(filterCat === cat ? null : cat) }} style={{ outline: filterCat === cat ? `2px solid ${CAT_COLORS[cat]}` : 'none', borderRadius: 'var(--radius)' }}>
-                  <BudgetRing label={`${CAT_EMOJI[cat]} ${cat}`} spent={periodCategorySpend[cat]} budget={periodCategoryBudget[cat]} size={84} />
-                </div>
-              ))}
-            </div>
-            {/* Category spend breakdown bars — this month vs last month */}
             {(() => {
+              const activeCats = VARIABLE_CATS.filter(c => !hiddenCats.includes(c) && ((periodCategoryBudget[c] || 0) > 0 || (periodCategorySpend[c] || 0) > 0))
+              if (!activeCats.length) return (
+                <p style={{ fontSize: 12, color: 'var(--text-3)', fontStyle: 'italic', textAlign: 'center', padding: '16px 0' }}>
+                  No budgets set and nothing spent yet this {activeView === 'weekly' ? 'week' : 'month'}.
+                </p>
+              )
+              return (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }} onClick={e => e.stopPropagation()}>
+                  {activeCats.sort((a, b) => (periodCategorySpend[b] || 0) - (periodCategorySpend[a] || 0)).map(cat => {
+                    const spent = periodCategorySpend[cat] || 0
+                    const budget = periodCategoryBudget[cat] || 0
+                    const pct = budget > 0 ? Math.min(100, (spent / budget) * 100) : 0
+                    const over = budget > 0 && spent > budget
+                    const color = over ? 'var(--danger)' : (CAT_COLORS[cat] || 'var(--finance)')
+                    return (
+                      <div key={cat} onClick={() => setFilterCat(filterCat === cat ? null : cat)} style={{ cursor: 'pointer', outline: filterCat === cat ? `2px solid ${color}` : 'none', borderRadius: 4, padding: '2px 0' }}>
+                        <div className="flex items-center justify-between mb-1">
+                          <span style={{ fontSize: 12, color: 'var(--text-2)' }}>{CAT_EMOJI[cat]} {cat}</span>
+                          <span style={{ fontFamily: 'var(--font-mono)', fontSize: 11, color: over ? 'var(--danger)' : 'var(--text-3)' }}>
+                            £{spent.toFixed(0)}{budget > 0 ? ` of £${budget.toFixed(0)}` : ' · no budget set'}
+                          </span>
+                        </div>
+                        <div style={{ height: 7, borderRadius: 3.5, background: 'var(--bg-2)' }}>
+                          <div style={{ height: '100%', width: budget > 0 ? `${pct}%` : '100%', borderRadius: 3.5, background: budget > 0 ? color : 'var(--border)', transition: 'width 0.3s' }} />
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              )
+            })()}
+            <button className="btn btn-xs btn-ghost" style={{ marginTop: 14 }} onClick={e => { e.stopPropagation(); setShowCompareLastMonth(v => !v) }}>
+              {showCompareLastMonth ? 'Hide' : 'Compare to'} last month
+            </button>
+            {/* Category spend breakdown bars — this month vs last month */}
+            {showCompareLastMonth && (() => {
               const lastMonthStr = format(subMonths(refDate, 1), 'yyyy-MM')
               const lastMonthSpend = {}
               VARIABLE_CATS.forEach(c => {
-                lastMonthSpend[c] = variable.filter(v => !v.is_one_off && v.category === c && v.date.startsWith(lastMonthStr)).reduce((s, v) => s + v.amount, 0)
+                lastMonthSpend[c] = variable.filter(v => !v.is_one_off && isSpendableExpense(v) && v.category === c && v.date.startsWith(lastMonthStr)).reduce((s, v) => s + v.amount, 0)
               })
               const catsWithSpend = VARIABLE_CATS.filter(c => !hiddenCats.includes(c) && ((categorySpend[c] || 0) > 0 || (lastMonthSpend[c] || 0) > 0))
               if (!catsWithSpend.length) return null
@@ -1462,6 +1513,8 @@ export default function FinancePage() {
               <div key={i.id} className="flex items-center justify-between gap-2" style={{ fontSize: 13 }}>
                 <span style={{ color: 'var(--text-2)' }}>{CAT_EMOJI[i.category] || '📦'} {i.name}</span>
                 <div className="flex items-center gap-3">
+                  {i.is_transfer && <span className="mono" style={{ fontSize: 9, color: 'var(--text-3)', border: '1px solid var(--border)', borderRadius: 4, padding: '1px 5px' }} title="Transfer — not counted as spending">↔ transfer</span>}
+                  {i.is_shared && <span className="mono" style={{ fontSize: 9, color: 'var(--text-3)', border: '1px solid var(--border)', borderRadius: 4, padding: '1px 5px' }} title={i.shared_note || 'Shared/reimbursable'}>shared</span>}
                   <span className="mono" style={{ fontSize: 10, color: 'var(--text-3)' }}>{i.is_one_off ? '⭐ one-off · ' : ''}{i.category} · {i.date}</span>
                   <span style={{ fontFamily: 'var(--font-mono)', fontSize: 12, fontWeight: 500 }}>£{i.amount.toFixed(2)}</span>
                   <button className="btn-icon btn" onClick={() => startEdit('variable', i)}><Pencil size={12} /></button>
@@ -1483,7 +1536,28 @@ export default function FinancePage() {
         <div style={{ display: 'flex', gap: 20 }}>
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
             <ArcRing value={taxPot} max={totalIncome || 1} size={84} color="var(--creative)" label={`£${taxPot.toFixed(0)}`} sublabel="Tax pot" />
-            <p className="mono" style={{ fontSize: 10, color: 'var(--text-3)' }}>25% self-emp</p>
+            {editingTaxRate ? (
+              <div className="flex items-center gap-1" onClick={e => e.stopPropagation()}>
+                <input
+                  type="text" inputMode="decimal" autoFocus
+                  value={taxRateInput}
+                  onChange={e => setTaxRateInput(e.target.value.replace(/[^0-9.]/g, ''))}
+                  style={{ fontSize: 11, width: 40, padding: '2px 4px' }}
+                />
+                <span className="mono" style={{ fontSize: 10, color: 'var(--text-3)' }}>%</span>
+                <button className="btn-icon" style={{ width: 20, height: 20 }} onClick={saveTaxRate}><CheckIcon size={10} /></button>
+                <button className="btn-icon" style={{ width: 20, height: 20 }} onClick={() => setEditingTaxRate(false)}><XIcon size={10} /></button>
+              </div>
+            ) : (
+              <button
+                className="mono"
+                style={{ fontSize: 10, color: 'var(--text-3)', background: 'none', padding: 0, textDecoration: 'underline', textDecorationStyle: 'dotted' }}
+                onClick={e => { e.stopPropagation(); setTaxRateInput(Math.round(taxRate * 100).toString()); setEditingTaxRate(true) }}
+                title="This is your own setting — change it to match your actual tax rate"
+              >
+                {Math.round(taxRate * 100)}% self-emp
+              </button>
+            )}
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
             <ArcRing value={Math.max(0, takeHome)} max={totalIncome || 1} size={84} color={takeHome >= 0 ? 'var(--finance)' : 'var(--danger)'} label={`£${takeHome.toFixed(0)}`} sublabel="Take-home" />
@@ -1540,6 +1614,13 @@ export default function FinancePage() {
     ),
   }
 
+  const TABS = [
+    { id: 'overview', label: 'Overview' },
+    { id: 'bills', label: 'Bills & pots' },
+    { id: 'accounts', label: 'Accounts & net worth' },
+    { id: 'imports', label: 'Imports' },
+  ]
+
   return (
     <div>
       {/* Header */}
@@ -1547,123 +1628,182 @@ export default function FinancePage() {
         <div className="flex items-start justify-between gap-4">
           <div>
             <h1>Finance</h1>
-            <p>Monthly overview — income, expenses, budgets, and tax pot</p>
+            <p>Your money, at a glance</p>
           </div>
           <div className="flex items-center gap-2" style={{ flexShrink: 0 }}>
-            <button className="btn btn-sm btn-ghost" onClick={() => setShowImport(true)}>
-              <Upload size={13} /> Import statement
+            <button className="btn btn-sm btn-finance" style={{ color: '#fff' }} onClick={() => setShowImport(true)}>
+              <Upload size={13} /> Import transactions
             </button>
-            <button
-              className={`btn btn-sm ${editing ? 'btn-finance' : 'btn-ghost'}`}
-              style={editing ? { color: '#fff' } : {}}
-              onClick={() => setEditing(v => !v)}
-            >
-              {editing ? <><CheckIcon size={13} /> Done</> : <><Pencil size={13} /> Edit layout</>}
+            <button className="btn btn-sm btn-ghost" onClick={() => setShowAddTransaction(v => !v)}>
+              <Plus size={13} /> Add transaction
             </button>
+            {activeTab === 'overview' && (
+              <button
+                className={`btn btn-sm ${editing ? 'btn-finance' : 'btn-ghost'}`}
+                style={editing ? { color: '#fff' } : {}}
+                onClick={() => setEditing(v => !v)}
+              >
+                {editing ? <><CheckIcon size={13} /> Done</> : <><Pencil size={13} /> Edit layout</>}
+              </button>
+            )}
           </div>
         </div>
         <div className="page-header-decoration" style={{ color: 'var(--finance)' }}><FinanceDecoration /></div>
       </div>
 
       {showImport && (
-        <StatementImport
-          rules={categoryRules}
-          existingHashes={importedHashes}
-          onImport={importStatementTransactions}
-          onClose={() => setShowImport(false)}
+        <ImportTransactions
+          userId={user.id}
+          categoryRules={categoryRules}
+          existingExpenses={variable}
+          onCommitted={handleImportCommitted}
+          onClose={() => { setShowImport(false); refreshPendingReviewCount() }}
         />
       )}
 
-      {/* Spending reminder banner */}
-      {reminderDays !== false && !reminderDismissed && (
-        <SpendingReminderBanner days={reminderDays} onDismiss={() => { dismissReminderToday(); setReminderDismissed(true) }} />
-      )}
-
-      {/* Pending savings contributions reminder */}
-      {pendingTxns.length > 0 && activeView === 'monthly' && (
-        <div className="card mb-4" style={{ borderLeft: '3px solid var(--warning)', padding: '12px 16px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
-          <AlertCircle size={16} color="var(--warning)" style={{ flexShrink: 0 }} />
-          <div style={{ flex: 1, minWidth: 200 }}>
-            <p style={{ fontSize: 13, fontWeight: 600, color: 'var(--warning)' }}>
-              £{pendingTxns.reduce((s, t) => s + t.amount, 0).toFixed(2)} in unconfirmed savings — did this go through?
-            </p>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
-              {pendingTxns.map(t => (
-                <div key={t.id} className="flex items-center gap-2" style={{ fontSize: 12, color: 'var(--text-2)' }}>
-                  <span>{t.savings_accounts?.name || 'Savings'}: £{t.amount.toFixed(2)}</span>
-                  <button className="btn btn-sm" style={{ background: 'var(--success)', color: '#fff', padding: '2px 8px', fontSize: 11 }} onClick={() => confirmSavingsTxn(t)}>Confirm</button>
-                  <button className="btn btn-sm btn-ghost" style={{ padding: '2px 8px', fontSize: 11 }} onClick={() => cancelSavingsTxn(t)}>Cancel</button>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Period view switcher + navigation */}
-      <div className="mb-6 flex items-center justify-between gap-3 wrap">
-        <PeriodNav activeView={activeView} onViewChange={setActiveView} refDate={refDate} onRefDateChange={setRefDate} accentColor="var(--finance)" />
-        {activeView === 'daily' && format(refDate, 'yyyy-MM-dd') === todayStr && (
-          <button
-            className="btn btn-sm btn-ghost"
-            onClick={logNoSpendToday}
-            disabled={variable.some(v => v.date === todayStr && v.name === 'No spend day')}
-          >
-            {variable.some(v => v.date === todayStr && v.name === 'No spend day') ? 'No spend day logged ✓' : 'No spend today'}
-          </button>
-        )}
-      </div>
-
-      {/* Hero section */}
-      <div className="card card-finance mb-6" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 28, padding: '24px 28px' }}>
-        <div>
-          <p className="mono" style={{ fontSize: 11, color: 'var(--text-3)', marginBottom: 6 }}>Total spent {periodLabel}</p>
-          <p style={{ fontFamily: 'var(--font-serif)', fontSize: 'clamp(1.7rem, 8vw, 2.6rem)', fontWeight: 700, letterSpacing: '-0.02em' }}>£{periodTotal.toFixed(0)}</p>
-        </div>
-        <BudgetRing label="Budget" spent={periodTotal} budget={periodOverallBudget} size={120} />
-        <div>
-          <p className="mono" style={{ fontSize: 11, color: 'var(--text-3)', marginBottom: 6 }}>Disposable income remaining</p>
-          <p style={{ fontFamily: 'var(--font-serif)', fontSize: 'clamp(1.5rem, 7vw, 2.2rem)', fontWeight: 700, letterSpacing: '-0.02em', color: disposableColor }}>£{periodTakeHome.toFixed(0)}</p>
-          <p className="mono" style={{ fontSize: 11, color: disposableColor, marginTop: 4 }}>
-            {periodOverallBudget > 0
-              ? (periodTotal <= periodOverallBudget ? `£${(periodOverallBudget - periodTotal).toFixed(0)} left of budget` : `£${(periodTotal - periodOverallBudget).toFixed(0)} over budget`)
-              : (periodTakeHome >= 0 ? `£${periodTakeHome.toFixed(0)} left ${periodLabel}` : `£${Math.abs(periodTakeHome).toFixed(0)} over budget ${periodLabel}`)}
-          </p>
-        </div>
-      </div>
-
-      {/* Financial health score */}
-      {activeView === 'monthly' && (
-        <div className="card mb-6" style={{ display: 'flex', alignItems: 'center', gap: 20, padding: '16px 20px' }}>
-          <div style={{ width: 64, height: 64, borderRadius: '50%', background: `${healthColor}22`, border: `3px solid ${healthColor}`, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-            <span style={{ fontFamily: 'var(--font-serif)', fontSize: 20, fontWeight: 700, color: healthColor }}>{healthScore}</span>
-          </div>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <p style={{ fontSize: 14, fontWeight: 700, color: healthColor, marginBottom: 2 }}>{healthLabel}</p>
-            <p style={{ fontSize: 12, color: 'var(--text-3)' }}>{healthSummary}</p>
-          </div>
-          <span className="mono" style={{ fontSize: 10, color: 'var(--text-3)', flexShrink: 0 }}>Financial health</span>
-        </div>
-      )}
-
-      {/* Accounts & monthly setup — collapsed by default. This is detail you check
-          occasionally (income, debts, savings, net worth), not the quick "how much
-          have I got left" glance most visits to Finance are for. */}
-      {activeView === 'monthly' && (
+      {showAddTransaction && (
         <div className="card mb-6" style={{ padding: '14px 18px' }}>
-          <button
-            onClick={() => setShowAccounts(v => !v)}
-            style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'none', padding: 0 }}
-          >
-            <span style={{ fontSize: 13, fontWeight: 600 }}>Accounts &amp; monthly setup</span>
-            <span className="mono" style={{ fontSize: 11, color: 'var(--text-3)' }}>
-              {showAccounts ? '▾ hide' : '▸ show — income, debts, savings, net worth'}
-            </span>
-          </button>
+          <div className="flex items-center justify-between mb-3">
+            <h3 style={{ fontSize: '0.9rem' }}>Add a transaction</h3>
+            <button className="btn-icon" onClick={() => setShowAddTransaction(false)}><XIcon size={14} /></button>
+          </div>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <input placeholder="Description" value={newVariable.name} onChange={e => setNewVariable(p => ({ ...p, name: e.target.value }))} style={{ fontSize: 12, flex: 2, minWidth: 140 }} />
+            <input type="text" inputMode="decimal" placeholder="£" value={newVariable.amount} onChange={e => setNewVariable(p => ({ ...p, amount: sanitizeAmountInput(e.target.value) }))} style={{ fontSize: 12, width: 80 }} />
+            <select value={newVariable.category} onChange={e => setNewVariable(p => ({ ...p, category: e.target.value }))} style={{ fontSize: 12 }}>
+              {VARIABLE_CATS.map(c => <option key={c}>{c}</option>)}
+            </select>
+            <input type="date" value={newVariable.date} onChange={e => setNewVariable(p => ({ ...p, date: e.target.value }))} style={{ fontSize: 12 }} />
+            <button className="btn btn-sm btn-finance" style={{ color: '#fff' }} onClick={() => { addVariable(); setShowAddTransaction(false) }}><Plus size={12} /> Add</button>
+          </div>
         </div>
       )}
 
-      {activeView === 'monthly' && showAccounts && (
+      {/* Tabs */}
+      <div className="mb-6" style={{ display: 'flex', gap: 4, borderBottom: '1px solid var(--border)' }}>
+        {TABS.map(t => (
+          <button
+            key={t.id}
+            onClick={() => setActiveTab(t.id)}
+            style={{
+              background: 'none', padding: '8px 14px', fontSize: 13, fontWeight: 600,
+              color: activeTab === t.id ? 'var(--finance)' : 'var(--text-3)',
+              borderBottom: activeTab === t.id ? '2px solid var(--finance)' : '2px solid transparent',
+              marginBottom: -1,
+            }}
+          >
+            {t.label}
+            {t.id === 'imports' && pendingReviewCount > 0 && (
+              <span className="mono" style={{ marginLeft: 6, fontSize: 10, color: 'var(--warning)' }}>({pendingReviewCount})</span>
+            )}
+          </button>
+        ))}
+      </div>
+
+      {activeTab === 'overview' && (
+        <>
+          {/* Spending reminder banner */}
+          {reminderDays !== false && !reminderDismissed && (
+            <SpendingReminderBanner days={reminderDays} onDismiss={() => { dismissReminderToday(); setReminderDismissed(true) }} />
+          )}
+
+          {/* Pending savings contributions reminder */}
+          {pendingTxns.length > 0 && activeView === 'monthly' && (
+            <div className="card mb-4" style={{ borderLeft: '3px solid var(--warning)', padding: '12px 16px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
+              <AlertCircle size={16} color="var(--warning)" style={{ flexShrink: 0 }} />
+              <div style={{ flex: 1, minWidth: 200 }}>
+                <p style={{ fontSize: 13, fontWeight: 600, color: 'var(--warning)' }}>
+                  £{pendingTxns.reduce((s, t) => s + t.amount, 0).toFixed(2)} in unconfirmed savings — did this go through?
+                </p>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
+                  {pendingTxns.map(t => (
+                    <div key={t.id} className="flex items-center gap-2" style={{ fontSize: 12, color: 'var(--text-2)' }}>
+                      <span>{t.savings_accounts?.name || 'Savings'}: £{t.amount.toFixed(2)}</span>
+                      <button className="btn btn-sm" style={{ background: 'var(--success)', color: '#fff', padding: '2px 8px', fontSize: 11 }} onClick={() => confirmSavingsTxn(t)}>Confirm</button>
+                      <button className="btn btn-sm btn-ghost" style={{ padding: '2px 8px', fontSize: 11 }} onClick={() => cancelSavingsTxn(t)}>Cancel</button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Period view switcher + navigation */}
+          <div className="mb-6 flex items-center justify-between gap-3 wrap">
+            <PeriodNav activeView={activeView} onViewChange={setActiveView} refDate={refDate} onRefDateChange={setRefDate} accentColor="var(--finance)" />
+            {activeView === 'daily' && format(refDate, 'yyyy-MM-dd') === todayStr && (
+              <button
+                className="btn btn-sm btn-ghost"
+                onClick={logNoSpendToday}
+                disabled={variable.some(v => v.date === todayStr && v.name === 'No spend day')}
+              >
+                {variable.some(v => v.date === todayStr && v.name === 'No spend day') ? 'No spend day logged ✓' : 'No spend today'}
+              </button>
+            )}
+          </div>
+
+          {!hasAnyFinanceData ? (
+            /* Nothing set up yet — a helpful prompt, not a fabricated "all good" score. */
+            <div className="card card-finance mb-6" style={{ textAlign: 'center', padding: '32px 20px' }}>
+              <p style={{ fontSize: 14, fontWeight: 600, marginBottom: 6 }}>Nothing here yet</p>
+              <p style={{ fontSize: 13, color: 'var(--text-3)', maxWidth: 420, margin: '0 auto' }}>
+                Import a bank statement or photos of your transactions, or add one manually using the buttons above, to see your spending here.
+              </p>
+            </div>
+          ) : (
+            <>
+              {/* Four headline figures: spent, remaining budget, allocated to pots, pending review */}
+              <div className="mb-6" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 16 }}>
+                <div className="card card-finance" style={{ padding: '18px 20px' }}>
+                  <p className="mono" style={{ fontSize: 11, color: 'var(--text-3)', marginBottom: 6 }}>Spent {periodLabel}</p>
+                  <p style={{ fontFamily: 'var(--font-serif)', fontSize: 'clamp(1.4rem, 6vw, 1.9rem)', fontWeight: 700, letterSpacing: '-0.02em' }}>£{periodTotal.toFixed(0)}</p>
+                </div>
+                <div className="card" style={{ padding: '18px 20px' }}>
+                  <p className="mono" style={{ fontSize: 11, color: 'var(--text-3)', marginBottom: 6 }}>Remaining budget</p>
+                  {budgetIsSet ? (
+                    <p style={{ fontFamily: 'var(--font-serif)', fontSize: 'clamp(1.4rem, 6vw, 1.9rem)', fontWeight: 700, letterSpacing: '-0.02em', color: remainingBudgetColor }}>£{remainingBudget.toFixed(0)}</p>
+                  ) : (
+                    <>
+                      <p style={{ fontSize: 15, color: 'var(--text-3)', fontStyle: 'italic' }}>Not set</p>
+                      <button className="btn btn-xs btn-ghost" style={{ marginTop: 4 }} onClick={startEditBudgets}>Set a budget</button>
+                    </>
+                  )}
+                </div>
+                <div className="card" style={{ padding: '18px 20px' }}>
+                  <p className="mono" style={{ fontSize: 11, color: 'var(--text-3)', marginBottom: 6 }}>Allocated to pots</p>
+                  <p style={{ fontFamily: 'var(--font-serif)', fontSize: 'clamp(1.4rem, 6vw, 1.9rem)', fontWeight: 700, letterSpacing: '-0.02em' }}>£{periodAllocated.toFixed(0)}</p>
+                </div>
+                <div className="card" style={{ padding: '18px 20px' }}>
+                  <p className="mono" style={{ fontSize: 11, color: 'var(--text-3)', marginBottom: 6 }}>Waiting for review</p>
+                  {pendingReviewCount > 0 ? (
+                    <button onClick={() => setShowImport(true)} style={{ background: 'none', padding: 0, textAlign: 'left' }}>
+                      <p style={{ fontFamily: 'var(--font-serif)', fontSize: 'clamp(1.4rem, 6vw, 1.9rem)', fontWeight: 700, letterSpacing: '-0.02em', color: 'var(--warning)' }}>{pendingReviewCount}</p>
+                    </button>
+                  ) : (
+                    <p style={{ fontSize: 15, color: 'var(--text-3)' }}>All caught up</p>
+                  )}
+                </div>
+              </div>
+
+              {/* Financial health score — only once there's real data behind it */}
+              {activeView === 'monthly' && (
+                <div className="card mb-6" style={{ display: 'flex', alignItems: 'center', gap: 20, padding: '16px 20px' }}>
+                  <div style={{ width: 64, height: 64, borderRadius: '50%', background: `${healthColor}22`, border: `3px solid ${healthColor}`, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                    <span style={{ fontFamily: 'var(--font-serif)', fontSize: 20, fontWeight: 700, color: healthColor }}>{healthScore}</span>
+                  </div>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <p style={{ fontSize: 14, fontWeight: 700, color: healthColor, marginBottom: 2 }}>{healthLabel}</p>
+                    <p style={{ fontSize: 12, color: 'var(--text-3)' }}>{healthSummary}</p>
+                  </div>
+                  <span className="mono" style={{ fontSize: 10, color: 'var(--text-3)', flexShrink: 0 }}>Financial health</span>
+                </div>
+              )}
+            </>
+          )}
+        </>
+      )}
+
+      {activeTab === 'bills' && (
         <div className="mb-6" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 16 }}>
           {incomeCard}
           {fixedCard}
@@ -1672,8 +1812,14 @@ export default function FinancePage() {
         </div>
       )}
 
-      {/* Net Worth section — Monthly view only, inside "Accounts & monthly setup" */}
-      {activeView === 'monthly' && showAccounts && (() => {
+      {activeTab === 'imports' && (
+        <div className="mb-6">
+          <ImportsHistory userId={user.id} onUndone={() => { load(); refreshPendingReviewCount() }} />
+        </div>
+      )}
+
+      {/* Net Worth section */}
+      {activeTab === 'accounts' && (() => {
         const DEBT_CATS = ['Credit Card', 'Loan', 'Overdraft', 'Borrowing', 'Other']
         const INV_TYPES = ['ISA', 'Pension', 'Stocks', 'Other']
         return (
@@ -2304,25 +2450,29 @@ export default function FinancePage() {
       })()}
 
       {/* Customisable card grid */}
-      {editing && (
-        <div className="mb-4">
-          <AddWidgetMenu available={available} onAdd={addCard} />
-        </div>
+      {activeTab === 'overview' && hasAnyFinanceData && (
+        <>
+          {editing && (
+            <div className="mb-4">
+              <AddWidgetMenu available={available} onAdd={addCard} />
+            </div>
+          )}
+          <DraggableCardList cardOrder={order} onReorder={saveCardOrder}>
+            {order.map(({ id, size }) => (
+              <SortableCard
+                key={id}
+                id={id}
+                size={size}
+                editing={editing}
+                onResize={s => resizeCard(id, s)}
+                onRemove={() => removeCard(id)}
+              >
+                {CARDS[id] || null}
+              </SortableCard>
+            ))}
+          </DraggableCardList>
+        </>
       )}
-      <DraggableCardList cardOrder={order} onReorder={saveCardOrder}>
-        {order.map(({ id, size }) => (
-          <SortableCard
-            key={id}
-            id={id}
-            size={size}
-            editing={editing}
-            onResize={s => resizeCard(id, s)}
-            onRemove={() => removeCard(id)}
-          >
-            {CARDS[id] || null}
-          </SortableCard>
-        ))}
-      </DraggableCardList>
 
       <QuickAddFab onAdd={addVariableQuick} />
     </div>
