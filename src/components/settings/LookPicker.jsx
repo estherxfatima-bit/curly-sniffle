@@ -1,13 +1,11 @@
 import { useState } from 'react'
 import { useLook } from '../../hooks/useLook'
-import { LOOKS, printUrl } from '../../lib/looks'
+import { LOOKS } from '../../lib/looks'
 
 function Sample({ look }) {
-  const mask = look.print ? `url(${printUrl(look.print)}) center / 260px` : 'none'
   return (
     <span className="look-sample" style={{ background: look.light.page }}>
       <span style={{ background: look.panel, color: look.on }}>Hello</span>
-      <span style={{ background: look.ground }}><i style={{ background: look.ink, WebkitMask: mask, mask }} /></span>
       <span style={{ background: look.light.card }}><b style={{ background: look.light.accent }} /></span>
       <span style={{ background: look.light.soft }} />
     </span>
@@ -29,7 +27,7 @@ export default function LookPicker() {
           </button>
         ))}
         <button aria-pressed={!look} onClick={() => pick(null)}>
-          <span className="look-sample original"><span>Hello</span><span /><span><b /></span><span /></span>
+          <span className="look-sample original"><span>Hello</span><span><b /></span><span /></span>
           <strong>Original</strong><small>How it looked before</small>
         </button>
       </div>
