@@ -3,17 +3,17 @@ import { Link } from 'react-router-dom'
 import { useSortable, SortableContext, rectSortingStrategy, arrayMove, sortableKeyboardCoordinates } from '@dnd-kit/sortable'
 import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors } from '@dnd-kit/core'
 import { CSS } from '@dnd-kit/utilities'
-import { Check, GripVertical, Scaling } from 'lucide-react'
+import { Check, GripVertical, Palette, Scaling } from 'lucide-react'
 import { useWidgetLayout } from '../../hooks/useWidgetLayout'
 import { byUrgency, dueState, paths, statusOf } from '../../lib/business'
-import AreaIcon from './AreaIcon'
 import DueLabel from './DueLabel'
 import Face from './Face'
+import Folder from './Folder'
 import Health from './Health'
 import Sizer from './Sizer'
 
-// Bigger cards show more of what's next, not more empty space.
-const TASKS = { small: 2, square: 4, wide: 6 }
+// Small is just the folder. Bigger adds where it's at and what's next.
+const TASKS = { square: 3, wide: 5 }
 
 // The way in to each business, grouped by who's in it. Everyone sets their own
 // sizes and order.
@@ -63,17 +63,24 @@ function Door({ area, items, members, size, editing, onSize }) {
   const open = items.filter(t => t.area_id === area.id && t.kind === 'task' && !t.done).sort(byUrgency)
   const late = open.filter(t => dueState(t) === 'overdue').length
   const people = members.length > 1 ? [...members.map(m => [m, open.filter(t => t.owner_id === m.user_id).length]), [null, open.filter(t => !t.owner_id).length]] : []
+  const full = size !== 'small'
   return (
-    <article ref={setNodeRef} className={`card business-door ${size}`} aria-label={area.name} style={{ transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.5 : 1, zIndex: isDragging ? 10 : undefined }}>
-      {editing && <div className="business-door-edit"><span {...attributes} {...listeners} aria-label={`Drag ${area.name}`}><GripVertical size={14} /> Drag to move</span><Sizer label={area.name} size={size} onSize={onSize} /></div>}
+    <article ref={setNodeRef} className={`business-door ${size} ${full ? 'card' : ''} ${editing ? 'editing' : ''}`} aria-label={area.name} style={{ transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.5 : 1, zIndex: isDragging ? 10 : undefined }}>
+      {editing && <div className="business-door-edit">
+        <span {...attributes} {...listeners} aria-label={`Drag ${area.name}`}><GripVertical size={14} /></span>
+        <Sizer label={area.name} size={size} onSize={onSize} />
+        <Link to={paths.area(area.id, 'settings')} className="btn-icon" aria-label={`Change ${area.name}'s folder`} title="Change the folder"><Palette size={14} /></Link>
+      </div>}
       <div className="business-door-in" inert={editing}>
+        <div className="business-door-folder"><Folder area={area} /></div>
         <div className="business-door-about">
-          <div className="business-door-top"><AreaIcon area={area} size={40} /><h3><Link to={paths.area(area.id)}>{area.name}</Link></h3><Health area={area} /></div>
-          <p className="business-clamp">{area.summary || 'No update yet. Go in and say where this is at.'}</p>
+          <h3><Link to={paths.area(area.id)}>{area.name}</Link></h3>
+          <Health area={area} />
+          {full && <p className="business-clamp">{area.summary || 'No update yet. Go in and say where this is at.'}</p>}
           <p className="business-door-count">{open.length ? `${open.length} to do` : 'Nothing to do yet'}{late > 0 && <b>, {late} overdue</b>}</p>
-          {open.length > 0 && people.length > 0 && <div className="business-door-who">{people.map(([m, count]) => <span key={m?.user_id || 'nobody'} title={`${m?.display_name || 'Nobody'}: ${count}`}><Face person={m} size={22} /><span className="sr-only">{m?.display_name || 'Nobody'}</span> {count}</span>)}</div>}
+          {full && open.length > 0 && people.length > 0 && <div className="business-door-who">{people.map(([m, count]) => <span key={m?.user_id || 'nobody'} title={`${m?.display_name || 'Nobody'}: ${count}`}><Face person={m} size={22} /><span className="sr-only">{m?.display_name || 'Nobody'}</span> {count}</span>)}</div>}
         </div>
-        {open.length > 0 && <ul aria-label={`Next in ${area.name}`}>{open.slice(0, TASKS[size]).map(t => <li key={t.id}><Link to={paths.task(t)}>{t.title}</Link><DueLabel item={t} short /></li>)}</ul>}
+        {full && open.length > 0 && <ul aria-label={`Next in ${area.name}`}>{open.slice(0, TASKS[size]).map(t => <li key={t.id}><Link to={paths.task(t)}>{t.title}</Link><DueLabel item={t} short /></li>)}</ul>}
       </div>
     </article>
   )

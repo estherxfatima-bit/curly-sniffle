@@ -3,7 +3,7 @@ import { Link, NavLink } from 'react-router-dom'
 import { format, parseISO } from 'date-fns'
 import { ArrowLeft, Pencil, Plus } from 'lucide-react'
 import { areaStyle, paths } from '../../lib/business'
-import AreaIcon from './AreaIcon'
+import Folder from './Folder'
 import Face from './Face'
 import Health from './Health'
 import StatusForm from './StatusForm'
@@ -19,7 +19,7 @@ export default function RoomHeader({ space, area, areas, full, numbers, onAdd, o
         {areas.map(a => <NavLink key={a.id} to={paths.area(a.id)} style={{ '--c': areaStyle(a).swatch }}><i />{a.name}</NavLink>)}
       </nav>
       <div className="business-title">
-        <AreaIcon area={area} size={48} />
+        <Folder area={area} />
         <h1>{area.name}</h1>
         <Health area={area} />
         {space.members.length > 1
