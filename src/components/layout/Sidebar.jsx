@@ -2,7 +2,7 @@ import { NavLink } from 'react-router-dom'
 import {
   LayoutDashboard, CalendarDays, Target, CheckSquare, Film,
   TrendingUp, Users, LogOut, Sun, Moon, Sparkles, PiggyBank, Heart, Settings,
-  BookOpen, ListChecks, Search, Calendar, GraduationCap, Briefcase, Building2,
+  BookOpen, ListChecks, Search, Calendar, GraduationCap, Building2,
 } from 'lucide-react'
 import { useAuth } from '../../hooks/useAuth'
 import { useTheme } from '../../hooks/useTheme'
@@ -14,7 +14,6 @@ const navItems = [
   { to: '/calendar',  label: 'Calendar',    icon: Calendar,        section: 'career'   },
   { to: '/goals',     label: 'Goals',       icon: Target,          section: 'career'   },
   { to: '/business',  label: 'Business',    icon: Building2,       section: 'business' },
-  { to: '/opportunities', label: 'Opportunities', icon: Briefcase,  section: 'creative' },
   { to: '/habits',    label: 'Habits',      icon: CheckSquare,     section: 'personal' },
   { to: '/content',   label: 'Content',     icon: Film,            section: 'creative' },
   { to: '/finance',   label: 'Finance',     icon: PiggyBank,       section: 'finance'  },

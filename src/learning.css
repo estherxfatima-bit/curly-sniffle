@@ -90,6 +90,9 @@
 .board-empty { position: absolute; top: 50%; left: 50%; width: min(80%, 330px); transform: translate(-50%, -50%); text-align: center; font-size: 16px; line-height: 1.5; pointer-events: none; }
 .board-state { position: absolute; left: 18px; bottom: 12px; font-size: 13.5px; color: var(--text-2); }
 .board-state button { background: none; font-size: inherit; font-weight: 600; color: var(--text); text-decoration: underline; }
+.learn-start { max-width: 620px; padding: 28px 30px !important; }
+.learn-start p { margin: 10px 0 20px; font-size: 16px; line-height: 1.5; }
+.learn-start > div { display: flex; flex-wrap: wrap; gap: 10px; }
 .learn-none { padding: 10px 0; font-size: 15px; line-height: 1.5; }
 .learn-week h3 { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
 .learn-week ul, .learn-steps { list-style: none; }
