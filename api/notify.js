@@ -1,6 +1,6 @@
 // /api/notify — insert an in-app notification + optional push notification for a user.
 // Called by the frontend after partner task assignment (or any future server-originated event).
-// POST { to_user_id, type, title, body, link, source_id }
+// POST { to_user_id, type, title, body, link, source_id, space_id? }
 // Header: Authorization: Bearer <supabase access token>
 import { createClient } from '@supabase/supabase-js'
 import { sendPushToSubscriptions } from './_lib/webpush.js'
@@ -20,9 +20,19 @@ export default async function handler(req, res) {
   const { data: userData, error: userErr } = await supabase.auth.getUser(token)
   if (userErr || !userData?.user) return res.status(401).json({ error: 'Invalid token' })
 
-  const { to_user_id, type, title, body, link, source_id } = req.body || {}
+  const { to_user_id, type, title, body, link, source_id, space_id } = req.body || {}
   if (!to_user_id || !type || !title) {
     return res.status(400).json({ error: 'to_user_id, type, and title are required' })
+  }
+
+  // Business alerts only go between people in the same space, and only if the
+  // person getting them has that kind switched on.
+  if (type.startsWith('business_')) {
+    const { data: people } = await supabase.from('business_members')
+      .select('user_id, notify_assigned, notify_comments').eq('space_id', String(space_id || '')).in('user_id', [to_user_id, userData.user.id])
+    const to = people?.find(p => p.user_id === to_user_id)
+    if (!to || !people.some(p => p.user_id === userData.user.id)) return res.status(403).json({ error: 'Not in the same space' })
+    if (type === 'business_comment' ? !to.notify_comments : !to.notify_assigned) return res.status(200).json({ ok: true, muted: true })
   }
 
   // Insert in-app notification (upsert so duplicate source_ids are silently ignored)

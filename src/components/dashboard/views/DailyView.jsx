@@ -14,6 +14,8 @@ import QuickAddExpense from '../../finance/QuickAddExpense'
 import DailyQuote from '../DailyQuote'
 import BrainDump from '../../shared/BrainDump'
 import NoteForTomorrow from '../NoteForTomorrow'
+import BusinessCard from '../../business/BusinessCard'
+import { useBusinessSpaces } from '../../../hooks/useBusinessSpaces'
 import { groupHabitsByTimeOfDay } from '../../../lib/habitUtils'
 
 export const CARD_LABELS = {
@@ -29,6 +31,7 @@ export const CARD_LABELS = {
   'quick-add-expense': 'Quick add expense',
   'brain-dump': 'Brain dump',
   'note-tomorrow': 'Note for tomorrow',
+  business: 'Business: pressing',
 }
 
 export const DEFAULT_ORDER = [
@@ -53,6 +56,7 @@ export default function DailyView({
   savedDailyQuote, onSaveDailyQuote, onToggleHabit,
   editing, onResize, onRemoveCard, onAddCard,
 }) {
+  const isMember = useBusinessSpaces().spaces.length > 0
   const order = (cardOrder?.length ? cardOrder : DEFAULT_ORDER)
 
   // Focus mode: narrow the whole dashboard down to just the one priority and
@@ -66,6 +70,8 @@ export default function DailyView({
   const priorityTask = weekTasks.find(t => t.priority) || null
 
   const CARDS = {
+    business: <BusinessCard />,
+
     quote: (
       <div className="card" style={{ textAlign: 'center' }}>
         <DailyQuote
@@ -230,7 +236,7 @@ export default function DailyView({
   }
 
   const available = Object.entries(CARD_LABELS)
-    .filter(([id]) => !order.some(o => o.id === id))
+    .filter(([id]) => !order.some(o => o.id === id) && (id !== 'business' || isMember))
     .map(([id, label]) => ({ id, label }))
 
   return (
@@ -269,7 +275,7 @@ export default function DailyView({
                 editing={editing}
                 onResize={s => onResize(id, s)}
                 onRemove={() => onRemoveCard(id)}
-                onClick={id !== 'quote' && id !== 'todos' && id !== 'mood' && id !== 'reading' && id !== 'calendar' && id !== 'finance-snapshot' && id !== 'quick-add-expense' && id !== 'brain-dump' && id !== 'note-tomorrow' ? () => openPanel(id === 'habits' ? 'habits' : id === 'water' ? 'water' : id === 'priority' ? 'tasks' : id, { habits, tasks: weekTasks, hydration }) : undefined}
+                onClick={id !== 'business' && id !== 'quote' && id !== 'todos' && id !== 'mood' && id !== 'reading' && id !== 'calendar' && id !== 'finance-snapshot' && id !== 'quick-add-expense' && id !== 'brain-dump' && id !== 'note-tomorrow' ? () => openPanel(id === 'habits' ? 'habits' : id === 'water' ? 'water' : id === 'priority' ? 'tasks' : id, { habits, tasks: weekTasks, hydration }) : undefined}
               >
                 {CARDS[id] || null}
               </SortableCard>

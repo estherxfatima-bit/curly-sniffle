@@ -7,6 +7,7 @@ import { parseSuggestedTasks, insertSuggestedTask } from '../../lib/suggestedTas
 import { format, startOfWeek, subWeeks, subDays } from 'date-fns'
 import { X, Send, Sparkles, Plus, ChevronDown, Check, RotateCcw } from 'lucide-react'
 import { getCurrentQuarter } from '../../lib/constants'
+import { loadBusinessContext, resolveBusinessTasks } from '../../lib/businessAssistant'
 import PriorityDot from '../shared/PriorityDot'
 import FormattedAiText from '../shared/FormattedAiText'
 import useLockBodyScroll from '../../hooks/useLockBodyScroll'
@@ -92,7 +93,7 @@ export default function AIPlanningPanel({ onClose }) {
 
     const sevenDaysAgo = format(subDays(new Date(), 7), 'yyyy-MM-dd')
 
-    const [goalsRes, tasksRes, habitsRes, logsRes, moodRes, todosRes, winsRes, profileRes, goalTasksRes, goalTodosRes, reflectionsRes] = await Promise.all([
+    const [goalsRes, tasksRes, habitsRes, logsRes, moodRes, todosRes, winsRes, profileRes, goalTasksRes, goalTodosRes, reflectionsRes, business] = await Promise.all([
       supabase.from('goals').select('id, category, primary_goal, tracking_type, metric_start, metric_target').eq('user_id', user.id).eq('quarter', quarter).eq('year', year),
       supabase.from('weekly_tasks').select('area, specific_task, complete, carried_forward, notes, dismissed').eq('user_id', user.id).gte('week_start', twoWeeksAgo),
       supabase.from('habits').select('id, name').eq('user_id', user.id),
@@ -104,6 +105,7 @@ export default function AIPlanningPanel({ onClose }) {
       supabase.from('weekly_tasks').select('goal_id, complete').eq('user_id', user.id).not('goal_id', 'is', null),
       supabase.from('daily_todos').select('goal_id, complete').eq('user_id', user.id).not('goal_id', 'is', null),
       supabase.from('daily_reflections').select('date, content').eq('user_id', user.id).gte('date', sevenDaysAgo).order('date', { ascending: false }).limit(7),
+      loadBusinessContext(),
     ])
 
     const moods = moodRes.data || []
@@ -142,6 +144,7 @@ export default function AIPlanningPanel({ onClose }) {
       quarterlyWins: (winsRes.data || []).map(w => w.text),
       personalContext: profileRes.data?.personal_context || '',
       recentReflections: reflectionsRes.data || [],
+      business,
     })
   }
 
@@ -155,7 +158,8 @@ export default function AIPlanningPanel({ onClose }) {
     setMessages(newMessages)
     try {
       const { response: res } = await generatePlan(user.id, { ...context, question: q, history: messages, aiMemory: recentEntries })
-      const { text, tasks } = parseSuggestedTasks(res)
+      const { text, tasks: raw } = parseSuggestedTasks(res)
+      const tasks = resolveBusinessTasks(raw, context.business)
       const taskOffset = suggestedTasks.length
       setSuggestedTasks(prev => [...prev, ...tasks])
       setTaskPriorities(prev => ({
@@ -264,7 +268,7 @@ export default function AIPlanningPanel({ onClose }) {
             )}
             <p className="mono mb-2" style={{ fontSize: 10 }}>Quick start</p>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-              {QUICK_PROMPTS.map(p => (
+              {(context?.business ? [...QUICK_PROMPTS, `What does ${context.business.spaces.map(s => s.name).join(' and ')} need from me this week?`] : QUICK_PROMPTS).map(p => (
                 <button
                   key={p}
                   className="btn btn-xs btn-ghost"
@@ -301,23 +305,24 @@ export default function AIPlanningPanel({ onClose }) {
                           const globalIdx = msg.taskOffset + ti
                           return (
                             <div key={ti} style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'var(--bg)', borderRadius: 'var(--radius)', padding: '8px 10px', border: '1px solid var(--border)' }}>
-                              <span className={`badge ${task.type === 'weekly' ? 'badge-career' : 'badge-finance'}`} style={{ fontSize: 9, flexShrink: 0 }}>
-                                {task.type === 'weekly' ? 'Weekly' : 'Daily'}
+                              <span className={`badge ${task.type === 'daily' ? 'badge-finance' : 'badge-career'}`} style={{ fontSize: 9, flexShrink: 0 }}>
+                                {{ weekly: 'Weekly', business: 'Business', business_done: 'Finished?' }[task.type] || 'Daily'}
                               </span>
                               <span style={{ fontSize: 12, flex: 1, color: 'var(--text)' }}>
                                 {task.type === 'weekly' ? task.specific_task : task.title}
+                                {task.type === 'business' && <span style={{ display: 'block', fontSize: 11, color: 'var(--text-3)' }}>{[task.area_name, task.owner_name || 'No owner', task.due_date && format(new Date(`${task.due_date}T12:00`), 'd MMM')].filter(Boolean).join(' · ')}</span>}
                               </span>
-                              <PriorityDot
+                              {task.type !== 'business_done' && <PriorityDot
                                 priority={taskPriorities[globalIdx] ?? null}
                                 onChange={v => setTaskPriorities(prev => ({ ...prev, [globalIdx]: v }))}
-                              />
+                              />}
                               <button
                                 className={`btn btn-xs ${addedTasks.has(globalIdx) ? 'btn-ghost' : 'btn-career'}`}
                                 style={addedTasks.has(globalIdx) ? {} : { color: '#fff' }}
                                 onClick={() => addSuggestedTask(task, globalIdx)}
                                 disabled={addedTasks.has(globalIdx)}
                               >
-                                {addedTasks.has(globalIdx) ? (<><Check size={12} /> Added</>) : (<><Plus size={12} /> Add</>)}
+                                {addedTasks.has(globalIdx) ? (<><Check size={12} /> {task.type === 'business_done' ? 'Done' : 'Added'}</>) : task.type === 'business_done' ? (<><Check size={12} /> Tick off</>) : (<><Plus size={12} /> Add</>)}
                               </button>
                             </div>
                           )

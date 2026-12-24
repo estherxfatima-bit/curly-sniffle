@@ -216,6 +216,9 @@ button { font-family: var(--font-body); cursor: pointer; border: none; outline: 
 .btn-personal { background: var(--personal); color: #fff; }
 .btn-personal:hover { opacity: 0.87; }
 
+.btn-business { background: var(--business); color: #fff; }
+.btn-business:hover { opacity: 0.87; }
+
 .btn-danger { background: transparent; color: var(--danger); border: 1.5px solid var(--danger); }
 .btn-danger:hover { background: var(--personal-tint); }
 
@@ -335,6 +338,10 @@ input[type="range"]::-webkit-slider-thumb {
   background: linear-gradient(140deg, rgba(61,138,98,0.06) 0%, transparent 65%);
   --section-color: var(--wellness);
 }
+.header-business {
+  background: linear-gradient(140deg, rgba(124,58,237,0.06) 0%, transparent 65%);
+  --section-color: var(--business);
+}
 .header-personal {
   background: linear-gradient(140deg, rgba(196,64,96,0.06) 0%, transparent 65%);
   --section-color: var(--personal);
@@ -350,6 +357,8 @@ input[type="range"]::-webkit-slider-thumb {
   min-width: 0;
 }
 .card-sm { padding: 16px 20px; }
+.business-card { transition: transform 0.15s, box-shadow 0.15s; }
+.business-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
 
 /* Section accent: 3px left border, white body */
 .card-career   { border-left: 3px solid var(--career);   }
@@ -856,3 +865,65 @@ input[type="range"]::-webkit-slider-thumb {
   from { opacity: 0; transform: translateY(20px); }
   to   { opacity: 1; transform: translateY(0); }
 }
+
+/* ── Business ── */
+.business-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); column-gap: 12px; }
+.timeline-names { width: 230px; }
+@media (max-width: 768px) { .timeline-names { width: 124px; } }
+
+.business-label { display: inline-block; margin-left: 6px; padding: 0 7px; border-radius: 10px; background: var(--bg-3); color: var(--text-2); font-size: 11px; }
+.business-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 8px; }
+.business-filters label { min-width: 0; }
+.business-filters span { display: block; font-size: 11px; color: var(--text-3); margin-bottom: 2px; }
+.business-filters select, .business-filters input { font-size: 12px; padding: 6px 8px; }
+
+/* Business: month view of tasks. On phones the tasks become coloured bars. */
+.business-cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-top: 1px solid var(--border); border-left: 1px solid var(--border); }
+.business-cal-head { padding: 5px 6px; font-size: 11px; color: var(--text-3); border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.business-cal-day { min-height: 104px; padding: 3px; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.business-cal-number { display: block; width: 100%; padding: 1px; background: none; text-align: left; font-size: 12px; color: var(--text-2); }
+.business-cal-number span { display: inline-block; min-width: 20px; padding: 1px 4px; border-radius: 10px; text-align: center; }
+.business-cal-chip { display: block; width: 100%; margin-top: 2px; padding: 3px 5px; border-left: 3px solid var(--chip); border-radius: 4px; background: var(--bg-2); font-size: 11px; line-height: 1.3; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.business-cal-more { padding: 2px 5px; background: none; font-size: 11px; color: var(--text-3); }
+@media (max-width: 768px) {
+  .business-cal-day { min-height: 58px; }
+  .business-cal-number { text-align: center; }
+  .business-cal-chip { height: 6px; padding: 0; font-size: 0; border-left: 0; border-radius: 3px; background: var(--chip); }
+  .business-cal-chip svg, .business-cal-more span, .business-cal-hint { display: none; }
+  .business-cal-more { display: block; width: 100%; padding: 0; font-size: 10px; }
+}
+
+/* Business: calmer building blocks */
+.business-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 20px; align-items: start; }
+.business-today { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 20px; align-items: start; }
+.business-clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.business-more { display: inline-flex; align-items: center; font-size: 13px; font-weight: 600; color: var(--business); text-decoration: none; }
+.business-link { padding: 0; background: none; text-align: left; font-weight: 600; color: var(--text); text-decoration: underline; text-decoration-color: var(--border-light); text-underline-offset: 3px; }
+.business-chip { padding: 5px 12px; border: 1px solid var(--border); border-radius: 16px; background: none; font-size: 12px; color: var(--text-2); }
+.business-chip[aria-pressed="true"] { background: var(--business-tint); border-color: var(--business); color: var(--text); font-weight: 600; }
+.business-details summary { padding: 6px 0; font-size: 13px; color: var(--text-2); cursor: pointer; }
+.business-tick { display: flex; align-items: center; gap: 6px; border-bottom: 1px solid var(--border); }
+.business-tick-button { padding: 12px 8px 12px 0; background: none; } /* a full thumb's width on phones */
+.business-tick-text { flex: 1; min-width: 0; padding: 8px 0; background: none; text-align: left; font-size: 14px; line-height: 1.4; color: var(--text); cursor: pointer; }
+.business-tick-text small, .business-pick small { font-size: 12px; color: var(--text-3); }
+.business-tick-text small { display: block; }
+.business-pick { display: block; width: 100%; margin-top: 6px; padding: 8px 10px; border-left: 3px solid; background: none; text-align: left; font-size: 13px; color: var(--text); }
+.business-pick:hover { background: var(--bg-2); }
+.business-line { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1.2fr) auto; gap: 6px; margin-bottom: 8px; }
+.business-line input, .business-line select { padding: 7px 9px; font-size: 13px; }
+.business-line input:first-child:nth-last-child(3) { grid-column: span 2; }
+.business-steps { display: flex; gap: 4px; margin: 0 0 14px; padding: 0; list-style: none; overflow-x: auto; }
+.business-steps li { flex: 1 0 auto; }
+.business-steps button { width: 100%; padding: 7px 8px; border-top: 3px solid var(--border-light); background: none; font-size: 12px; color: var(--text-3); white-space: nowrap; }
+.business-people small { color: var(--text-3); }
+.business-people tbody th { text-align: left; font-weight: 600; color: var(--text); }
+.business-notice { position: fixed; left: 50%; bottom: 24px; z-index: 320; display: flex; align-items: center; gap: 14px; max-width: calc(100vw - 32px); padding: 10px 16px; transform: translateX(-50%); border-radius: var(--radius); background: var(--text); color: var(--bg); font-size: 13px; box-shadow: var(--shadow-lg); }
+.business-notice button { background: none; color: inherit; font-weight: 700; text-decoration: underline; }
+@media (max-width: 768px) {
+  .business-notice { bottom: 84px; width: max-content; }
+  .business-line { grid-template-columns: minmax(0, 1fr) auto; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+  .business-line input, .business-line input:first-child:nth-last-child(3), .business-line select { grid-column: 1; }
+  .business-line > span { grid-row: 1; grid-column: 2; }
+}
+.business-two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+@media (max-width: 900px) { .business-two { grid-template-columns: 1fr; } }

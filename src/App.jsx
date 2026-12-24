@@ -24,6 +24,7 @@ import AdminAiUsagePage from './pages/AdminAiUsagePage'
 import LearningPage from './pages/LearningPage'
 import ReflectionsPage from './pages/ReflectionsPage'
 import OpportunitiesPage from './pages/OpportunitiesPage'
+import BusinessPage from './pages/BusinessPage'
 
 function AppRoutes() {
   const { session, loading } = useAuth()
@@ -61,6 +62,8 @@ function AppRoutes() {
             <Route path="/reflections" element={<ReflectionsPage />} />
             <Route path="/bucket-list" element={<BucketListPage />} />
             <Route path="/opportunities" element={<OpportunitiesPage />} />
+            <Route path="/business" element={<BusinessPage />} />
+            <Route path="/business/:areaId" element={<BusinessPage />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="/admin/ai-usage" element={<AdminAiUsagePage />} />
             <Route path="*"         element={<Navigate to="/" replace />} />

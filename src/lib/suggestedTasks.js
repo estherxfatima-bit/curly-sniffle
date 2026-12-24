@@ -1,5 +1,6 @@
 import { supabase } from './supabase'
 import { format, startOfWeek } from 'date-fns'
+import { addBusinessTask } from './businessAssistant'
 
 // Pull a ```json ... ``` block with a "suggested_tasks" array out of an AI response,
 // returning the cleaned display text (with the fence removed, wherever it sits — at
@@ -61,6 +62,12 @@ export async function insertSuggestedTask(userId, task, priority_level) {
       user_id: userId, text: task.title || task.specific_task || 'Untitled task',
       date: task.due_date || format(new Date(), 'yyyy-MM-dd'), complete: false, priority_level: priority,
     })
+  }
+  if (task.type === 'business') return addBusinessTask(task, userId, priority)
+  if (task.type === 'business_done') {
+    if (!task.item_id) return { error: new Error('That task is no longer open') }
+    const res = await supabase.from('business_items').update({ done: true, stage: 'done' }).eq('id', task.item_id).eq('done', false).select('id')
+    return res.error || res.data.length ? res : { error: new Error('That task is no longer open') }
   }
   return { error: new Error(`Unknown suggested task type: ${task.type}`) }
 }
