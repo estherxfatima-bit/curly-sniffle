@@ -23,6 +23,7 @@ import TimelineView from '../components/weekly/TimelineView'
 import WeeklyAgenda from '../components/calendar/WeeklyAgenda'
 import ArcRing from '../components/ui/ArcRing'
 import BusinessPicker from '../components/business/BusinessPicker'
+import SendToBusiness from '../components/business/SendToBusiness'
 import { useBusinessSpaces } from '../hooks/useBusinessSpaces'
 import GoalTaskPicker from '../components/dashboard/GoalTaskPicker'
 import BrainDump from '../components/shared/BrainDump'
@@ -68,6 +69,7 @@ export default function WeeklyPage() {
   const [showAddRow, setShowAddRow] = useState(false)
   const isBusinessMember = useBusinessSpaces().spaces.length > 0
   const [showBusinessPicker, setShowBusinessPicker] = useState(false)
+  const [sendingToBusiness, setSendingToBusiness] = useState(null)
   const [showGoalPicker, setShowGoalPicker] = useState(false)
   const [showReview, setShowReview] = useState(false)
   const [showPastReviews, setShowPastReviews] = useState(false)
@@ -778,6 +780,7 @@ export default function WeeklyPage() {
                               {task.recurring && <Repeat size={11} color="var(--career)" style={{ flexShrink: 0 }} title="Recurring every week" />}
                               {task.carried_forward && <span className="badge badge-warning" style={{ marginLeft: 6, fontSize: 9 }}>carried</span>}
                               {task.day_of_week != null && <span className="badge" style={{ marginLeft: 6, fontSize: 9, background: 'var(--career-tint)', color: 'var(--career)' }}>{DAY_SHORT_LABELS[task.day_of_week]}</span>}
+                              {task.business_item_id && <Building2 size={11} color="var(--business)" style={{ flexShrink: 0 }} aria-label="Linked to business" />}
                               {task.notes && <MessageSquare size={11} color="var(--creative)" style={{ flexShrink: 0 }} />}
                             </div>
                           </td>
@@ -812,6 +815,7 @@ export default function WeeklyPage() {
                                 onRemoveSubtask={subId => removeSubtask(task, subId)}
                                 onReorderSubtasks={subs => reorderSubtasks(task, subs)}
                                 onPushNextWeek={pushToNextWeek}
+                                onSendToBusiness={isBusinessMember ? setSendingToBusiness : null}
                               />
                             </td>
                           </tr>
@@ -914,6 +918,7 @@ export default function WeeklyPage() {
                   onRemoveSubtask={subId => removeSubtask(task, subId)}
                   onReorderSubtasks={subs => reorderSubtasks(task, subs)}
                   onPushNextWeek={pushToNextWeek}
+                  onSendToBusiness={isBusinessMember ? setSendingToBusiness : null}
                   onTogglePriority={togglePriority}
                   onDelete={deleteTask}
                 />
@@ -995,12 +1000,14 @@ export default function WeeklyPage() {
           onRemoveSubtask={subId => removeSubtask(tasks.find(t => t.id === detailTask.id) || detailTask, subId)}
           onReorderSubtasks={subs => reorderSubtasks(tasks.find(t => t.id === detailTask.id) || detailTask, subs)}
           onPushNextWeek={task => { pushToNextWeek(task); setDetailTask(null) }}
+          onSendToBusiness={isBusinessMember ? task => { setSendingToBusiness(task); setDetailTask(null) } : null}
         />
       )}
       {showReview && <WeeklyReviewModal weekStart={weekStartStr} incompleteTasks={tasks.filter(t => !t.complete && !t.dismissed)} onClose={() => setShowReview(false)} onComplete={() => { setShowReview(false); carryForwardIncomplete() }} />}
       {showCarryForwardReview && <CarryForwardReviewModal incompleteTasks={tasks.filter(t => !t.complete && !t.dismissed)} onConfirm={confirmCarryForward} onClose={() => setShowCarryForwardReview(false)} />}
       {showPastReviews && <PastReviews onClose={() => setShowPastReviews(false)} />}
       {showBusinessPicker && <BusinessPicker to="week" date={weekStartStr} onPulled={row => setTasks(prev => [...prev, row])} onClose={() => setShowBusinessPicker(false)} />}
+      {sendingToBusiness && <SendToBusiness from="week" source={sendingToBusiness} onSent={row => setTasks(prev => prev.map(t => t.id === row.id ? { ...t, ...row } : t))} onClose={() => setSendingToBusiness(null)} />}
       {showGoalPicker && <GoalTaskPicker goals={quarterGoals} milestones={milestones} milestoneTasks={milestoneTasks} onSelect={pullFromGoalTask} onClose={() => setShowGoalPicker(false)} />}
 
     </div>

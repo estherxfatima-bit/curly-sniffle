@@ -20,6 +20,9 @@ create table if not exists public.business_members (
   role          text not null default 'member' check (role in ('owner', 'member')),
   notify_assigned boolean not null default true,
   notify_comments boolean not null default true,
+  morning_alert   boolean not null default false, -- what's due, sent each morning
+  auto_pull       boolean not null default false, -- put my due tasks in my day
+  auto_pulled_on  date not null default '2000-01-01', -- so it happens once a day
   created_at    timestamptz not null default now(),
   primary key (space_id, user_id)
 );
@@ -87,6 +90,34 @@ create table if not exists public.business_projects (
   foreign key (space_id, owner_id) references public.business_members(space_id, user_id) on delete set null (owner_id)
 );
 
+-- What was said and decided. Tasks that come out of a meeting point back to it.
+create table if not exists public.business_meetings (
+  id          uuid primary key default gen_random_uuid(),
+  space_id    uuid not null references public.business_spaces(id) on delete cascade,
+  area_id     uuid,
+  project_id  uuid,
+  title       text not null check (length(trim(title)) between 1 and 160),
+  held_on     date not null,
+  attendees   text not null default '', -- free text: clients aren't members
+  notes       text not null default '' check (length(notes) <= 200000),
+  decisions   text not null default '',
+  created_by  uuid references auth.users(id) on delete set null default auth.uid(),
+  created_at  timestamptz not null default now(),
+  unique (id, space_id),
+  foreign key (area_id, space_id) references public.business_areas(id, space_id) on delete set null (area_id),
+  foreign key (project_id, space_id) references public.business_projects(id, space_id) on delete set null (project_id)
+);
+
+-- Thoughts that aren't tasks yet. Sorted = dealt with, whatever it became.
+create table if not exists public.business_dumps (
+  id          uuid primary key default gen_random_uuid(),
+  space_id    uuid not null references public.business_spaces(id) on delete cascade,
+  body        text not null check (length(trim(body)) between 1 and 2000),
+  sorted_at   timestamptz,
+  created_by  uuid references auth.users(id) on delete set null default auth.uid(),
+  created_at  timestamptz not null default now()
+);
+
 -- ── 2. Tasks, notes and links ────────────────────────────────────────────────
 create table if not exists public.business_items (
   id            uuid primary key default gen_random_uuid(),
@@ -115,6 +146,7 @@ create table if not exists public.business_items (
   done_by       uuid references auth.users(id) on delete set null,
   last_update_at timestamptz not null default now(), -- last change that means something, not a tidy-up
   next_item_id  uuid, -- the next one, once a repeating task is done
+  meeting_id    uuid, -- the meeting it came out of
   external_ref  text, -- id in the tool it was imported from
   created_by    uuid references auth.users(id) on delete set null,
   created_at    timestamptz not null default now(),
@@ -125,6 +157,7 @@ create table if not exists public.business_items (
   foreign key (area_id, space_id) references public.business_areas(id, space_id) on delete cascade,
   foreign key (section_id, area_id, space_id) references public.business_sections(id, area_id, space_id) on delete set null (section_id),
   foreign key (project_id, space_id) references public.business_projects(id, space_id) on delete set null (project_id),
+  foreign key (meeting_id, space_id) references public.business_meetings(id, space_id) on delete set null (meeting_id),
   foreign key (space_id, owner_id) references public.business_members(space_id, user_id) on delete set null (owner_id)
 );
 create index if not exists business_items_space_idx on public.business_items (space_id, done, due_date);
@@ -561,7 +594,7 @@ create policy "business_members: remove" on public.business_members
 do $$
 declare t text;
 begin
-  foreach t in array array['business_areas', 'business_sections', 'business_projects', 'business_items', 'business_blockers', 'business_templates', 'business_numbers', 'business_months', 'business_sources', 'business_outcomes', 'business_outcome_weeks', 'business_imports'] loop
+  foreach t in array array['business_areas', 'business_sections', 'business_projects', 'business_items', 'business_blockers', 'business_templates', 'business_numbers', 'business_months', 'business_sources', 'business_outcomes', 'business_outcome_weeks', 'business_imports', 'business_meetings', 'business_dumps'] loop
     execute format('alter table public.%I enable row level security', t);
     execute format('drop policy if exists "%s: members" on public.%I', t, t);
     execute format('create policy "%s: members" on public.%I for all to authenticated using (public.is_space_member(space_id)) with check (public.is_space_member(space_id))', t, t);
@@ -610,19 +643,19 @@ create policy "business_comments: delete own" on public.business_comments
 do $$
 declare t text;
 begin
-  foreach t in array array['business_spaces', 'business_members', 'business_areas', 'business_sections', 'business_projects', 'business_items', 'business_blockers', 'business_comments', 'business_templates', 'business_numbers', 'business_months', 'business_sources', 'business_outcomes', 'business_outcome_weeks', 'business_imports', 'business_checklists', 'business_checklist_items', 'business_checklist_log'] loop
+  foreach t in array array['business_spaces', 'business_members', 'business_areas', 'business_sections', 'business_projects', 'business_items', 'business_blockers', 'business_comments', 'business_templates', 'business_numbers', 'business_months', 'business_sources', 'business_outcomes', 'business_outcome_weeks', 'business_imports', 'business_meetings', 'business_dumps', 'business_checklists', 'business_checklist_items', 'business_checklist_log'] loop
     execute format('revoke all on public.%I from anon', t);
     execute format('revoke all on public.%I from authenticated', t);
   end loop;
 end $$;
 grant select on public.business_spaces, public.business_members, public.business_comments to authenticated;
 grant update (name, stale_days, stale_area_days) on public.business_spaces to authenticated;
-grant update (notify_assigned, notify_comments) on public.business_members to authenticated;
+grant update (notify_assigned, notify_comments, morning_alert, auto_pull, auto_pulled_on) on public.business_members to authenticated;
 grant select, delete on public.business_sources to authenticated;
 grant insert (space_id, area_id, name, url, sheet_id) on public.business_sources to authenticated; -- never the summary
 grant update (area_id, name) on public.business_sources to authenticated;
 grant select, insert on public.business_imports to authenticated;
-grant select, insert, update, delete on public.business_outcomes, public.business_outcome_weeks,
+grant select, insert, update, delete on public.business_meetings, public.business_dumps, public.business_outcomes, public.business_outcome_weeks,
   public.business_checklists, public.business_checklist_items, public.business_checklist_log to authenticated;
 grant delete on public.business_members, public.business_comments to authenticated;
 grant insert on public.business_comments to authenticated;

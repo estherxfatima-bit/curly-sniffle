@@ -9,6 +9,8 @@ import PriorityDot from '../shared/PriorityDot'
 import SubtaskList from '../shared/SubtaskList'
 import { deleteCalendarEvent } from '../../lib/googleCalendar'
 import BusinessPicker from '../business/BusinessPicker'
+import SendToBusiness from '../business/SendToBusiness'
+import { autoPullToday } from '../../lib/businessPull'
 import { useBusinessSpaces } from '../../hooks/useBusinessSpaces'
 import WeeklyPlanPicker from './WeeklyPlanPicker'
 import GoalTaskPicker from './GoalTaskPicker'
@@ -63,7 +65,9 @@ export default function DailyTodos({ compact = false, date = null, onDateChange 
   const [goals, setGoals] = useState([])
   const [milestones, setMilestones] = useState([])
   const [milestoneTasks, setMilestoneTasks] = useState([])
-  const isBusinessMember = useBusinessSpaces().spaces.length > 0
+  const { spaces: businessSpaces } = useBusinessSpaces()
+  const isBusinessMember = businessSpaces.length > 0
+  const [sendingToBusiness, setSendingToBusiness] = useState(null)
   const [showBusinessPicker, setShowBusinessPicker] = useState(false)
   const [showWeeklyPicker, setShowWeeklyPicker] = useState(false)
   const [showGoalPicker, setShowGoalPicker] = useState(false)
@@ -542,6 +546,16 @@ export default function DailyTodos({ compact = false, date = null, onDateChange 
 
   const allCategories = [...new Set([...categories, ...todos.map(t => t.category).filter(Boolean)])]
 
+  // Business tasks that are due drop into today by themselves, if that's switched on.
+  useEffect(() => {
+    if (!user || !isToday || !businessSpaces.length) return
+    let live = true
+    autoPullToday({ userId: user.id, spaces: businessSpaces, date: today }).then(added => {
+      if (live && added) loadTodosForDate(today)
+    })
+    return () => { live = false }
+  }, [user, isToday, businessSpaces])
+
   // Backfill: any category in use (typed before this feature existed) that has no colour
   // row yet gets one lazily assigned from the palette.
   useEffect(() => {
@@ -871,6 +885,7 @@ export default function DailyTodos({ compact = false, date = null, onDateChange 
                 onRemoveSubtask={sid => removeSubtask(todo, sid)}
                 onReorderSubtasks={subs => reorderSubtasks(todo, subs)}
                 onOpenTimer={() => setTimerTodo(todo)}
+                onSendToBusiness={isBusinessMember ? () => setSendingToBusiness(todo) : null}
               />
             ))}
           </div>
@@ -879,6 +894,10 @@ export default function DailyTodos({ compact = false, date = null, onDateChange 
 
       {showBusinessPicker && (
         <BusinessPicker to="today" date={viewDate} onPulled={row => setTodos(prev => [...prev, row])} onClose={() => setShowBusinessPicker(false)} />
+      )}
+
+      {sendingToBusiness && (
+        <SendToBusiness from="day" source={sendingToBusiness} onSent={row => setTodos(prev => prev.map(t => t.id === row.id ? { ...t, ...row } : t))} onClose={() => setSendingToBusiness(null)} />
       )}
 
       {showWeeklyPicker && (
@@ -955,7 +974,7 @@ function CategoryColorPicker({ current, onPick, onClose }) {
   )
 }
 
-function TodoItem({ todo, categories, catColor, goals, isTimerRunning, onToggle, onRemove, onPushTomorrow, onPushYesterday, onUpdateField, onToggleSubtask, onAddSubtask, onEditSubtask, onRemoveSubtask, onReorderSubtasks, onOpenTimer }) {
+function TodoItem({ todo, categories, catColor, goals, isTimerRunning, onToggle, onRemove, onPushTomorrow, onPushYesterday, onUpdateField, onToggleSubtask, onAddSubtask, onEditSubtask, onRemoveSubtask, onReorderSubtasks, onOpenTimer, onSendToBusiness }) {
   const [expanded,     setExpanded]     = useState(false)
   const [showOptions,  setShowOptions]  = useState(false)
   const [addingSub,    setAddingSub]    = useState(false)
@@ -1024,6 +1043,7 @@ function TodoItem({ todo, categories, catColor, goals, isTimerRunning, onToggle,
 
         {/* Priority dot — always visible, cycles Urgent/High/Medium/Low/None */}
         <PriorityDot priority={todo.priority_level} onChange={v => onUpdateField('priority_level', v)} />
+        {todo.business_item_id && <span title="Also on the Business page. Ticking it here ticks it there." style={{ display: 'flex', marginTop: 4, color: 'var(--business)', flexShrink: 0 }}><Building2 size={12} /></span>}
 
         {/* Text */}
         {editingText ? (
@@ -1213,6 +1233,13 @@ function TodoItem({ todo, categories, catColor, goals, isTimerRunning, onToggle,
         {!todo.complete && (
           <button className="btn-icon" style={{ padding: 2, color: 'var(--text-3)', flexShrink: 0 }} onClick={onPushTomorrow} title="Push to tomorrow">
             <FastForward size={12} />
+          </button>
+        )}
+
+        {/* Send to business */}
+        {onSendToBusiness && !todo.business_item_id && !todo.complete && !todo.archived && (
+          <button className="btn-icon" style={{ padding: 2, color: 'var(--text-3)', flexShrink: 0 }} onClick={onSendToBusiness} title="Send to business" aria-label="Send to business">
+            <Building2 size={12} />
           </button>
         )}
 

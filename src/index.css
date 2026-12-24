@@ -925,3 +925,5 @@ input[type="range"]::-webkit-slider-thumb {
   .business-line input, .business-line input:first-child:nth-last-child(3), .business-line select { grid-column: 1; }
   .business-line > span { grid-row: 1; grid-column: 2; }
 }
+.business-two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+@media (max-width: 900px) { .business-two { grid-template-columns: 1fr; } }

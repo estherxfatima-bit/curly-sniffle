@@ -2,7 +2,7 @@ import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 import TaskExpansion from './TaskExpansion'
 
-export default function TaskDetailPanel({ task, goals, onClose, onUpdateField, onDismiss, onToggleSubtask, onAddSubtask, onEditSubtask, onRemoveSubtask, onReorderSubtasks, onPushNextWeek }) {
+export default function TaskDetailPanel({ task, goals, onClose, onUpdateField, onDismiss, onToggleSubtask, onAddSubtask, onEditSubtask, onRemoveSubtask, onReorderSubtasks, onPushNextWeek, onSendToBusiness }) {
   if (!task) return null
   return createPortal(
     <div
@@ -29,6 +29,7 @@ export default function TaskDetailPanel({ task, goals, onClose, onUpdateField, o
             onRemoveSubtask={onRemoveSubtask}
             onReorderSubtasks={onReorderSubtasks}
             onPushNextWeek={onPushNextWeek}
+            onSendToBusiness={onSendToBusiness}
           />
         </div>
       </div>

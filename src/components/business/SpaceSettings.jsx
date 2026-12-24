@@ -71,6 +71,11 @@ export default function SpaceSettings({ space, areas, onChanged, onNewSpace, onI
           <label key={k} className="flex items-center gap-2" style={{ fontSize: 13, padding: '3px 0' }}><input type="checkbox" checked={!!me?.[k]} onChange={e => run(supabase.from('business_members').update({ [k]: e.target.checked }).eq('space_id', space.id).eq('user_id', user.id))} /> {label}</label>
         ))}
 
+        <h4 className="mb-2" style={{ marginTop: 24 }}>Do this for me</h4>
+        {[['auto_pull', 'Put my due and late tasks in my day', 'Happens the first time you open your to-dos each day.'], ['morning_alert', 'Tell me each morning what needs me', 'An alert at about 8am, with a short look back on Mondays. Nothing due, no alert.']].map(([k, label, hint]) => (
+          <label key={k} className="flex items-center gap-2" style={{ fontSize: 13, padding: '3px 0', alignItems: 'flex-start' }}><input type="checkbox" checked={!!me?.[k]} style={{ marginTop: 3 }} onChange={e => run(supabase.from('business_members').update({ [k]: e.target.checked }).eq('space_id', space.id).eq('user_id', user.id))} /> <span>{label}<span style={{ display: 'block', fontSize: 12, color: 'var(--text-3)' }}>{hint}</span></span></label>
+        ))}
+
         {isOwner && <>
           <h4 className="mb-2" style={{ marginTop: 24 }}>Weekly review</h4>
           {[['stale_days', 'Raise a task after this many days with nothing new', 90], ['stale_area_days', 'Raise a project or area after', 180]].map(([k, label, max]) => (

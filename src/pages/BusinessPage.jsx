@@ -22,6 +22,7 @@ import ItemModal from '../components/business/ItemModal'
 import ProjectModal from '../components/business/ProjectModal'
 import ProjectCards from '../components/business/ProjectCards'
 import ProjectHeader from '../components/business/ProjectHeader'
+import NotesView from '../components/business/NotesView'
 import DocsView from '../components/business/DocsView'
 import TemplatesModal from '../components/business/TemplatesModal'
 import SpaceSettings from '../components/business/SpaceSettings'
@@ -70,10 +71,10 @@ const planDates = () => ({
 
 const LOG_DAYS = 60
 const SYNC_AFTER = 60 * 60 * 1000 // re-read a linked sheet once an hour while someone's looking
-const EMPTY = { areas: [], sections: [], projects: [], items: [], blockers: [], numbers: [], months: [], templates: [], goals: [], checklists: [], entries: [], logs: [], sources: [], outcomes: [], outcomeWeeks: [] }
+const EMPTY = { areas: [], sections: [], projects: [], items: [], blockers: [], numbers: [], months: [], templates: [], goals: [], checklists: [], entries: [], logs: [], sources: [], outcomes: [], outcomeWeeks: [], meetings: [], dumps: [] }
 
 // /business is the overview, PAGES are the shared sections, /business/:areaId one area in full.
-const PAGES = { today: 'Today', tasks: 'Tasks', projects: 'Projects', docs: 'Docs', review: 'Weekly review' }
+const PAGES = { today: 'Today', tasks: 'Tasks', projects: 'Projects', notes: 'Ideas & meetings', docs: 'Docs', review: 'Weekly review' }
 function SpaceView({ space, spaces, onSwitch, onNewSpace }) {
   const { user } = useAuth()
   const { areaId } = useParams()
@@ -97,20 +98,21 @@ function SpaceView({ space, spaces, onSwitch, onNewSpace }) {
   const load = useCallback(async () => {
     const dates = planDates()
     const from = (table, order) => supabase.from(table).select('*').eq('space_id', space.id).order(order)
-    const [areas, items, blockers, numbers, months, templates, sections, projects, checklists, entries, logs, sources, outcomes, outcomeWeeks, goals, today, week] = await Promise.all([
+    const [areas, items, blockers, numbers, months, templates, sections, projects, checklists, entries, logs, sources, outcomes, outcomeWeeks, meetings, dumps, goals, today, week] = await Promise.all([
       from('business_areas', 'sort_order'), from('business_items', 'created_at'), from('business_blockers', 'item_id'),
       from('business_numbers', 'sort_order'), from('business_months', 'month'), from('business_templates', 'name'), from('business_sections', 'sort_order'), from('business_projects', 'created_at'),
       from('business_checklists', 'created_at'), from('business_checklist_items', 'sort_order'), from('business_checklist_log', 'for_date').gte('for_date', format(addDays(new Date(), -LOG_DAYS), 'yyyy-MM-dd')),
       from('business_sources', 'created_at'), from('business_outcomes', 'sort_order'), from('business_outcome_weeks', 'week_start'),
+      from('business_meetings', 'held_on'), from('business_dumps', 'created_at').is('sorted_at', null),
       supabase.from('goals').select('id, user_id, primary_goal, level, quarter, year, tracking_type, metric_start, metric_current, metric_target, metric_unit').eq('category', 'Business').in('user_id', space.members.map(m => m.user_id)),
       loadPulledIds({ to: 'today', date: dates.today, userId: user.id }),
       loadPulledIds({ to: 'week', date: dates.week, userId: user.id }),
     ])
-    const failed = [areas, items, blockers, numbers, months, templates, sections, projects, checklists, entries, logs, sources, outcomes, outcomeWeeks].find(r => r.error)
+    const failed = [areas, items, blockers, numbers, months, templates, sections, projects, checklists, entries, logs, sources, outcomes, outcomeWeeks, meetings, dumps].find(r => r.error)
     setError(failed ? `Couldn't load everything: ${failed.error.message}` : '')
     if (!failed) {
       setData({
-        checklists: checklists.data, entries: entries.data, logs: logs.data, sources: sources.data, outcomes: outcomes.data, outcomeWeeks: outcomeWeeks.data,
+        checklists: checklists.data, entries: entries.data, logs: logs.data, sources: sources.data, outcomes: outcomes.data, outcomeWeeks: outcomeWeeks.data, meetings: meetings.data, dumps: dumps.data,
         areas: areas.data, sections: sections.data, projects: projects.data, items: items.data, blockers: blockers.data, numbers: numbers.data.map(n => (n.source_id ? { ...n, value: String(sourceValue(sources.data.find(x => x.id === n.source_id), n.source_metric) ?? n.value) } : n)), months: months.data, templates: templates.data, goals: goals.data || [] })
       setPulled({ today, week })
     }
@@ -171,9 +173,10 @@ function SpaceView({ space, spaces, onSwitch, onNewSpace }) {
     const before = modal
     const query = before.id
       ? supabase.from('business_items').update(values).eq('id', before.id)
-      : supabase.from('business_items').insert({ ...values, space_id: space.id, created_by: user.id })
+      : supabase.from('business_items').insert({ ...values, space_id: space.id, meeting_id: before.meeting_id || null, created_by: user.id })
     const { data: saved, error: err } = await query.select().single()
     if (err) return `Couldn't save: ${err.message}`
+    if (before.dump_id) await supabase.from('business_dumps').update({ sorted_at: new Date().toISOString() }).eq('id', before.dump_id)
     const old = blockers.filter(b => b.item_id === saved.id).map(b => b.blocked_by)
     const add = blockedBy.filter(id => !old.includes(id)), drop = old.filter(id => !blockedBy.includes(id))
     const results = await Promise.all([
@@ -471,6 +474,8 @@ function SpaceView({ space, spaces, onSwitch, onNewSpace }) {
         <TodayView space={space} userId={user.id} data={data} todayIds={pulled.today} onToggle={toggle} onEdit={setModal} onPull={pull} onUnpull={unpull} onChanged={load} onError={fail} />
       ) : areaId === 'review' ? (
         <ReviewView space={space} userId={user.id} data={data} onPatch={patchTasks} onEdit={setModal} onChanged={load} onError={fail} />
+      ) : areaId === 'notes' ? (
+        <NotesView space={space} userId={user.id} data={data} openId={params.get('id')} onAdd={add} onEdit={setModal} onToggle={toggle} onChanged={load} onError={fail} />
       ) : areaId === 'docs' ? (
         <DocsView links={items.filter(i => i.kind === 'link')} areas={areas} projects={projects} sources={sources} openId={params.get('id')} onAdd={() => add({ kind: 'link' })} onEdit={setModal} onLink={linkSheet} onUnlink={unlinkSheet} onChanged={load} />
       ) : project ? (

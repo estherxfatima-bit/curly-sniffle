@@ -3,7 +3,7 @@ import { format } from 'date-fns'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../hooks/useAuth'
 import { TASK_AREAS, parseTimeAllocationToParts, buildTimeAllocation } from '../../lib/constants'
-import { Plus, Clock, Target, Send, CalendarDays, SkipForward, Repeat, Tag, Ban, RotateCcw, RefreshCw } from 'lucide-react'
+import { Plus, Clock, Target, Send, CalendarDays, SkipForward, Repeat, Tag, Ban, RotateCcw, RefreshCw, Building2 } from 'lucide-react'
 import SubtaskList from '../shared/SubtaskList'
 
 const HOUR_OPTS = Array.from({ length: 9 }, (_, i) => i) // 0-8 hours
@@ -11,7 +11,7 @@ const MINUTE_OPTS = [0, 15, 30, 45]
 const DAY_LABELS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 const FREQUENCIES = ['Daily', 'Weekly', '2x/week', '3x/week', 'One-off']
 
-export default function TaskExpansion({ task, goals, onUpdateField, onDismiss, onToggleSubtask, onAddSubtask, onEditSubtask, onRemoveSubtask, onReorderSubtasks, onPushNextWeek, readOnly }) {
+export default function TaskExpansion({ task, goals, onUpdateField, onDismiss, onToggleSubtask, onAddSubtask, onEditSubtask, onRemoveSubtask, onReorderSubtasks, onPushNextWeek, onSendToBusiness, readOnly }) {
   const { user } = useAuth()
   const [subInput, setSubInput] = useState('')
   const [notes, setNotes] = useState(task.notes || '')
@@ -233,6 +233,13 @@ export default function TaskExpansion({ task, goals, onUpdateField, onDismiss, o
             {onPushNextWeek && (
               <button className="btn btn-ghost btn-sm" onClick={() => onPushNextWeek(task)}>
                 <SkipForward size={13} /> Push to next week
+              </button>
+            )}
+            {task.business_item_id ? (
+              <span className="flex items-center gap-1" style={{ fontSize: 12, color: 'var(--business)' }}><Building2 size={13} /> On the Business page</span>
+            ) : onSendToBusiness && !task.recurring && (
+              <button className="btn btn-ghost btn-sm" onClick={() => onSendToBusiness(task)}>
+                <Building2 size={13} /> Send to business
               </button>
             )}
             {!showDismissInput && (
