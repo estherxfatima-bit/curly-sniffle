@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { X, Trash2, Plus, Check } from 'lucide-react'
 import useLockBodyScroll from '../../hooks/useLockBodyScroll'
-import { STAGES, REPEATS, wouldLoop, sortTasks } from '../../lib/business'
+import { EFFORT, STAGES, REPEATS, wouldLoop, sortTasks } from '../../lib/business'
 import { PRIORITY_LEVELS, PRIORITY_LABELS } from '../../lib/constants'
 import { ItemComments, ItemFiles } from './ItemExtras'
 
@@ -13,7 +13,7 @@ export default function ItemModal({ item, areas, members, items, blockers, secti
   const [form, setForm] = useState({
     area_id: item.area_id, kind: item.kind || 'task', title: item.title || '', detail: item.detail || '',
     url: item.url || '', owner_id: item.owner_id || '', start_date: item.start_date || '', due_date: item.due_date || '',
-    priority_level: item.priority_level || '', stage: item.stage || 'todo', section_id: item.section_id || '', project_id: item.project_id || '', labels: item.labels || [], repeats: item.repeats || '',
+    priority_level: item.priority_level || '', stage: item.stage || 'todo', section_id: item.section_id || '', project_id: item.project_id || '', labels: item.labels || [], repeats: item.repeats || '', effort: item.effort || '', follow_up_date: item.follow_up_date || '', collaborator_ids: item.collaborator_ids || [],
     is_milestone: !!item.is_milestone, subtasks: item.subtasks || [],
   })
   const [blockedBy, setBlockedBy] = useState(blockers.filter(b => b.item_id === item.id).map(b => b.blocked_by))
@@ -45,6 +45,7 @@ export default function ItemModal({ item, areas, members, items, blockers, secti
       detail: form.detail.trim() || null, url: url || null,
       owner_id: task(form.owner_id || null), start_date: task(form.start_date || null), due_date: task(form.due_date || null),
       project_id: form.project_id || null, section_id: task(form.section_id || null), priority_level: task(form.priority_level || null), labels: isTask ? withNewLabel() : [], repeats: task(form.repeats || null),
+      effort: task(form.effort || null), follow_up_date: task(form.follow_up_date || null), collaborator_ids: isTask ? form.collaborator_ids.filter(id => id !== form.owner_id) : [],
       is_milestone: isTask && form.is_milestone,
       stage: isTask ? form.stage : 'todo', subtasks: isTask ? withNewSub() : [],
     }, isTask ? blockedBy : [])
@@ -85,9 +86,9 @@ export default function ItemModal({ item, areas, members, items, blockers, secti
               </Field>
             )}
             {isTask && <>
-              <Field id="bi-owner" label="Who">
+              <Field id="bi-owner" label="Owner">
                 <select id="bi-owner" value={form.owner_id} onChange={e => set('owner_id', e.target.value)}>
-                  <option value="">Everyone</option>
+                  <option value="">No owner</option>
                   {members.map(m => <option key={m.user_id} value={m.user_id}>{m.display_name}</option>)}
                 </select>
               </Field>
@@ -102,6 +103,13 @@ export default function ItemModal({ item, areas, members, items, blockers, secti
                   {PRIORITY_LEVELS.map(p => <option key={p} value={p}>{PRIORITY_LABELS[p]}</option>)}
                 </select>
               </Field>
+              <Field id="bi-effort" label="Effort">
+                <select id="bi-effort" value={form.effort} onChange={e => set('effort', e.target.value)}>
+                  <option value="">Not sized</option>
+                  {Object.entries(EFFORT).map(([id, x]) => <option key={id} value={id}>{x.label}, {x.hint}</option>)}
+                </select>
+              </Field>
+              {(form.stage === 'waiting' || blockedBy.length > 0 || form.follow_up_date) && <Field id="bi-follow" label="Follow up on"><input id="bi-follow" type="date" value={form.follow_up_date} onChange={e => set('follow_up_date', e.target.value)} /></Field>}
               <Field id="bi-section" label="Section">
                 <select id="bi-section" value={form.section_id} onChange={async e => {
                   if (e.target.value !== 'new') { set('section_id', e.target.value); return }
@@ -133,6 +141,12 @@ export default function ItemModal({ item, areas, members, items, blockers, secti
               </div>
               <datalist id="bi-labels">{labels.map(l => <option key={l} value={l} />)}</datalist>
             </Field>
+            {members.length > 1 && (
+              <div className="flex gap-3 wrap mb-4" role="group" aria-label="Also helping" style={{ fontSize: 13 }}>
+                <span>Also helping:</span>
+                {members.filter(m => m.user_id !== form.owner_id).map(m => <label key={m.user_id} className="flex items-center gap-1"><input type="checkbox" checked={form.collaborator_ids.includes(m.user_id)} onChange={e => set('collaborator_ids', e.target.checked ? [...form.collaborator_ids, m.user_id] : form.collaborator_ids.filter(x => x !== m.user_id))} /> {m.display_name}</label>)}
+              </div>
+            )}
             <div className="flex gap-4 wrap mb-4">
               <label className="flex items-center gap-2" style={{ fontSize: 13, cursor: 'pointer' }}><input type="checkbox" checked={form.is_milestone} onChange={e => set('is_milestone', e.target.checked)} /> Milestone</label>
             </div>

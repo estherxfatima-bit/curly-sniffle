@@ -4,7 +4,7 @@ import { PROJECT_STATUS, areaStyle, googleEmbed } from '../../lib/business'
 import ProjectProgress from './ProjectProgress'
 
 // Top of a project's own page: what it is, how far along, its docs and notes.
-export default function ProjectHeader({ project, items, areas, members, onEdit, onEditItem, onAdd }) {
+export default function ProjectHeader({ project, items, areas, members, onStep, onEdit, onEditItem, onAdd }) {
   const area = areas.find(a => a.id === project.area_id)
   const { color } = areaStyle(area)
   const status = PROJECT_STATUS[project.status]
@@ -21,6 +21,14 @@ export default function ProjectHeader({ project, items, areas, members, onEdit, 
         <button className="btn-icon" onClick={onEdit} aria-label="Edit project"><Pencil size={13} /></button>
       </div>
       {project.brief && <p style={{ fontSize: 14, color: 'var(--text)', lineHeight: 1.5, marginBottom: 12 }}>{project.brief}</p>}
+      {project.workflow.length > 0 && (
+        <ol className="business-steps" aria-label="Steps">
+          {project.workflow.map((s, i) => {
+            const at = project.workflow.indexOf(project.workflow_stage)
+            return <li key={s}><button aria-current={i === at ? 'step' : undefined} style={i <= at ? { borderTopColor: color, color: 'var(--text)', fontWeight: i === at ? 700 : 400 } : undefined} onClick={() => onStep(s)}>{s}</button></li>
+          })}
+        </ol>
+      )}
       <ProjectProgress project={project} items={items} members={members} color={color} />
       {items.filter(i => i.kind === 'note').map(n => (
         <button key={n.id} onClick={() => onEditItem(n)} style={{ display: 'flex', gap: 8, width: '100%', textAlign: 'left', background: 'none', padding: '6px 0', fontSize: 13, color: 'var(--text-2)' }}>

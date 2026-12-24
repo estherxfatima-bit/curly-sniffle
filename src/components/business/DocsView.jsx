@@ -1,11 +1,15 @@
 import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ExternalLink, FileText, Link2, Maximize2, Pencil, Plus } from 'lucide-react'
+import SourcePanel from './SourcePanel'
 import { areaStyle, googleEmbed } from '../../lib/business'
 
+const sheetId = url => url?.match(/^https:\/\/docs\.google\.com\/spreadsheets\/(?:u\/\d+\/)?d\/([\w-]{20,})/)?.[1]
+
 // Every saved link in one place. Google files open here; anything else opens in a new tab.
-export default function DocsView({ links, areas, projects, openId, onAdd, onEdit }) {
+export default function DocsView({ links, areas, projects, sources, openId, onAdd, onEdit, onLink, onUnlink, onChanged }) {
   const navigate = useNavigate()
+  const sourceOf = l => sources.find(s => s.sheet_id === sheetId(l.url))
   const open = links.find(l => l.id === openId && googleEmbed(l.url)) || null
 
   return (
@@ -42,6 +46,10 @@ export default function DocsView({ links, areas, projects, openId, onAdd, onEdit
           })}
         </div>
       </section>
+      {open && (sourceOf(open)
+        ? <SourcePanel source={sourceOf(open)} onChanged={onChanged} />
+        : sheetId(open.url) && <section className="card card-sm flex items-center gap-3 wrap"><p style={{ flex: 1, minWidth: 220, fontSize: 13 }}>Is this a tracker? Life OS can read a short summary from it, so you only ever update the sheet.</p><button className="btn btn-sm btn-business" onClick={() => onLink(open, sheetId(open.url))}>Read a summary</button></section>)}
+      {open && sourceOf(open) && <button className="btn btn-xs btn-ghost" style={{ justifySelf: 'start' }} onClick={() => onUnlink(sourceOf(open))}>Stop reading this sheet</button>}
       {open && <Viewer key={open.id} link={open} />}
     </div>
   )

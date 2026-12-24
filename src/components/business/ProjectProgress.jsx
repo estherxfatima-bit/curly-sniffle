@@ -15,7 +15,7 @@ export default function ProjectProgress({ project, items, members, color }) {
   return (
     <div>
       <p style={{ fontSize: 12, color: 'var(--text-3)', marginBottom: 8 }}>
-        {members.find(m => m.user_id === project.owner_id)?.display_name || 'Everyone'} · <span style={over ? { color: 'var(--danger)', fontWeight: 600 } : undefined}>{dates}</span>
+        {members.find(m => m.user_id === project.owner_id)?.display_name || 'No lead yet'} · <span style={over ? { color: 'var(--danger)', fontWeight: 600 } : undefined}>{dates}</span>
       </p>
       <div style={{ height: 8, borderRadius: 4, background: 'var(--bg-3)', overflow: 'hidden' }}><div style={{ height: '100%', width: `${share}%`, background: color, borderRadius: 4 }} /></div>
       <p style={{ fontSize: 12, marginTop: 6 }}>{tasks.length ? `${done} of ${tasks.length} done` : 'No tasks yet'}{late > 0 && <span style={{ color: 'var(--danger)', fontWeight: 600 }}> · {late} overdue</span>}</p>

@@ -28,7 +28,7 @@ export default function BusinessCard() {
   if (!isMember) return null
   const pressing = (items || []).filter(i => isPressing(i)).sort(byUrgency)
   const members = spaces.flatMap(s => s.members)
-  const nameOf = id => members.find(m => m.user_id === id)?.display_name || 'Everyone'
+  const nameOf = id => members.find(m => m.user_id === id)?.display_name || 'No owner'
   const areaOf = i => areas.find(a => a.id === i.area_id)
 
   return (

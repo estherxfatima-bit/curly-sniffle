@@ -22,7 +22,7 @@ export default function TaskDashboard({ tasks, sections, areas, members, showAre
     ...areas.map(a => ({ key: a.id, name: showArea ? `${a.name} · No section` : 'No section', color: areaStyle(a).color, all: tasks.filter(t => t.area_id === a.id && !t.section_id) })),
   ].filter(r => r.all.length).map(r => ({ ...r, done: r.all.filter(t => t.done).length, total: r.all.length }))
 
-  const people = [...members.map(m => [m.display_name, open.filter(t => t.owner_id === m.user_id)]), ['Everyone / not given out', open.filter(t => !t.owner_id)]]
+  const people = [...members.map(m => [m.display_name, open.filter(t => t.owner_id === m.user_id)]), ['No owner', open.filter(t => !t.owner_id)]]
     .map(([name, list]) => ({ name, count: list.length, note: `${list.filter(t => dueState(t) === 'overdue').length} overdue` }))
   const priorities = [...PRIORITY_LEVELS.map(p => ({ name: PRIORITY_LABELS[p], color: PRIORITY_COLORS[p], count: open.filter(t => t.priority_level === p).length })),
     { name: 'No priority', count: open.filter(t => !t.priority_level).length }]
@@ -48,7 +48,7 @@ export default function TaskDashboard({ tasks, sections, areas, members, showAre
           {progress.map(r => <Meter key={r.key} name={r.name} value={r.done} max={r.total} color={r.color} text={`${r.done} of ${r.total}`} />)}
         </Panel>
         <div style={{ display: 'grid', gap: 24 }}>
-          <Panel title="Open tasks by person"><Bars rows={people} color="var(--business)" /></Panel>
+          <Panel title="Open tasks by person"><Bars rows={people} color="var(--business)" /><p style={{ fontSize: 11, color: 'var(--text-3)' }}>This counts tasks. A quick call and a full day's clean each count as one.</p></Panel>
           <Panel title="Open tasks by priority"><Bars rows={priorities} color="var(--text-3)" /></Panel>
           <Panel title="Finished each week">
             {done.length === undatedDone ? <p style={{ fontSize: 13, fontStyle: 'italic' }}>This fills in as you tick tasks off.</p> : <ResponsiveContainer width="100%" height={170}>

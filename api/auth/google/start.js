@@ -1,8 +1,9 @@
 // /api/auth/google/start — kicks off the Google OAuth flow for Calendar access
 // Call as /api/auth/google/start?token=<supabase access token>
+// Add &sheets=1 to also ask for read-only Google Sheets (used by the Business section).
 
 export default async function handler(req, res) {
-  const { token } = req.query
+  const { token, sheets } = req.query
 
   if (!token) {
     return res.status(400).json({ error: 'Missing token' })
@@ -17,8 +18,9 @@ export default async function handler(req, res) {
     response_type: 'code',
     access_type: 'offline',
     prompt: 'consent',
-    scope: 'https://www.googleapis.com/auth/calendar email profile',
-    state: token,
+    include_granted_scopes: 'true', // keep anything already agreed to
+    scope: `https://www.googleapis.com/auth/calendar email profile${sheets ? ' https://www.googleapis.com/auth/spreadsheets.readonly' : ''}`,
+    state: sheets ? `${token}|business` : token,
   })
 
   res.writeHead(302, { Location: `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}` })

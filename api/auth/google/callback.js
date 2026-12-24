@@ -19,18 +19,19 @@ export default async function handler(req, res) {
   const base = appBaseUrl()
   const requestUrl = new URL(req.url, `https://${req.headers.host}`)
   const code = requestUrl.searchParams.get('code')
-  const state = requestUrl.searchParams.get('state')
+  const [state, from] = (requestUrl.searchParams.get('state') || '').split('|')
+  const back = from === 'business' ? 'business/docs' : 'settings'
   const error = requestUrl.searchParams.get('error')
 
   if (error || !code || !state) {
     console.error('[google/callback] missing/invalid params from Google', { error, hasCode: !!code, hasState: !!state })
-    return res.redirect(302, `${base}/settings?google=error`)
+    return res.redirect(302, `${base}/${back}?google=error`)
   }
 
   const { data: userData, error: userErr } = await supabase.auth.getUser(state)
   if (userErr || !userData?.user) {
     console.error('[google/callback] failed to resolve user from state token', userErr?.message || userErr)
-    return res.redirect(302, `${base}/settings?google=error`)
+    return res.redirect(302, `${base}/${back}?google=error`)
   }
   const userId = userData.user.id
 
@@ -87,10 +88,10 @@ export default async function handler(req, res) {
       throw upsertErr
     }
 
-    return res.redirect(302, `${base}/settings?google=connected`)
+    return res.redirect(302, `${base}/${back}?google=connected`)
   } catch (e) {
     console.error('[google/callback] OAuth callback failed:', e.message)
     if (e.stack) console.error(e.stack)
-    return res.redirect(302, `${base}/settings?google=error`)
+    return res.redirect(302, `${base}/${back}?google=error`)
   }
 }

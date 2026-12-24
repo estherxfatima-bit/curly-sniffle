@@ -26,7 +26,7 @@ function MoneyTooltip({ active, payload, inLabel, outLabel, hasCosts }) {
   )
 }
 
-export default function MoneyPanel({ area, rows, onSave, onDelete }) {
+export default function MoneyPanel({ area, rows, onSave, onDelete, onSource }) {
   const [view, setView] = useState('chart')
   const { color } = areaStyle(area)
   const title = area.money_title || `${area.name}: money in and out`
@@ -81,7 +81,8 @@ export default function MoneyPanel({ area, rows, onSave, onDelete }) {
           </ResponsiveContainer>
         </>
       )}
-      {updated && <p style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 8 }}>Updated {format(parseISO(updated), 'd MMM yyyy')}</p>}
+      {updated && <p style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 8 }}>From: {area.money_source || 'typed in here'}. Last updated {format(parseISO(updated), 'd MMM yyyy')}.</p>}
+      {view === 'table' && <label className="flex items-center gap-2" style={{ fontSize: 12, marginTop: 10 }}>Where these figures come from<input key={area.money_source} defaultValue={area.money_source} placeholder="Monzo statement" style={{ width: 220, padding: '5px 8px', fontSize: 12 }} onBlur={e => e.target.value.trim() !== area.money_source && onSource(e.target.value.trim())} /></label>}
     </section>
   )
 }

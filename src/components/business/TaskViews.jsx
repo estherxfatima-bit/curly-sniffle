@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { List, Columns3, GanttChart, Plus, ChartNoAxesColumn, ChevronDown, ChevronRight, ArrowUp, ArrowDown, Pencil, Trash2, CheckSquare, CalendarDays, SlidersHorizontal } from 'lucide-react'
-import { SORTS, GROUP_OPTIONS, STAGES, buildGroups, openBlockers } from '../../lib/business'
+import { List, Columns3, GanttChart, Plus, ChartNoAxesColumn, ChevronDown, ChevronRight, ArrowUp, ArrowDown, Pencil, Trash2, CheckSquare, CalendarDays, SlidersHorizontal, X } from 'lucide-react'
+import Glossary from './Glossary'
+import { involves, isPressing, dueState, SORTS, GROUP_OPTIONS, STAGES, buildGroups, openBlockers } from '../../lib/business'
 import { PRIORITY_LEVELS, PRIORITY_LABELS } from '../../lib/constants'
 import TaskRow from './TaskRow'
 import Board from './Board'
@@ -12,16 +13,21 @@ const VIEWS = [['list', 'List', List], ['board', 'Board', Columns3], ['calendar'
 const KEY = 'business-tasks'
 const DEFAULTS = { view: 'list', group: 'section', sort: 'due', boardGroup: 'stage' }
 const DONE_SHOWN = 60
+const SAVED = 'business-task-views'
+const NO_FILTERS = { quick: '', project: '', owner: '', priority: '', label: '', text: '' }
+const QUICK = [['', 'All'], ['mine', 'Mine'], ['pressing', 'Pressing'], ['overdue', 'Overdue'], ['waiting', 'Waiting'], ['unowned', 'No owner']]
+const loadViews = () => { try { return JSON.parse(localStorage.getItem(SAVED) || '[]') } catch { return [] } }
 
 function saved() {
   try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || '{}') } } catch { return DEFAULTS }
 }
 
 // Give it a project to show only that project's tasks.
-export default function TaskViews({ items, blockers, sections, projects, project, areas, members, pulled, areaId, onArea, onAdd, onEdit, onToggle, onPull, onPatch, onSections, onTemplates }) {
+export default function TaskViews({ items, blockers, sections, projects, project, areas, members, userId, quick, pulled, areaId, onArea, onAdd, onEdit, onToggle, onPull, onPatch, onSections, onTemplates }) {
   const [prefs, setPrefs] = useState(saved)
-  const [filters, setFilters] = useState({ project: '', owner: '', priority: '', label: '', text: '' })
-  const [showFilters, setShowFilters] = useState(() => window.innerWidth > 768)
+  const [filters, setFilters] = useState({ ...NO_FILTERS, quick: quick || '' })
+  const [views, setViews] = useState(loadViews)
+  const [showFilters, setShowFilters] = useState(false)
   const [closed, setClosed] = useState([])
   const [showDone, setShowDone] = useState(false)
   const [selecting, setSelecting] = useState(false)
@@ -37,13 +43,23 @@ export default function TaskViews({ items, blockers, sections, projects, project
   const newTask = project ? { area_id: project.area_id, project_id: project.id } : { area_id: areaId }
   const labels = [...new Set(all.flatMap(t => t.labels || []))].sort((a, b) => a.localeCompare(b))
   const text = filters.text.trim().toLowerCase()
+  const inQuick = {
+    mine: t => involves(t, userId), pressing: t => isPressing(t), overdue: t => !t.done && dueState(t) === 'overdue',
+    waiting: t => !t.done && (t.stage === 'waiting' || openBlockers(t, blockers, items).length > 0), unowned: t => !t.done && !t.owner_id,
+  }[filters.quick]
   const tasks = all.filter(t =>
+    (!inQuick || inQuick(t)) &&
     (!filters.project || t.project_id === filters.project) &&
-    (!filters.owner || !t.owner_id || t.owner_id === filters.owner) &&
+    (!filters.owner || involves(t, filters.owner)) &&
     (!filters.priority || t.priority_level === filters.priority) &&
     (!filters.label || t.labels?.includes(filters.label)) &&
     (!text || `${t.title} ${t.detail || ''}`.toLowerCase().includes(text)))
   const filtering = Object.values(filters).some(Boolean)
+  const keepViews = next => { setViews(next); try { localStorage.setItem(SAVED, JSON.stringify(next)) } catch { /* private browsing */ } }
+  function saveView() {
+    const name = window.prompt('Name this view')?.trim()
+    if (name) keepViews([...views.filter(v => v.name !== name), { name, prefs, filters, areaId }])
+  }
 
   const { view } = prefs
   const wanted = view === 'board' ? prefs.boardGroup : prefs.group
@@ -75,9 +91,18 @@ export default function TaskViews({ items, blockers, sections, projects, project
             <button key={id} className={`btn btn-sm ${view === id ? 'btn-business' : 'btn-ghost'}`} aria-pressed={view === id} onClick={() => pref('view', id)}><Icon size={13} /> {label}</button>
           ))}
         </div>
-        <button className="btn btn-sm btn-ghost" aria-expanded={showFilters} onClick={() => setShowFilters(v => !v)}><SlidersHorizontal size={13} /> Group and filter{filtering ? ' (on)' : ''}</button>
+        <button className="btn btn-sm btn-ghost" aria-expanded={showFilters} onClick={() => setShowFilters(v => !v)}><SlidersHorizontal size={13} /> Group and filter{Object.entries(filters).some(([k, v]) => k !== 'quick' && v) ? ' (on)' : ''}</button>
         {areaId && <button className="btn btn-sm btn-ghost" onClick={() => onTemplates(areaId)}>Templates</button>}
         <button className="btn btn-sm btn-business" onClick={() => onAdd(newTask)}><Plus size={13} /> Task</button>
+      </div>
+
+      <div className="flex items-center gap-1 wrap mb-3" role="group" aria-label="Quick views">
+        {QUICK.map(([id, name]) => <button key={id} className="business-chip" aria-pressed={filters.quick === id} onClick={() => filter('quick', id)}>{name}</button>)}
+        {!project && views.map(v => (
+          <span key={v.name} className="flex items-center"><button className="business-chip" onClick={() => { setPrefs({ ...DEFAULTS, ...v.prefs }); setFilters({ ...NO_FILTERS, ...v.filters }); onArea(areas.some(a => a.id === v.areaId) ? v.areaId : null) }}>{v.name}</button>
+            <button className="btn-icon" style={{ padding: 3 }} aria-label={`Delete view ${v.name}`} onClick={() => keepViews(views.filter(x => x !== v))}><X size={10} /></button></span>
+        ))}
+        {filtering && <button className="btn btn-xs btn-ghost" onClick={() => setFilters(NO_FILTERS)}>Clear</button>}
       </div>
 
       {showFilters && <div className="business-filters mb-3">
@@ -88,10 +113,11 @@ export default function TaskViews({ items, blockers, sections, projects, project
         )}
         {(view === 'list' || view === 'board') && <Pick label="Sort by" value={prefs.sort} onChange={v => pref('sort', v)} options={Object.entries(SORTS).map(([id, [label]]) => [id, label])} />}
         {!project && projects.length > 0 && <Pick label="Project" value={filters.project} onChange={v => filter('project', v)} options={[['', 'Any'], ...projects.map(p => [p.id, p.name])]} />}
-        <Pick label="Person" value={filters.owner} onChange={v => filter('owner', v)} options={[['', 'Everyone'], ...members.map(m => [m.user_id, m.display_name])]} />
+        <Pick label="Person" value={filters.owner} onChange={v => filter('owner', v)} options={[['', 'Anyone'], ...members.map(m => [m.user_id, m.display_name])]} />
         <Pick label="Priority" value={filters.priority} onChange={v => filter('priority', v)} options={[['', 'Any'], ...PRIORITY_LEVELS.map(p => [p, PRIORITY_LABELS[p]])]} />
         {labels.length > 0 && <Pick label="Label" value={filters.label} onChange={v => filter('label', v)} options={[['', 'Any'], ...labels.map(l => [l, l])]} />}
         <label><span>Find</span><input value={filters.text} onChange={e => filter('text', e.target.value)} placeholder="Search tasks" /></label>
+        {!project && <button className="btn btn-xs btn-ghost" style={{ alignSelf: 'end' }} onClick={saveView}>Save this view</button>}
       </div>}
 
       {view === 'list' && (
@@ -108,7 +134,7 @@ export default function TaskViews({ items, blockers, sections, projects, project
           <Bulk label="Move to section" disabled={!picked.length} onPick={v => { const s = sections.find(x => x.id === v); bulk({ area_id: s.area_id, section_id: s.id }) }} options={sections.filter(s => !areaId || s.area_id === areaId).map(s => [s.id, areaId ? s.name : `${areas.find(a => a.id === s.area_id)?.name} · ${s.name}`])} />
           {projects.length > 0 && <Bulk label="Move to project" disabled={!picked.length} onPick={v => bulk({ project_id: v === 'none' ? null : v })} options={[...projects.map(p => [p.id, p.name]), ['none', 'No project']]} />}
           <Bulk label="Set priority" disabled={!picked.length} onPick={v => bulk({ priority_level: v === 'none' ? null : v })} options={[...PRIORITY_LEVELS.map(p => [p, PRIORITY_LABELS[p]]), ['none', 'No priority']]} />
-          <Bulk label="Give to" disabled={!picked.length} onPick={v => bulk({ owner_id: v === 'none' ? null : v })} options={[...members.map(m => [m.user_id, m.display_name]), ['none', 'Everyone']]} />
+          <Bulk label="Give to" disabled={!picked.length} onPick={v => bulk({ owner_id: v === 'none' ? null : v })} options={[...members.map(m => [m.user_id, m.display_name]), ['none', 'No owner']]} />
           <Bulk label="Set stage" disabled={!picked.length} onPick={v => bulk({ stage: v })} options={STAGES} />
         </div>
       )}
@@ -154,6 +180,7 @@ export default function TaskViews({ items, blockers, sections, projects, project
           </div>
         )
       })}
+      <Glossary />
     </section>
   )
 }

@@ -17,7 +17,7 @@ export default function AreaCard({ area, items, numbers }) {
         <h2 style={{ fontSize: '1.35rem', color: style.color, flex: 1 }}>{area.name}</h2>
         <span className={`badge ${health.badge}`}>{health.label}</span>
       </div>
-      <p style={{ fontSize: 14, color: 'var(--text)', lineHeight: 1.5 }}>{area.summary || 'No update yet.'}</p>
+      <p className="business-clamp" style={{ fontSize: 14, color: 'var(--text)', lineHeight: 1.5 }}>{area.summary || 'No update yet.'}</p>
       {numbers.length > 0 && (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10 }}>
           {numbers.slice(0, 3).map(n => (

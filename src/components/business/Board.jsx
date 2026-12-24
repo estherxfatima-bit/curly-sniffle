@@ -34,7 +34,7 @@ export default function Board({ groups, areaOf, members, waitingOn, showArea, by
             <Column key={g.key} group={g} count={byStage && g.key === 'done' ? done.length : open.length} onAdd={() => onAdd(g.patch)}>
               {[...open, ...done.slice(0, DONE_SHOWN)].map(t => (
                 <Card key={t.id} item={t} area={areaOf(t)} waiting={waitingOn(t)} showArea={showArea} groups={groups} groupKey={g.key}
-                  owner={members.find(m => m.user_id === t.owner_id)?.display_name || 'Everyone'} onEdit={onEdit} onMove={moveTo} />
+                  owner={members.find(m => m.user_id === t.owner_id)?.display_name || 'No owner'} onEdit={onEdit} onMove={moveTo} />
               ))}
               {done.length > DONE_SHOWN && <p style={{ fontSize: 12 }}>and {done.length - DONE_SHOWN} more done</p>}
             </Column>

@@ -37,7 +37,7 @@ export default function ProjectCards({ projects, items, areas, members, areaId, 
                 <h4 style={{ flex: 1, minWidth: 0, color: 'var(--text)', fontSize: 15 }}>{p.name}</h4>
                 <span className={`badge ${status.badge}`}>{status.label}</span>
               </div>
-              {!areaId && <p style={{ fontSize: 12, color, fontWeight: 600 }}>{a?.name}</p>}
+              {(!areaId || p.workflow_stage) && <p style={{ fontSize: 12, color, fontWeight: 600 }}>{[!areaId && a?.name, p.workflow_stage].filter(Boolean).join(' · ')}</p>}
               {p.brief && <p style={{ fontSize: 13, lineHeight: 1.45 }}>{p.brief}</p>}
               <div style={{ marginTop: 'auto' }}><ProjectProgress project={p} items={items} members={members} color={color} /></div>
             </Link>

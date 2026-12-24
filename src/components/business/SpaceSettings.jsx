@@ -5,10 +5,12 @@ import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../hooks/useAuth'
 import useLockBodyScroll from '../../hooks/useLockBodyScroll'
 import { COLORS } from '../../lib/business'
+import Glossary from './Glossary'
 
-export default function SpaceSettings({ space, areas, onChanged, onNewSpace, onClose }) {
+export default function SpaceSettings({ space, areas, onChanged, onNewSpace, onImport, onClose }) {
   useLockBodyScroll()
   const { user } = useAuth()
+  const me = space.members.find(m => m.user_id === user.id)
   const isOwner = space.members.find(m => m.user_id === user.id)?.role === 'owner'
   const [partners, setPartners] = useState([])
   const [newArea, setNewArea] = useState('')
@@ -62,6 +64,20 @@ export default function SpaceSettings({ space, areas, onChanged, onNewSpace, onC
           </select>
         ) : <p style={{ fontSize: 12 }}>To add someone, connect with them on the Partners page first.</p>)}
 
+        <p style={{ fontSize: 12, marginTop: 8 }}>Everyone here can see and change everything in {space.name}: tasks, money, files and comments. Owners can also rename it and add or remove people. Removing someone ends their access straight away and takes its open tasks out of their day and week.</p>
+
+        <h4 className="mb-2" style={{ marginTop: 24 }}>My alerts</h4>
+        {[['notify_assigned', "When I'm given a task"], ['notify_comments', 'When someone comments']].map(([k, label]) => (
+          <label key={k} className="flex items-center gap-2" style={{ fontSize: 13, padding: '3px 0' }}><input type="checkbox" checked={!!me?.[k]} onChange={e => run(supabase.from('business_members').update({ [k]: e.target.checked }).eq('space_id', space.id).eq('user_id', user.id))} /> {label}</label>
+        ))}
+
+        {isOwner && <>
+          <h4 className="mb-2" style={{ marginTop: 24 }}>Weekly review</h4>
+          {[['stale_days', 'Raise a task after this many days with nothing new', 90], ['stale_area_days', 'Raise a project or area after', 180]].map(([k, label, max]) => (
+            <label key={k} className="flex items-center gap-2" style={{ fontSize: 13, padding: '3px 0' }}><span style={{ flex: 1 }}>{label}</span><input type="number" min="1" max={max} defaultValue={space[k]} style={{ width: 76 }} onBlur={e => { const v = Number(e.target.value); if (v >= 1 && v <= max && v !== space[k]) run(supabase.from('business_spaces').update({ [k]: v }).eq('id', space.id)) }} /></label>
+          ))}
+        </>}
+
         <h4 className="mb-2" style={{ marginTop: 24 }}>Areas</h4>
         {areas.map(a => (
           <div key={a.id} className="flex items-center gap-2" style={{ marginBottom: 6 }}>
@@ -80,7 +96,11 @@ export default function SpaceSettings({ space, areas, onChanged, onNewSpace, onC
           <button type="submit" className="btn btn-ghost btn-sm" aria-label="Add area"><Plus size={12} /></button>
         </form>
         {error && <p role="alert" style={{ color: 'var(--danger)', fontSize: 13, marginTop: 10 }}>{error}</p>}
-        <button className="btn btn-ghost btn-sm" style={{ marginTop: 24 }} onClick={onNewSpace}><Plus size={12} /> Start another business space</button>
+        <div style={{ marginTop: 20 }}><Glossary /></div>
+        <div className="flex gap-2 wrap" style={{ marginTop: 20 }}>
+        <button className="btn btn-ghost btn-sm" onClick={onImport}>Import from Asana</button>
+        <button className="btn btn-ghost btn-sm" onClick={onNewSpace}><Plus size={12} /> Start another business space</button>
+        </div>
       </div>
     </div>,
     document.body,

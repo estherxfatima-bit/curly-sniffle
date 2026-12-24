@@ -5,7 +5,7 @@ import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../hooks/useAuth'
 import { useBusinessSpaces } from '../../hooks/useBusinessSpaces'
 import useLockBodyScroll from '../../hooks/useLockBodyScroll'
-import { areaStyle, byUrgency } from '../../lib/business'
+import { areaStyle, byUrgency, involves } from '../../lib/business'
 import { pullBusinessItem, loadPulledIds } from '../../lib/businessPull'
 import DueLabel from './DueLabel'
 
@@ -29,7 +29,7 @@ export default function BusinessPicker({ to, date, onPulled, onClose }) {
     ]).then(([res, ids, areasRes]) => {
       if (!live) return
       if (res.error) setError(`Couldn't load tasks: ${res.error.message}`)
-      const mine = (res.data || []).filter(i => !i.owner_id || i.owner_id === user.id)
+      const mine = (res.data || []).filter(i => !i.owner_id || involves(i, user.id))
       setItems(mine.sort(byUrgency))
       setPulled(ids)
       setAreas(areasRes.data || [])
@@ -67,7 +67,7 @@ export default function BusinessPicker({ to, date, onPulled, onClose }) {
               <button key={i.id} disabled={isIn} onClick={() => pull(i)} style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', textAlign: 'left', background: 'none', padding: '9px 0 9px 10px', borderLeft: `3px solid ${areaStyle(area).color}`, marginBottom: 6, opacity: isIn ? 0.55 : 1 }}>
                 <span style={{ flex: 1 }}>
                   <span style={{ display: 'block', fontSize: 13, color: 'var(--text)' }}>{i.title}</span>
-                  <span style={{ fontSize: 11, color: 'var(--text-3)' }}>{spaces.length > 1 && `${space?.name} · `}{area?.name} · {i.owner_id ? 'You' : 'Everyone'} <DueLabel item={i} /></span>
+                  <span style={{ fontSize: 11, color: 'var(--text-3)' }}>{spaces.length > 1 && `${space?.name} · `}{area?.name} · {!i.owner_id ? 'No owner' : i.owner_id === user.id ? 'You' : 'Helping'} <DueLabel item={i} /></span>
                 </span>
                 {isIn && <span className="flex items-center gap-1" style={{ fontSize: 11, color: 'var(--success)' }}><Check size={12} /> Added</span>}
               </button>

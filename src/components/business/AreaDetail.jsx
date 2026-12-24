@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom'
 import { HEALTH, areaStyle, googleEmbed } from '../../lib/business'
 
 // Everything about one part of the business.
-export default function AreaDetail({ area, items, numbers, members, money, tasks, projects, onSaveStatus, onSaveNumbers, onAdd, onEdit }) {
+export default function AreaDetail({ area, items, numbers, members, money, tasks, projects, outcomes, sources, blocked, onSaveStatus, onSaveNumbers, onAdd, onEdit }) {
   const [editing, setEditing] = useState(false)
   const notes = items.filter(i => i.kind === 'note')
   const links = items.filter(i => i.kind === 'link')
@@ -44,7 +44,7 @@ export default function AreaDetail({ area, items, numbers, members, money, tasks
                   {numbers.map(n => (
                     <div key={n.id} title={`Updated ${format(parseISO(n.updated_at), 'd MMM')}`}>
                       <p style={{ fontFamily: 'var(--font-serif)', fontSize: 24, fontWeight: 700, color: 'var(--text)', lineHeight: 1.2 }}>{n.value}</p>
-                      <p style={{ fontSize: 11, color: 'var(--text-3)', lineHeight: 1.35 }}>{n.label}</p>
+                      <p style={{ fontSize: 11, color: 'var(--text-3)', lineHeight: 1.35 }}>{n.label}{n.source_id && ' · from the sheet'}</p>
                     </div>
                   ))}
                 </div>
@@ -55,8 +55,11 @@ export default function AreaDetail({ area, items, numbers, members, money, tasks
         </section>
         {money}
       </div>
-      {projects}
       {tasks}
+      {blocked}
+      {outcomes}
+      {sources}
+      {projects}
       <section className="card" aria-label="Keep in mind">
         <div className="flex items-center justify-between mb-2">
           <h3>Keep in mind</h3>
@@ -87,7 +90,7 @@ export default function AreaDetail({ area, items, numbers, members, money, tasks
 
 function StatusForm({ area, numbers, onSave, onCancel, color }) {
   const [form, setForm] = useState({ health: area.health, summary: area.summary, focus: area.focus })
-  const [rows, setRows] = useState(numbers.map(n => ({ id: n.id, label: n.label, value: n.value })))
+  const [rows, setRows] = useState(numbers.map(n => ({ id: n.id, label: n.label, value: n.value, live: !!n.source_id })))
   const [saving, setSaving] = useState(false)
   const setRow = (i, patch) => setRows(rs => rs.map((r, j) => j === i ? { ...r, ...patch } : r))
 
@@ -118,7 +121,7 @@ function StatusForm({ area, numbers, onSave, onCancel, color }) {
         <label>Numbers (clear a row to remove it)</label>
         {rows.map((r, i) => (
           <div key={r.id || `new-${i}`} className="flex gap-2">
-            <input value={r.value} onChange={e => setRow(i, { value: e.target.value })} placeholder="Value" aria-label="Value" style={{ width: 100, flexShrink: 0 }} />
+            <input value={r.value} disabled={r.live} title={r.live ? 'Read from the linked sheet' : undefined} onChange={e => setRow(i, { value: e.target.value })} placeholder="Value" aria-label="Value" style={{ width: 100, flexShrink: 0 }} />
             <input value={r.label} onChange={e => setRow(i, { label: e.target.value })} placeholder="What it counts" aria-label="Label" />
           </div>
         ))}
