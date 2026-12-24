@@ -8,6 +8,7 @@ import { simulateHabit } from '../lib/habitUtils'
 import Confetti from '../components/ui/Confetti'
 import ImageHeader from '../components/dashboard/ImageHeader'
 import LookHeader from '../components/dashboard/LookHeader'
+import { isPins } from '../lib/pinterest'
 import { useLook } from '../hooks/useLook'
 import DetailPanel from '../components/dashboard/DetailPanel'
 import ReflectionModal from '../components/dashboard/ReflectionModal'
@@ -355,11 +356,17 @@ export default function DashboardPage() {
   function removeCard(view, id) {
     const order = orderOf(view).filter(c => c.id !== id)
     if (id === 'pinterest' && look) saveLook({ board: 'off' })
+    // An extra Pinterest widget starts fresh if it's added again.
+    else if (isPins(id)) supabase.from('dashboard_layout').delete().eq('user_id', user.id).eq('view', id).then(() => {})
     saveCardOrder(view, order)
   }
 
-  function addCard(view, id) {
-    const order = [...orderOf(view), { id, size: 'wide' }]
+  // after: the card it goes under. Another Pinterest widget joins the last one.
+  function addCard(view, id, after) {
+    const order = [...orderOf(view)]
+    const under = after ? order.findIndex(c => c.id === after) : isPins(id) ? order.findLastIndex(c => isPins(c.id)) : -1
+    const beside = under >= 0 && order[under].side !== undefined ? { side: order[under].side } : {}
+    order.splice(under >= 0 ? under + 1 : order.length, 0, { id, size: isPins(id) ? 'square' : 'wide', ...beside })
     saveCardOrder(view, order)
   }
 
@@ -391,7 +398,7 @@ export default function DashboardPage() {
     onResize: (id, size) => changeCard(activeView, id, { size }),
     onSide: (id, side) => changeCard(activeView, id, { side }),
     onRemoveCard: id => removeCard(activeView, id),
-    onAddCard: id => addCard(activeView, id),
+    onAddCard: (id, after) => addCard(activeView, id, after),
   }
 
   if (loading) {

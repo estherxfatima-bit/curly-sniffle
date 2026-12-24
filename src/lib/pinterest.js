@@ -15,4 +15,13 @@ export function readBoard(text) {
   return { board: { id: `https://www.pinterest.com/${who}/${isBoard ? `${board}/` : ''}`, name: name[0].toUpperCase() + name.slice(1) } }
 }
 
+// The first widget is 'pinterest', the ones after it 'pinterest-2' and up. Each
+// keeps its own board, shape and size under that name.
+export const isPins = id => /^pinterest(-\d+)?$/.test(id)
+const MOST = 6
+export function nextPins(order) {
+  const free = Array.from({ length: MOST }, (_, i) => (i ? `pinterest-${i + 1}` : 'pinterest')).find(id => !order.some(c => c.id === id))
+  return free || null
+}
+
 export const isBoardLink = link => /^https:\/\/www\.pinterest\.com\/[^/]+\/([^/]+\/)?$/.test(link || '')

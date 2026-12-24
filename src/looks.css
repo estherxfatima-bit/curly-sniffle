@@ -53,7 +53,7 @@
 .look-picture-buttons { position: absolute; right: 14px; top: 14px; max-width: calc(100% - 28px); display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
 .look-picture-buttons button[aria-pressed="true"] { background: var(--text); color: var(--card-bg); }
 .look-picture-buttons button { padding: 7px 12px; border-radius: 18px; background: var(--card-bg); font-size: 13px; font-weight: 500; color: var(--text); }
-.look-picture-buttons button:focus-visible, .look-options button:focus-visible, .pins form :focus-visible { outline: 2px solid var(--career); outline-offset: 2px; }
+.look-picture-buttons button:focus-visible, .look-options button:focus-visible, .pins form :focus-visible, .pins-edit :focus-visible { outline: 2px solid var(--career); outline-offset: 2px; }
 .look-problem { margin: 8px 0 14px; font-size: 14px; color: var(--danger); }
 @media (hover: hover) {
   .look-picture-buttons { opacity: 0; transition: opacity .15s; }
@@ -72,16 +72,42 @@
 }
 
 .card.pins { padding: 0; overflow: hidden; }
-.pins iframe { display: block; width: 100%; height: 340px; border: 0; background: var(--bg-2); }
+/* With a board linked the picture is the widget, in whatever shape and size it's given. */
+.card.pins.shaped { overflow: visible; border: 0; background: none; box-shadow: none; }
+.pins-picture { position: relative; margin: 0 auto; }
+.pins-picture.moving iframe { pointer-events: none; }
+.pins iframe { display: block; width: 100%; aspect-ratio: 4 / 3; border: 0; border-radius: var(--radius-lg); background: var(--bg-2); }
+.pins .tall iframe { aspect-ratio: 2 / 3; }
+.pins .square iframe { aspect-ratio: 1; }
+.pins .strip iframe { aspect-ratio: 5 / 2; }
+.pins .circle iframe { aspect-ratio: 1; border-radius: 50%; }
+.pins .arch iframe { aspect-ratio: 3 / 4; border-radius: 50% 50% var(--radius-lg) var(--radius-lg) / 37.5% 37.5% var(--radius-lg) var(--radius-lg); }
+.pins-another { display: inline-flex; align-items: center; gap: 7px; justify-self: start; padding: 2px 0; background: none; font-size: 14px; font-weight: 600; color: var(--text); }
+.pins-another:hover { text-decoration: underline; text-underline-offset: 3px; }
+.pins-corner { position: absolute; right: -9px; bottom: -9px; width: 26px; height: 26px; border: 3px solid var(--card-bg); border-radius: 50%; background: var(--career); cursor: nwse-resize; touch-action: none; }
+.pins-edit { display: grid; gap: 14px; margin-top: 18px; padding: 18px; border-radius: var(--radius-lg); background: var(--card-bg); }
+.pins-edit label { display: grid; grid-template-columns: 92px minmax(0, 1fr); align-items: center; font-family: var(--font-body); font-size: 14px; letter-spacing: 0; text-transform: none; color: var(--text-2); }
+.pins-edit input[type="range"] { height: 4px; padding: 0; border: 0; border-radius: 2px; background: var(--border-light); accent-color: var(--career); }
+.pins-shapes { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+.pins-shapes button { display: grid; justify-items: center; align-content: end; gap: 7px; height: 66px; padding: 0 0 8px; border-radius: 10px; background: none; font-size: 12.5px; color: var(--text-2); }
+.pins-shapes button[aria-pressed="true"] { background: var(--bg-2); font-weight: 600; color: var(--text); }
+.pins-shapes i { display: block; width: 28px; height: 21px; border-radius: 3px; background: currentColor; }
+.pins-shapes .tall { width: 19px; height: 28px; }
+.pins-shapes .square { width: 24px; height: 24px; }
+.pins-shapes .strip { width: 32px; height: 13px; }
+.pins-shapes .circle { width: 25px; height: 25px; border-radius: 50%; }
+.pins-shapes .arch { width: 21px; height: 28px; border-radius: 11px 11px 3px 3px; }
 .pins-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 18px; font-size: 13.5px; }
 .pins-foot a { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; color: var(--text); text-decoration: none; }
 .pins-foot button { flex: none; background: none; font-size: 13.5px; color: var(--text-2); text-decoration: underline; text-underline-offset: 3px; }
 .pins-foot button:focus-visible, .pins-foot a:focus-visible { outline: 2px solid var(--career); outline-offset: 2px; }
-.pins form { display: grid; gap: 10px; padding: 24px 24px 18px; justify-items: start; }
-.pins form p { font-size: 14px; line-height: 1.45; }
+.pins-edit form { display: flex; gap: 8px; }
+.pins-edit form input { flex: 1; min-width: 0; }
+.pins-start { display: grid; gap: 10px; padding: 24px 24px 18px; justify-items: start; }
+.pins-start p { font-size: 14px; line-height: 1.45; }
 .pins form .btn { color: #fff; }
-.pins form label { display: grid; gap: 5px; width: 100%; margin-top: 6px; font-size: 13.5px; color: var(--text-2); }
 .pins-missing { padding: 24px 24px 10px; font-size: 14px; line-height: 1.5; }
+.pins.shaped .pins-foot { padding: 11px 2px; }
 .pins > .look-problem { margin: 0; padding: 0 24px 14px; }
 
 .look-options { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
