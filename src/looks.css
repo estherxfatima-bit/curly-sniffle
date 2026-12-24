@@ -82,6 +82,8 @@
 .pins .strip iframe { aspect-ratio: 5 / 2; }
 .pins .circle iframe { aspect-ratio: 1; border-radius: 50%; }
 .pins .arch iframe { aspect-ratio: 3 / 4; border-radius: 50% 50% var(--radius-lg) var(--radius-lg) / 37.5% 37.5% var(--radius-lg) var(--radius-lg); }
+.pins-another { display: inline-flex; align-items: center; gap: 7px; justify-self: start; padding: 2px 0; background: none; font-size: 14px; font-weight: 600; color: var(--text); }
+.pins-another:hover { text-decoration: underline; text-underline-offset: 3px; }
 .pins-corner { position: absolute; right: -9px; bottom: -9px; width: 26px; height: 26px; border: 3px solid var(--card-bg); border-radius: 50%; background: var(--career); cursor: nwse-resize; touch-action: none; }
 .pins-edit { display: grid; gap: 14px; margin-top: 18px; padding: 18px; border-radius: var(--radius-lg); background: var(--card-bg); }
 .pins-edit label { display: grid; grid-template-columns: 92px minmax(0, 1fr); align-items: center; font-family: var(--font-body); font-size: 14px; letter-spacing: 0; text-transform: none; color: var(--text-2); }

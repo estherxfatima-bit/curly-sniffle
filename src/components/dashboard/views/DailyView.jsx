@@ -15,6 +15,7 @@ import DailyQuote from '../DailyQuote'
 import BrainDump from '../../shared/BrainDump'
 import NoteForTomorrow from '../NoteForTomorrow'
 import PinterestPicture from '../PinterestPicture'
+import { isPins, nextPins } from '../../../lib/pinterest'
 import { useLook } from '../../../hooks/useLook'
 import BusinessCard from '../../business/BusinessCard'
 import { useBusinessSpaces } from '../../../hooks/useBusinessSpaces'
@@ -52,7 +53,7 @@ export const DEFAULT_ORDER = [
   { id: 'note-tomorrow', size: 'square' },
 ]
 // In the looks these sit in the slim column unless they've been moved.
-const SLIM = ['pinterest', 'quote', 'mood', 'water', 'reading', 'quick-add-expense', 'finance-snapshot', 'note-tomorrow']
+const SLIM = ['quote', 'mood', 'water', 'reading', 'quick-add-expense', 'finance-snapshot', 'note-tomorrow']
 const HYDRATION_GOAL = 2500
 
 export default function DailyView({
@@ -78,7 +79,6 @@ export default function DailyView({
   const priorityTask = weekTasks.find(t => t.priority) || null
 
   const CARDS = {
-    pinterest: <PinterestPicture userId={user.id} />,
     business: <BusinessCard />,
     'business-week': <BusinessCard show="week" />,
     'business-each': <BusinessCard show="each" />,
@@ -246,7 +246,9 @@ export default function DailyView({
     ),
   }
 
+  const another = nextPins(order)
   const available = Object.entries(CARD_LABELS)
+    .map(([id, label]) => id === 'pinterest' && another ? [another, order.some(o => isPins(o.id)) ? 'Another Pinterest board' : label] : [id, label])
     .filter(([id]) => !order.some(o => o.id === id) && (!id.startsWith('business') || isMember))
     .map(([id, label]) => ({ id, label }))
 
@@ -278,7 +280,7 @@ export default function DailyView({
             </div>
           )}
           <DraggableCardList cardOrder={order} onReorder={onReorder} two={!!look}>
-            {order.map(({ id, size, side = SLIM.includes(id) }, i) => (
+            {order.map(({ id, size, side = isPins(id) || SLIM.includes(id) }, i) => (
               <SortableCard
                 key={id}
                 id={id}
@@ -289,9 +291,9 @@ export default function DailyView({
                 editing={editing}
                 onResize={s => onResize(id, s)}
                 onRemove={() => onRemoveCard(id)}
-                onClick={!id.startsWith('business') && id !== 'pinterest' && id !== 'quote' && id !== 'todos' && id !== 'mood' && id !== 'reading' && id !== 'calendar' && id !== 'finance-snapshot' && id !== 'quick-add-expense' && id !== 'brain-dump' && id !== 'note-tomorrow' ? () => openPanel(id === 'habits' ? 'habits' : id === 'water' ? 'water' : id === 'priority' ? 'tasks' : id, { habits, tasks: weekTasks, hydration }) : undefined}
+                onClick={!id.startsWith('business') && !isPins(id) && id !== 'quote' && id !== 'todos' && id !== 'mood' && id !== 'reading' && id !== 'calendar' && id !== 'finance-snapshot' && id !== 'quick-add-expense' && id !== 'brain-dump' && id !== 'note-tomorrow' ? () => openPanel(id === 'habits' ? 'habits' : id === 'water' ? 'water' : id === 'priority' ? 'tasks' : id, { habits, tasks: weekTasks, hydration }) : undefined}
               >
-                {CARDS[id] || null}
+                {isPins(id) ? <PinterestPicture userId={user.id} id={id} onAnother={another && (() => onAddCard(another, id))} /> : CARDS[id] || null}
               </SortableCard>
             ))}
           </DraggableCardList>

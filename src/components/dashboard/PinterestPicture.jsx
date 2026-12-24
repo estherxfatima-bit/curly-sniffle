@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Plus } from 'lucide-react'
 import { useWidgetLayout } from '../../hooks/useWidgetLayout'
 import { isBoardLink, readBoard } from '../../lib/pinterest'
 
@@ -22,8 +23,8 @@ function Pictures({ board }) {
 }
 
 // A picture from your own Pinterest board that keeps changing.
-export default function PinterestPicture({ userId }) {
-  const { order, save } = useWidgetLayout(userId, 'pinterest')
+export default function PinterestPicture({ userId, id = 'pinterest', onAnother }) {
+  const { order, save } = useWidgetLayout(userId, id)
   const [editing, setEditing] = useState(false)
   const [link, setLink] = useState('')
   const [problem, setProblem] = useState('')
@@ -69,6 +70,7 @@ export default function PinterestPicture({ userId }) {
           <label>Size<input type="range" min={SIZE.min} max={SIZE.max} step="5" value={size} onChange={e => setSizing(Number(e.target.value))} onPointerUp={keepSize} onKeyUp={keepSize} onBlur={keepSize} /></label>
           <label>New picture<select value={board.every || 30} onChange={e => keep({ ...board, every: Number(e.target.value) })}>{OFTEN.map(([s, t]) => <option key={s} value={s}>{t}</option>)}</select></label>
           <form onSubmit={linkBoard}><input aria-label="Link to a different Pinterest board" value={link} onChange={e => { setLink(e.target.value); setProblem('') }} placeholder="Link to a different board" /><button className="btn btn-sm btn-career" disabled={!link.trim()}>Link</button></form>
+          {onAnother && <button className="pins-another" onClick={() => { setEditing(false); onAnother() }}><Plus size={15} /> Add another Pinterest widget</button>}
         </div>
       )}
       {asking && (
