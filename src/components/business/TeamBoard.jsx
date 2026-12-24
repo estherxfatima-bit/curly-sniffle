@@ -5,6 +5,7 @@ import { byUrgency, dueState, involves } from '../../lib/business'
 import { hasRoles, kindsFor, rolesOf } from '../../lib/businessRoles'
 import { likelyFor } from '../../lib/businessLoad'
 import DueLabel from './DueLabel'
+import Face from './Face'
 
 const SHOWN = 4, UNTAKEN = 3
 
@@ -39,7 +40,7 @@ export default function TeamBoard({ area, members, tasks, userId, allTasks, onEd
           const late = m.theirs.filter(t => dueState(t) === 'overdue').length, does = rolesOf(area).filter(r => r.owner_id === m.user_id).map(r => r.name).join(', ')
           return (
             <article key={m.user_id} className={`card ${shown === m.user_id ? 'shown' : ''}`} aria-label={m.display_name}>
-              <header><h3>{m.display_name}</h3><p>{m.theirs.length} open{late > 0 && <b>, {late} overdue</b>}</p></header>
+              <header><h3><Face person={m} size={28} />{m.display_name}</h3><p>{m.theirs.length} open{late > 0 && <b>, {late} overdue</b>}</p></header>
               {editing === m.user_id
                 ? <Does area={area} person={m} me={m.user_id === userId} tasks={tasks} onSave={async roles => { await onSaveRoles(area, roles); setEditing(null) }} onClose={() => setEditing(null)} />
                 : hasRoles(area) && <p className="business-team-does">{does} <button className="business-more" aria-label={`Change what ${m.display_name} does in ${area.name}`} onClick={() => setEditing(m.user_id)}>{does ? 'Change' : `Add what ${m.user_id === userId ? 'you do' : `${m.display_name} does`} here`}</button></p>}
@@ -49,7 +50,7 @@ export default function TeamBoard({ area, members, tasks, userId, allTasks, onEd
           )
         })}
         <article className={`card untaken ${shown === 'nobody' ? 'shown' : ''}`} aria-label="Nobody yet">
-          <header><h3>Nobody yet</h3><p>{nobody.length} open</p></header>
+          <header><h3><Face size={28} />Nobody yet</h3><p>{nobody.length} open</p></header>
           <p className="business-team-does">{nobody.length === 0 ? 'Every task here has someone on it.' : `Tap a name to give it to them.${nobody.slice(0, UNTAKEN).some(t => likelyFor(area, t)) ? ' The likely one is highlighted.' : ''}`}</p>
           <ul>{nobody.slice(0, UNTAKEN).map(t => {
             const likely = likelyFor(area, t)

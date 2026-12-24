@@ -8,6 +8,7 @@ import { useBusinessSpaces, reloadSpaces } from '../hooks/useBusinessSpaces'
 import { familyName, paths, roomVars, sourceValue } from '../lib/business'
 import { defaultLayout, widgetsFor } from '../lib/businessWidgets'
 import { uneven } from '../lib/businessLoad'
+import { nameFor } from '../lib/customWidgets'
 import { useWidgetLayout } from '../hooks/useWidgetLayout'
 import { syncSource } from '../lib/businessSync'
 import { pullBusinessItem, loadPulledIds } from '../lib/businessPull'
@@ -445,9 +446,11 @@ function BusinessView({ chosen, spaces, onSwitch, onNewSpace }) {
   const add = (values = {}) => setModal({ space_id: space.id, kind: 'task', ...values, area_id: values.area_id || area?.id || areas[0]?.id })
   const newProject = () => setProjectModal({ area_id: area.id })
   const on = { saveRoles: (a, roles) => saveArea(a.id, { roles }), give: (task, owner_id) => patchTasks([task.id], { owner_id }), toggle, edit: setModal, pull, add, reload: load, fail, saveMonth, deleteMonth, saveArea }
-  const widget = id => <Widgets id={id} area={area} space={space} spaces={spaces} data={data} userId={user.id} pulled={pulled} on={on} />
+  const widget = (id, custom) => <Widgets id={id} custom={custom} area={area} space={space} spaces={spaces} data={data} userId={user.id} pulled={pulled} on={on} />
+  const makerCtx = { members: area ? space.members : [...new Map(spaces.flatMap(s => s.members).map(m => [m.user_id, m])).values()], areas, items: area ? items.filter(i => i.area_id === area.id) : items, userId: user.id }
+  const maker = { ctx: makerCtx, one: !!area, style: roomVars(area), nameOf: custom => nameFor(custom, makerCtx) }
   const saveLayout = async order => { const err = await layout.save(order); if (err) fail(`Your layout didn't save: ${err.message}`, () => saveLayout(order)) }
-  const widgets = <WidgetGrid key={`widgets-${area?.id}`} order={layout.order} fallback={defaultLayout(area, data, space.members.length > 1)} available={widgetsFor(area)} render={widget} onSave={saveLayout} />
+  const widgets = <WidgetGrid key={`widgets-${area?.id}`} order={layout.order} fallback={defaultLayout(area, data, space.members.length > 1)} available={widgetsFor(area)} render={widget} onSave={saveLayout} maker={maker} />
   // Told on the front page and in any business you share, never in a private one.
   const lopsided = page === 'home' && (area ? [space] : spaces).find(s => uneven(s, all.items, user.id))
   const share = lopsided && <ShareLoad key={`load-${lopsided.id}`} space={lopsided} areas={all.areas} items={all.items} userId={user.id} busy={!!modal || !!taskId} onMove={(ids, owner_id) => patchTasks(ids, { owner_id })} />
@@ -455,7 +458,7 @@ function BusinessView({ chosen, spaces, onSwitch, onNewSpace }) {
     <TaskViews
       key={`${area?.id || space.id}${project?.id}${params.get('view')}`} userId={user.id} quick={project ? '' : params.get('view')} project={project} projects={area && !project ? projects.filter(p => p.area_id === area.id) : projects}
       items={items} blockers={blockers} sections={sections} areas={areas} members={members} pulled={pulled} areaId={project ? null : area?.id}
-      onAdd={add} onEdit={setModal} onToggle={toggle} onPull={pull} onPatch={patchTasks} onTemplates={() => setTemplatesFor(area)} onSections={{ add: addSection }}
+      onAdd={add} onEdit={setModal} onToggle={toggle} onPull={pull} onPatch={patchTasks} onTemplates={() => setTemplatesFor(area)} onNewProject={newProject} onSections={{ add: addSection }}
     />
   )
   const notes = <NotesView key={`notes-${area?.id || space.id}`} space={space} area={area} userId={user.id} data={data} openId={params.get('id')} onAdd={add} onEdit={setModal} onToggle={toggle} onChanged={load} onError={fail} />
@@ -496,7 +499,7 @@ function BusinessView({ chosen, spaces, onSwitch, onNewSpace }) {
           : page === 'settings' ? <SpaceSettings key={space.id} space={space} areas={areas} onChanged={() => reloadSpaces(user.id)} onNewSpace={onNewSpace} onImport={() => setImporting(true)} />
           : <>
             <Requests businessOnly onChanged={load} />
-            <Doors groups={spaces.map(s => ({ space: s, name: familyName(s, user.id), areas: areas.filter(a => a.space_id === s.id) }))} items={items} onSpace={onSwitch} />
+            <Doors groups={spaces.map(s => ({ space: s, name: familyName(s, user.id), areas: areas.filter(a => a.space_id === s.id) }))} items={items} userId={user.id} onSpace={onSwitch} onError={fail} />
             {share}
             {widgets}
             <p style={{ fontSize: 14, marginTop: 20 }}><Link to="/business/tasks" className="business-more">See every task in one list</Link></p>

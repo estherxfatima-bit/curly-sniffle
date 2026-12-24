@@ -3,7 +3,7 @@ import { useNavigate, Link } from 'react-router-dom'
 import { ArrowDown, ArrowUp, ImagePlus, Plus, Trash2 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { AREA_STATUS, COLORS, hasPhase83, statusOf } from '../../lib/business'
-import Cover from './Cover'
+import AreaIcon from './AreaIcon'
 
 // Settings for one business only. People and alerts belong to the company.
 export default function AreaSettings({ space, area, areas, data, sections, onSaveArea, onSections, onReload, onError, onSpace }) {
@@ -23,7 +23,7 @@ export default function AreaSettings({ space, area, areas, data, sections, onSav
     if (failed) onError(`Couldn't move it: ${failed.error.message}`)
     onReload()
   }
-  // Shrunk in the browser first: a phone photo is far bigger than a cover needs.
+  // Shrunk in the browser first: a phone photo is far bigger than this needs.
   async function addCover(e) {
     const file = e.target.files?.[0]
     e.target.value = ''
@@ -62,13 +62,13 @@ export default function AreaSettings({ space, area, areas, data, sections, onSav
         <label className="business-field" htmlFor="as-name">Name</label>
         <input id="as-name" value={name} maxLength={60} onChange={e => setName(e.target.value)} onBlur={() => { const next = name.trim(); if (!next) setName(area.name); else if (next !== area.name) onSaveArea(area.id, { name: next }) }} />
         {hasPhase83(areas) && <>
-          <p className="business-field">Cover photo</p>
+          <p className="business-field">Photo</p>
           <div className="business-cover-edit">
-            <Cover area={area} />
+            <AreaIcon area={area} size={64} />
             <div>
-              <label className="btn btn-sm btn-ghost"><ImagePlus size={14} /> {busy ? 'Uploading…' : area.cover ? 'Change photo' : 'Add a photo'}<input type="file" accept="image/*" aria-label="Cover photo" disabled={busy} onChange={addCover} /></label>
+              <label className="btn btn-sm btn-ghost"><ImagePlus size={14} /> {busy ? 'Uploading…' : area.cover ? 'Change photo' : 'Add a photo'}<input type="file" accept="image/*" aria-label="Photo" disabled={busy} onChange={addCover} /></label>
               {area.cover && <button className="btn btn-sm btn-ghost" onClick={removeCover}>Remove</button>}
-              <p>One of your own works best. It's stored privately with this company's files.</p>
+              <p>Shown as the small picture beside its name. It's stored privately with this company's files.</p>
             </div>
           </div>
           <p className="business-field">Where it's at</p>

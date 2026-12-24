@@ -1,45 +1,80 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { byUrgency, dueState, isPressing, paths, statusOf } from '../../lib/business'
-import Cover from './Cover'
+import { useSortable, SortableContext, rectSortingStrategy, arrayMove, sortableKeyboardCoordinates } from '@dnd-kit/sortable'
+import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors } from '@dnd-kit/core'
+import { CSS } from '@dnd-kit/utilities'
+import { Check, GripVertical, Scaling } from 'lucide-react'
+import { useWidgetLayout } from '../../hooks/useWidgetLayout'
+import { byUrgency, dueState, paths, statusOf } from '../../lib/business'
+import AreaIcon from './AreaIcon'
 import DueLabel from './DueLabel'
+import Face from './Face'
 import Health from './Health'
+import Sizer from './Sizer'
 
-// The way in to each business, grouped by who's in it. What's running gets a
-// title card; what's in the background or still an idea gets a quiet line.
-export default function Doors({ groups, items, onSpace }) {
-  return groups.map(({ space, name, areas }) => {
-    const running = areas.filter(a => statusOf(a) === 'active'), later = areas.filter(a => statusOf(a) !== 'active')
-    return (
-      <section key={space.id} className="business-family" aria-label={name}>
-        <header>
-          <h2>{name}</h2>
-          {groups.length > 1 && <p>{space.members.length > 1 ? `${space.name}. You both see and change everything here.` : 'Private. Nobody else can see these.'}</p>}
-          <Link to="/business/settings" className="business-more" onClick={() => onSpace(space.id)}>Add a business</Link>
-        </header>
-        {running.length > 0 && <div className={`business-doors ${running.length > 1 ? 'many' : ''}`}>{running.map((a, i) => <Door key={a.id} area={a} members={space.members} items={items} big={i === 0 && running.length > 2} />)}</div>}
-        {later.map(a => (
-          <Link key={a.id} to={paths.area(a.id)} className="business-later">
-            <Cover area={a} /><strong>{a.name}</strong><span>{a.summary}</span><Health area={a} />
-          </Link>
-        ))}
-      </section>
-    )
-  })
+// Bigger cards show more of what's next, not more empty space.
+const TASKS = { small: 2, square: 4, wide: 6 }
+
+// The way in to each business, grouped by who's in it. Everyone sets their own
+// sizes and order.
+export default function Doors({ groups, items, userId, onSpace, onError }) {
+  const layout = useWidgetLayout(userId, 'business:doors')
+  const [editing, setEditing] = useState(false)
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }))
+  if (layout.order === undefined) return null
+  const kept = layout.order || [], place = a => { const i = kept.findIndex(k => k.id === a.id); return i < 0 ? kept.length : i }
+  const shown = groups.map(g => ({ ...g, areas: [...g.areas].sort((a, b) => place(a) - place(b) || (statusOf(b) === 'active') - (statusOf(a) === 'active')) }))
+  const sizeOf = a => kept.find(k => k.id === a.id)?.size || 'small'
+
+  async function save(order) {
+    const err = await layout.save(order)
+    if (err) onError(`Your layout didn't save: ${err.message}`)
+  }
+  const list = areas => areas.map(a => ({ id: a.id, size: sizeOf(a) }))
+  const all = () => shown.flatMap(g => list(g.areas))
+  const dropped = group => ({ active, over }) => {
+    if (!over || active.id === over.id) return
+    const at = id => group.areas.findIndex(a => a.id === id)
+    save(shown.flatMap(g => list(g === group ? arrayMove(g.areas, at(active.id), at(over.id)) : g.areas)))
+  }
+
+  return shown.map((group, n) => (
+    <section key={group.space.id} className="business-family" aria-label={group.name}>
+      <header>
+        <h2>{group.name}</h2>
+        {groups.length > 1 && <p>{group.space.members.length > 1 ? `${group.space.name}. You both see and change everything here.` : 'Private. Nobody else can see these.'}</p>}
+        <Link to="/business/settings" className="business-more" onClick={() => onSpace(group.space.id)}>Add a business</Link>
+        {n === 0 && editing && layout.order && <button className="btn btn-sm btn-ghost" onClick={() => save(null)}>Back to how it started</button>}
+        {n === 0 && <button className={`btn btn-sm ${editing ? 'btn-business' : 'btn-ghost'}`} aria-pressed={editing} onClick={() => setEditing(v => !v)}>{editing ? <><Check size={13} /> Done</> : <><Scaling size={13} /> Resize and move</>}</button>}
+      </header>
+      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={dropped(group)}>
+        <SortableContext items={group.areas.map(a => a.id)} strategy={rectSortingStrategy}>
+          <div className="business-doors">
+            {group.areas.map(a => <Door key={a.id} area={a} members={group.space.members} items={items} size={sizeOf(a)} editing={editing} onSize={size => save(all().map(k => (k.id === a.id ? { ...k, size } : k)))} />)}
+          </div>
+        </SortableContext>
+      </DndContext>
+    </section>
+  ))
 }
 
-function Door({ area, items, members, big }) {
+function Door({ area, items, members, size, editing, onSize }) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: area.id, disabled: !editing })
   const open = items.filter(t => t.area_id === area.id && t.kind === 'task' && !t.done).sort(byUrgency)
-  const late = open.filter(t => dueState(t) === 'overdue').length, next = open.find(t => isPressing(t) && dueState(t) !== 'overdue') || open[0]
+  const late = open.filter(t => dueState(t) === 'overdue').length
+  const people = members.length > 1 ? [...members.map(m => [m, open.filter(t => t.owner_id === m.user_id).length]), [null, open.filter(t => !t.owner_id).length]] : []
   return (
-    <Link to={paths.area(area.id)} className={`business-door ${big ? 'big' : ''}`}>
-      <Cover area={area}><h3>{area.name}</h3></Cover>
-      <div className="business-door-body">
-        <Health area={area} />
-        <p className="business-clamp">{area.summary || 'No update yet. Go in and say where this is at.'}</p>
-        {next && <p className="business-door-next"><strong>Next:</strong> {next.title} <small><DueLabel item={next} plain /></small></p>}
-        <p className="business-door-count">{open.length ? `${open.length} to do` : 'Nothing to do yet'}{late > 0 && <b>, {late} overdue</b>}</p>
-        {members.length > 1 && open.length > 0 && <p className="business-door-who">{[...members.map(m => [m.display_name, open.filter(t => t.owner_id === m.user_id).length]), ['nobody', open.filter(t => !t.owner_id).length]].map(([name, n]) => `${name} ${n}`).join(', ')}</p>}
+    <article ref={setNodeRef} className={`card business-door ${size}`} aria-label={area.name} style={{ transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.5 : 1, zIndex: isDragging ? 10 : undefined }}>
+      {editing && <div className="business-door-edit"><span {...attributes} {...listeners} aria-label={`Drag ${area.name}`}><GripVertical size={14} /> Drag to move</span><Sizer label={area.name} size={size} onSize={onSize} /></div>}
+      <div className="business-door-in" inert={editing}>
+        <div className="business-door-about">
+          <div className="business-door-top"><AreaIcon area={area} size={40} /><h3><Link to={paths.area(area.id)}>{area.name}</Link></h3><Health area={area} /></div>
+          <p className="business-clamp">{area.summary || 'No update yet. Go in and say where this is at.'}</p>
+          <p className="business-door-count">{open.length ? `${open.length} to do` : 'Nothing to do yet'}{late > 0 && <b>, {late} overdue</b>}</p>
+          {open.length > 0 && people.length > 0 && <div className="business-door-who">{people.map(([m, count]) => <span key={m?.user_id || 'nobody'} title={`${m?.display_name || 'Nobody'}: ${count}`}><Face person={m} size={22} /><span className="sr-only">{m?.display_name || 'Nobody'}</span> {count}</span>)}</div>}
+        </div>
+        {open.length > 0 && <ul aria-label={`Next in ${area.name}`}>{open.slice(0, TASKS[size]).map(t => <li key={t.id}><Link to={paths.task(t)}>{t.title}</Link><DueLabel item={t} short /></li>)}</ul>}
       </div>
-    </Link>
+    </article>
   )
 }

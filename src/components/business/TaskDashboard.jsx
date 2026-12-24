@@ -74,7 +74,7 @@ const Empty = () => <p style={{ fontSize: 13, fontStyle: 'italic' }}>Nothing to 
 function Tile({ value, label, warn }) {
   return (
     <div style={{ background: 'var(--bg-2)', borderRadius: 'var(--radius)', padding: '12px 14px' }}>
-      <p style={{ fontFamily: 'var(--font-serif)', fontSize: 28, fontWeight: 700, lineHeight: 1.1, color: warn ? 'var(--danger)' : 'var(--text)' }}>{value}</p>
+      <p style={{ fontFamily: 'var(--font-body)', fontSize: 28, fontWeight: 700, lineHeight: 1.1, color: warn ? 'var(--danger)' : 'var(--text)' }}>{value}</p>
       <p style={{ fontSize: 12 }}>{label}</p>
     </div>
   )

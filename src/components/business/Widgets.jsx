@@ -10,12 +10,14 @@ import SourcePanel from './SourcePanel'
 import ProjectProgress from './ProjectProgress'
 import TaskRow from './TaskRow'
 import TeamBoard from './TeamBoard'
+import Bars from './Bars'
+import CustomWidget from './CustomWidget'
 
 const iso = d => format(d, 'yyyy-MM-dd')
 
 // One widget. area = the business it's on, or null for the company page, where
 // it covers every business and says which one each line belongs to.
-export default function Widgets({ id, area, space, spaces, data, userId, pulled, on }) {
+export default function Widgets({ id, custom, area, space, spaces, data, userId, pulled, on }) {
   const inArea = list => (area ? list.filter(x => x.area_id === area.id) : list)
   const { areas, blockers } = data
   const members = area ? space.members : [...new Map(spaces.flatMap(s => s.members).map(m => [m.user_id, m])).values()]
@@ -35,6 +37,7 @@ export default function Widgets({ id, area, space, spaces, data, userId, pulled,
     <button key={t.id} className="business-row" onClick={() => on.edit(t)}>{icon}<span>{t.title}{!area && <small>{areaOf(t)?.name}</small>}</span><small>{right}</small></button>
   )
 
+  if (custom) return <CustomWidget custom={custom} items={items} userId={userId} rows={(list, max) => rows(list, { max, to: all() })} ctx={{ members, areas: area ? [area] : areas, sections: data.sections, projects: data.projects, showArea: !area }} />
   if (id === 'next') return <Box title="Next up" more={[all(), `All ${open.length}`]}>{rows(open, { empty: 'Nothing lined up. Add a task to get going.', to: all() })}</Box>
   if (id === 'mine') { const list = open.filter(t => involves(t, userId)); return <Box title="My tasks" more={[all('mine'), `All ${list.length}`]}>{rows(list, { empty: 'Nothing with your name on it.', to: all('mine') })}</Box> }
   if (id === 'overdue') { const list = open.filter(t => dueState(t) === 'overdue'); return <Box title="Overdue">{rows(list, { empty: 'Nothing overdue.', to: all('overdue') })}</Box> }
@@ -73,6 +76,14 @@ export default function Widgets({ id, area, space, spaces, data, userId, pulled,
       </Box>
     )
   }
+  if (id === 'people' && !area) return (
+    <Box title="Who has what" more={['/business/review', 'Weekly review']}>
+      <Bars rows={[...members.map(m => [m.user_id, m.user_id === userId ? `${m.display_name} (you)` : m.display_name]), [null, 'Nobody yet']].map(([uid, name]) => {
+        const theirs = open.filter(t => (uid ? involves(t, uid) : !t.owner_id)), late = theirs.filter(t => dueState(t) === 'overdue').length
+        return { key: uid || 'nobody', name, value: theirs.length, note: late > 0 && `${late} overdue` }
+      })} />
+    </Box>
+  )
   if (id === 'people') return <TeamBoard area={area} members={members} tasks={open} userId={userId} allTasks={all} onEdit={on.edit} onToggle={on.toggle} onGive={on.give} onSaveRoles={on.saveRoles} />
   if (id === 'dump') return <Dump area={area} space={space} spaces={area ? [space] : spaces} userId={userId} split={hasPhase83(areas)} count={data.dumps.filter(d => !hasPhase83(areas) || (area ? d.area_id === area.id : !d.area_id)).length} on={on} />
   if (id === 'meetings') {
