@@ -70,11 +70,11 @@ export default function AreaSettings({ space, area, areas, data, sections, onSav
             <Folder area={area} />
             <div>
               <label className="btn btn-sm btn-business"><ImagePlus size={14} /> {busy ? 'Uploading…' : isPhoto(area.cover) ? 'Change photo' : 'Use your own photo'}<input type="file" accept="image/*" aria-label="Photo" disabled={busy} onChange={addCover} /></label>
-              <p>Or pick a pattern or a plain colour. {space.members.length > 1 ? 'Everyone in this business sees the same folder.' : ''}</p>
+              <p>Or pick a plain colour or a pattern. {space.members.length > 1 ? 'Everyone in this business sees the same folder.' : ''}</p>
             </div>
           </div>
           <div className="business-folder-picks" role="group" aria-label="Pattern or colour">
-            {[...PATTERNS, ...PLAINS].map(([id, label]) => <button key={id} aria-pressed={chosen === id} onClick={() => pickPattern(id)}><FolderShape image={patternUrl(id)} color={id} />{label}</button>)}
+            {[...PLAINS, ...PATTERNS].map(([id, label]) => <button key={id} aria-pressed={chosen === id} onClick={() => pickPattern(id)}><FolderShape image={patternUrl(id)} color={id} />{label}</button>)}
             <label className={colourOf(chosen) && !PLAINS.some(([id]) => id === chosen) ? 'chosen' : ''}><FolderShape color={own} />Any colour<input type="color" value={own} onChange={e => setOwn(e.target.value)} onBlur={() => { if (own !== chosen) pickPattern(own) }} /></label>
           </div>
           <p className="business-field">Where it's at</p>
