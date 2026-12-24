@@ -51,7 +51,7 @@ function Files({ step, files, onChange }) {
   )
 }
 
-export default function StepRow({ step, files, modules, first, last, open, onOpen, aiEnabled, userId, onUpdate, onDelete, onMove, onFiles }) {
+export default function StepRow({ step, files, modules, first, last, open, onOpen, aiEnabled, userId, onUpdate, onDelete, onMove, onFiles, onStart }) {
   const done = step.status === 'Done'
   const [title, setTitle] = useState(step.title)
   const [sure, setSure] = useState(false)
@@ -84,18 +84,19 @@ export default function StepRow({ step, files, modules, first, last, open, onOpe
           ? <input className="learn-title" aria-label="Name" value={title} onChange={e => setTitle(e.target.value)} onBlur={rename} onKeyDown={e => e.key === 'Enter' && e.currentTarget.blur()} />
           : <button className="learn-name" onClick={onOpen}><b>{step.title}</b>{preview && <small>{preview}</small>}</button>}
         {step.estimated_minutes > 0 && <span className="learn-length">{lengthOf(step.estimated_minutes)}</span>}
-        <button className="learn-star" aria-pressed={step.is_weekly_focus} title={step.is_weekly_focus ? 'Take out of this week' : 'Focus on this week'} aria-label={step.is_weekly_focus ? 'Take out of this week' : 'Focus on this week'} onClick={() => onUpdate(step.id, { is_weekly_focus: !step.is_weekly_focus }).catch(() => {})}><Star size={16} fill={step.is_weekly_focus ? 'currentColor' : 'none'} /></button>
+        {!onStart && <button className="learn-star" aria-pressed={step.is_weekly_focus} title={step.is_weekly_focus ? 'Take out of this week' : 'Focus on this week'} aria-label={step.is_weekly_focus ? 'Take out of this week' : 'Focus on this week'} onClick={() => onUpdate(step.id, { is_weekly_focus: !step.is_weekly_focus }).catch(() => {})}><Star size={16} fill={step.is_weekly_focus ? 'currentColor' : 'none'} /></button>}
         <button className="learn-chevron" aria-expanded={open} aria-label={open ? 'Close' : 'Open'} onClick={onOpen}><ChevronDown size={17} /></button>
       </div>
       {open && (
         <div className="learn-step-body">
           {step.description && <p className="learn-about">{step.description}</p>}
-          <Writing label="Notes" rows={7} value={step.notes} placeholder="Write as you go" onSave={notes => onUpdate(step.id, { notes })} />
-          <Writing key={learned} label="What I'm taking from it" rows={3} value={step.reflection_notes} placeholder="The bit worth remembering" onSave={reflection_notes => onUpdate(step.id, { reflection_notes })} />
-          {aiEnabled && (step.notes || step.reflection_notes) && !ai.text && <button className="learn-quiet" disabled={ai.busy} onClick={summarise}><Sparkles size={14} /> {ai.busy ? 'Reading your notes…' : 'Sum up my notes'}</button>}
+          <Writing label="Notes" rows={onStart ? 4 : 7} value={step.notes} placeholder="Write as you go" onSave={notes => onUpdate(step.id, { notes })} />
+          {!onStart && <Writing key={learned} label="What I'm taking from it" rows={3} value={step.reflection_notes} placeholder="The bit worth remembering" onSave={reflection_notes => onUpdate(step.id, { reflection_notes })} />}
+          {aiEnabled && !onStart && (step.notes || step.reflection_notes) && !ai.text && <button className="learn-quiet" disabled={ai.busy} onClick={summarise}><Sparkles size={14} /> {ai.busy ? 'Reading your notes…' : 'Sum up my notes'}</button>}
           {ai.text && <div className="learn-ai"><p>{ai.text}</p><button className="btn btn-sm btn-learn" onClick={keep}>Add to what I'm taking from it</button><button className="btn btn-sm btn-ghost" onClick={() => setAi({ busy: false, text: '', problem: '' })}>No thanks</button></div>}
           {ai.problem && <p className="look-problem" role="alert">{ai.problem}</p>}
           <Files step={step} files={files} onChange={onFiles} />
+          {onStart && <button className="btn btn-sm btn-learn" onClick={onStart}>Turn into a folder</button>}
           <div className="learn-step-foot">
             {modules.length > 0 && <select aria-label="Section" value={step.module_id || ''} onChange={e => onUpdate(step.id, { module_id: e.target.value || null }).catch(() => {})}><option value="">No section</option>{modules.map(m => <option key={m.id} value={m.id}>{m.title}</option>)}</select>}
             <button disabled={first} onClick={() => onMove(step.id, -1)}><ArrowUp size={14} /> Up</button>

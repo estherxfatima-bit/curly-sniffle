@@ -1,6 +1,8 @@
 import { supabase } from './supabase'
 
 export const CATEGORIES = ['Creative Skills', 'Marketing & Strategy', 'Tech & Tools', 'Business & Finance', 'Personal Development', 'Other']
+// The research list is kept as one hidden topic of this type.
+export const RESEARCH = 'Research list'
 export const RESOURCE_TYPES = ['Course', 'Book', 'Article', 'Video', 'Podcast', 'Tool', 'Other']
 
 export const doneOf = steps => steps.filter(s => s.status === 'Done').length

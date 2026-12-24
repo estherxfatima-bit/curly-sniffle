@@ -3,22 +3,13 @@ import { format, parseISO } from 'date-fns'
 import { ArrowLeft, ExternalLink, Lock, Sparkles, X } from 'lucide-react'
 import { useAutosave } from '../../hooks/useAutosave'
 import { RESOURCE_TYPES, doneOf, inOrder, stateOf, table, webLink, write } from '../../lib/learning'
+import { useSteps } from '../../hooks/useSteps'
+import AddLine from './AddLine'
+import Board from './Board'
 import PlanPanel from './PlanPanel'
 import StepRow from './StepRow'
+import TopicFolder from './TopicFolder'
 import TrackForm from './TrackForm'
-
-function AddLine({ placeholder, onAdd }) {
-  const [text, setText] = useState('')
-  const [busy, setBusy] = useState(false)
-  async function submit(e) {
-    e.preventDefault()
-    if (!text.trim() || busy) return
-    setBusy(true)
-    try { await onAdd(text.trim()); setText('') } catch { /* shown at the top */ }
-    setBusy(false)
-  }
-  return <form className="learn-add" onSubmit={submit}><input aria-label={placeholder} value={text} onChange={e => setText(e.target.value)} placeholder={placeholder} /><button className="btn btn-learn" disabled={!text.trim() || busy}>Add</button></form>
-}
 
 function Resources({ track, items, onChange }) {
   const blank = { title: '', type: 'Course', url: '', platform: '', cost: '', notes: '' }
@@ -64,7 +55,7 @@ function TrackNotes({ track, onSaved }) {
   return <section className="card learn-side"><h3>Loose thoughts</h3><textarea aria-label="Loose thoughts" value={text} rows={Math.max(5, Math.min(20, text.split('\n').length + Math.floor(text.length / 45) + 1))} onChange={e => change(e.target.value)} onBlur={flush} placeholder="Anything that doesn't belong to one step" /><em role="status">{state}</em></section>
 }
 
-export default function TrackPage({ track, goals, aiEnabled, userId, openStep, onBack, onChange, onDelete }) {
+export default function TrackPage({ track, goals, aiEnabled, userId, openStep, view, onView, cover, onCover, onBack, onChange, onDelete }) {
   const [data, setData] = useState(null)
   const [files, setFiles] = useState([])
   const [open, setOpen] = useState(openStep || null)
@@ -91,36 +82,10 @@ export default function TrackPage({ track, goals, aiEnabled, userId, openStep, o
   const fail = e => { setProblem(e.message); throw e }
   const setSteps = fn => setData(d => ({ ...d, steps: fn(d.steps) }))
 
-  async function addStep(title, module_id = null) {
+  async function addStep(title, module_id = null, notes = null) {
     const sort_order = Math.max(-1, ...data.steps.map(s => s.sort_order)) + 1
-    const step = await write(table('steps').insert({ track_id: track.id, title, module_id, sort_order }).select().single()).catch(fail)
+    const step = await write(table('steps').insert({ track_id: track.id, title, module_id, notes, sort_order }).select().single()).catch(fail)
     setProblem(''); setSteps(l => [...l, step]); setOpen(step.id)
-  }
-  async function updateStep(id, patch) {
-    const before = data.steps.find(s => s.id === id)
-    setSteps(l => l.map(s => s.id === id ? { ...s, ...patch } : s))
-    try { await write(table('steps').update(patch).eq('id', id)); setProblem('') } catch (e) {
-      // Typed notes stay on screen to be saved again; everything else goes back.
-      if (!('notes' in patch || 'reflection_notes' in patch)) setSteps(l => l.map(s => s.id === id ? before : s))
-      fail(e)
-    }
-  }
-  async function deleteStep(id) {
-    try { await write(table('steps').delete().eq('id', id)); setSteps(l => l.filter(s => s.id !== id)); setOpen(null); setProblem('') } catch (e) { setProblem(e.message) }
-  }
-  // Moves within its own section, never past steps you can't see beside it.
-  async function moveStep(id, by) {
-    const step = data.steps.find(s => s.id === id)
-    const near = data.steps.filter(s => sectionOf(s) === sectionOf(step))
-    const other = near[near.indexOf(step) + by]
-    if (!other) return
-    const before = data.steps
-    const next = [...before]
-    next[before.indexOf(step)] = other
-    next[before.indexOf(other)] = step
-    const changed = next.map((s, i) => ({ ...s, sort_order: i })).filter(s => before.find(b => b.id === s.id).sort_order !== s.sort_order)
-    setSteps(() => next.map((s, i) => ({ ...s, sort_order: i })))
-    try { await Promise.all(changed.map(s => write(table('steps').update({ sort_order: s.sort_order }).eq('id', s.id)))); setProblem('') } catch (e) { setSteps(() => before); setProblem(e.message) }
   }
   async function addModule(title) {
     const m = await write(table('modules').insert({ track_id: track.id, title, sort_order: data.modules.length }).select().single()).catch(fail)
@@ -144,6 +109,7 @@ export default function TrackPage({ track, goals, aiEnabled, userId, openStep, o
   const modules = data?.modules || []
   const sectionOf = s => modules.some(m => m.id === s.module_id) ? s.module_id : null
   const steps = data?.steps || []
+  const { update: updateStep, remove: deleteStep, move: moveStep } = useSteps(steps, setSteps, setProblem, sectionOf)
   const sections = track.curriculum_mode === 'structured' || modules.length > 0
   const loose = steps.filter(s => !sectionOf(s))
   const list = items => (
@@ -158,8 +124,9 @@ export default function TrackPage({ track, goals, aiEnabled, userId, openStep, o
   return (
     <div className="learn">
       <button className="learn-back" onClick={onBack}><ArrowLeft size={15} /> Learning</button>
-      {editing ? <TrackForm track={track} goals={goals} sections={modules.length > 0} onSave={saveTrack} onCancel={() => setEditing(false)} onDelete={onDelete} /> : (
+      {editing ? <TrackForm track={track} goals={goals} sections={modules.length > 0} userId={userId} cover={cover} onCover={onCover} onSave={saveTrack} onCancel={() => setEditing(false)} onDelete={onDelete} /> : (
         <header className="learn-head">
+          <TopicFolder id={track.id} cover={cover} />
           <div><h1>{track.name.trim()}</h1>
             {track.why_text && <p>{track.why_text}</p>}
             <small>{[stateOf(track, steps), track.category, track.target_date && `finish by ${format(parseISO(track.target_date), 'd MMM yyyy')}`].filter(Boolean).join(', ')}{track.private && <><Lock size={12} /> hidden from partners</>}</small></div>
@@ -167,7 +134,8 @@ export default function TrackPage({ track, goals, aiEnabled, userId, openStep, o
         </header>
       )}
       {problem && <p className="look-problem" role="alert">{problem}</p>}
-      {!data ? !problem && <p>Loading…</p> : (
+      <div className="learn-tabs" role="tablist">{[['steps', 'Steps and notes'], ['board', 'Board']].map(([id, name]) => <button key={id} role="tab" aria-selected={view === id} onClick={() => onView(id)}>{name}</button>)}</div>
+      {view === 'board' ? <Board userId={userId} id={track.id} onStep={data && ((title, notes) => addStep(title, null, notes || null))} /> : !data ? !problem && <p>Loading…</p> : (
         <div className="learn-columns">
           <div>
             <section className="card">

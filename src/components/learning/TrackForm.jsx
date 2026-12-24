@@ -1,10 +1,11 @@
 import { useState } from 'react'
+import { FolderPicker } from './TopicFolder'
 import { CATEGORIES } from '../../lib/learning'
 
 const EMPTY = { name: '', category: CATEGORIES[0], why_text: '', goal_id: '', status: 'Not started', target_date: '', curriculum_mode: 'freeform', private: false }
 
 // Used to start a track and to change one. Only the name is needed.
-export default function TrackForm({ track, goals, sections, onSave, onCancel, onDelete }) {
+export default function TrackForm({ track, goals, sections, userId, cover, onCover, onSave, onCancel, onDelete }) {
   const [form, setForm] = useState(() => track ? Object.fromEntries(Object.keys(EMPTY).map(k => [k, track[k] ?? EMPTY[k]])) : EMPTY)
   const [more, setMore] = useState(!!track)
   const [busy, setBusy] = useState(false)
@@ -32,6 +33,7 @@ export default function TrackForm({ track, goals, sections, onSave, onCancel, on
           <label className="tick"><input type="checkbox" checked={form.private} onChange={e => set('private', e.target.checked)} />Hide from my partners</label>
         </div>
       ) : <button type="button" className="learn-quiet" onClick={() => setMore(true)}>More options</button>}
+      {track && <div><p className="learn-label">Folder</p><FolderPicker id={track.id} cover={cover} userId={userId} onPick={onCover} /></div>}
       {problem && <p className="look-problem" role="alert">{problem}</p>}
       <div className="learn-form-foot">
         <button className="btn btn-learn" disabled={busy || !form.name.trim()}>{busy ? 'Saving…' : track ? 'Save' : 'Start'}</button>
