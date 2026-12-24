@@ -47,6 +47,18 @@ create table if not exists public.business_areas (
   unique (id, space_id)
 );
 
+-- Groups of tasks inside an area, in an order the team chooses (phases, clients…)
+create table if not exists public.business_sections (
+  id          uuid primary key default gen_random_uuid(),
+  space_id    uuid not null,
+  area_id     uuid not null,
+  name        text not null check (length(trim(name)) between 1 and 80),
+  sort_order  int not null default 0,
+  created_at  timestamptz not null default now(),
+  unique (id, area_id, space_id),
+  foreign key (area_id, space_id) references public.business_areas(id, space_id) on delete cascade
+);
+
 -- ── 2. Tasks, notes and links ────────────────────────────────────────────────
 create table if not exists public.business_items (
   id            uuid primary key default gen_random_uuid(),
@@ -58,11 +70,12 @@ create table if not exists public.business_items (
   url           text check (url is null or url ~* '^https?://'),
   owner_id      uuid, -- null = everyone
   stage         text not null default 'todo' check (stage in ('todo', 'doing', 'waiting', 'done')),
-  section       text,
+  section_id    uuid,
+  labels        text[] not null default '{}',
   start_date    date,
   due_date      date,
   is_milestone  boolean not null default false,
-  pressing      boolean not null default false,
+  priority_level text check (priority_level in ('urgent', 'high', 'medium', 'low')),
   repeats       text check (repeats in ('daily', 'weekly', 'fortnightly', 'monthly')),
   subtasks      jsonb not null default '[]'::jsonb,
   done          boolean not null default false,
@@ -73,6 +86,7 @@ create table if not exists public.business_items (
   unique (id, space_id),
   check (start_date is null or due_date is null or start_date <= due_date),
   foreign key (area_id, space_id) references public.business_areas(id, space_id) on delete cascade,
+  foreign key (section_id, area_id, space_id) references public.business_sections(id, area_id, space_id) on delete set null (section_id),
   foreign key (space_id, owner_id) references public.business_members(space_id, user_id) on delete set null (owner_id)
 );
 create index if not exists business_items_space_idx on public.business_items (space_id, done, due_date);
@@ -99,7 +113,7 @@ create table if not exists public.business_comments (
 );
 create index if not exists business_comments_item_idx on public.business_comments (item_id, created_at);
 
--- tasks: [{ "title", "detail", "section", "day" }], day = days after the start
+-- tasks: [{ "title", "detail", "day" }], day = days after the start
 create table if not exists public.business_templates (
   id          uuid primary key default gen_random_uuid(),
   space_id    uuid not null references public.business_spaces(id) on delete cascade,
@@ -162,9 +176,9 @@ begin
         v_next := (v_base + v_step * v_n)::date;
       end loop;
       insert into public.business_items
-        (space_id, area_id, kind, title, detail, url, owner_id, section, start_date, due_date, is_milestone, repeats, subtasks, created_by)
+        (space_id, area_id, kind, title, detail, url, owner_id, section_id, labels, priority_level, start_date, due_date, is_milestone, repeats, subtasks, created_by)
       values
-        (new.space_id, new.area_id, new.kind, new.title, new.detail, new.url, new.owner_id, new.section,
+        (new.space_id, new.area_id, new.kind, new.title, new.detail, new.url, new.owner_id, new.section_id, new.labels, new.priority_level,
          case when new.start_date is not null then v_next - (v_base - new.start_date) end, v_next, new.is_milestone, new.repeats,
          coalesce((select jsonb_agg(s || '{"complete": false}'::jsonb) from jsonb_array_elements(new.subtasks) s), '[]'::jsonb),
          new.created_by);
@@ -267,7 +281,7 @@ create policy "business_members: remove" on public.business_members
 do $$
 declare t text;
 begin
-  foreach t in array array['business_areas', 'business_items', 'business_blockers', 'business_templates', 'business_numbers', 'business_months'] loop
+  foreach t in array array['business_areas', 'business_sections', 'business_items', 'business_blockers', 'business_templates', 'business_numbers', 'business_months'] loop
     execute format('alter table public.%I enable row level security', t);
     execute format('drop policy if exists "%s: members" on public.%I', t, t);
     execute format('create policy "%s: members" on public.%I for all to authenticated using (public.is_space_member(space_id)) with check (public.is_space_member(space_id))', t, t);
@@ -288,7 +302,7 @@ create policy "business_comments: delete own" on public.business_comments
 do $$
 declare t text;
 begin
-  foreach t in array array['business_spaces', 'business_members', 'business_areas', 'business_items', 'business_blockers', 'business_comments', 'business_templates', 'business_numbers', 'business_months'] loop
+  foreach t in array array['business_spaces', 'business_members', 'business_areas', 'business_sections', 'business_items', 'business_blockers', 'business_comments', 'business_templates', 'business_numbers', 'business_months'] loop
     execute format('revoke all on public.%I from anon', t);
     execute format('revoke all on public.%I from authenticated', t);
   end loop;
@@ -297,7 +311,7 @@ grant select on public.business_spaces, public.business_members, public.business
 grant update (name) on public.business_spaces to authenticated;
 grant delete on public.business_members, public.business_comments to authenticated;
 grant insert on public.business_comments to authenticated;
-grant select, insert, update, delete on public.business_areas, public.business_items, public.business_blockers,
+grant select, insert, update, delete on public.business_areas, public.business_sections, public.business_items, public.business_blockers,
   public.business_templates, public.business_numbers, public.business_months to authenticated;
 
 revoke execute on function public.is_space_member(uuid), public.is_space_owner(uuid),

@@ -1,11 +1,11 @@
 import { Link } from 'react-router-dom'
 import { ChevronRight } from 'lucide-react'
-import { HEALTH, areaStyle, isPressing, sortTasks } from '../../lib/business'
+import { HEALTH, areaStyle, isPressing, byUrgency } from '../../lib/business'
 import DueLabel from './DueLabel'
 
 // Overview card: the short version, and the way in to that business.
 export default function AreaCard({ area, items, numbers }) {
-  const open = items.filter(i => i.kind === 'task' && !i.done).sort(sortTasks)
+  const open = items.filter(i => i.kind === 'task' && !i.done).sort(byUrgency)
   const pressing = open.filter(i => isPressing(i)).length
   const health = HEALTH[area.health]
   const style = areaStyle(area)

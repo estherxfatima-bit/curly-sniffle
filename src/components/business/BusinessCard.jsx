@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { Building2 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useBusinessSpaces } from '../../hooks/useBusinessSpaces'
-import { areaStyle, isPressing, sortTasks } from '../../lib/business'
+import { areaStyle, isPressing, byUrgency } from '../../lib/business'
 import DueLabel from './DueLabel'
 
 const SHOWN = 4
@@ -26,7 +26,7 @@ export default function BusinessCard() {
   }, [isMember])
 
   if (!isMember) return null
-  const pressing = (items || []).filter(i => isPressing(i)).sort(sortTasks)
+  const pressing = (items || []).filter(i => isPressing(i)).sort(byUrgency)
   const members = spaces.flatMap(s => s.members)
   const nameOf = id => members.find(m => m.user_id === id)?.display_name || 'Everyone'
   const areaOf = i => areas.find(a => a.id === i.area_id)

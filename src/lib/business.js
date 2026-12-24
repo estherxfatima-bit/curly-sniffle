@@ -1,4 +1,5 @@
-import { format, addDays } from 'date-fns'
+import { format, addDays, endOfWeek } from 'date-fns'
+import { PRIORITY_LEVELS, PRIORITY_LABELS, PRIORITY_COLORS, priorityRank } from './constants'
 
 export const COLORS = {
   green:  { label: 'Green',  color: 'var(--finance)',  tint: 'var(--finance-tint)' },
@@ -27,16 +28,17 @@ export function dueState(item, now = new Date()) {
   return 'later'
 }
 
-// Pressing = flagged by hand, overdue, or due in the next 3 days.
+// Pressing = marked urgent, overdue, or due in the next 3 days.
 export function isPressing(item, now = new Date()) {
   if (item.kind !== 'task' || item.done) return false
-  return item.pressing || ['overdue', 'soon'].includes(dueState(item, now))
+  return item.priority_level === 'urgent' || ['overdue', 'soon'].includes(dueState(item, now))
 }
 
 export function sortTasks(a, b) {
   const ad = a.due_date || '9999', bd = b.due_date || '9999'
   if (ad !== bd) return ad < bd ? -1 : 1
-  if (a.pressing !== b.pressing) return a.pressing ? -1 : 1
+  const p = priorityRank(a.priority_level) - priorityRank(b.priority_level)
+  if (p) return p
   return (a.created_at || '') < (b.created_at || '') ? -1 : 1
 }
 
@@ -59,4 +61,60 @@ export function wouldLoop(itemId, candidateId, blockers) {
     blockers.filter(b => b.item_id === id).forEach(b => queue.push(b.blocked_by))
   }
   return false
+}
+
+export const SORTS = {
+  due: ['Due date', sortTasks],
+  priority: ['Priority', (a, b) => priorityRank(a.priority_level) - priorityRank(b.priority_level) || sortTasks(a, b)],
+  name: ['Name', (a, b) => a.title.localeCompare(b.title, 'en', { numeric: true })],
+}
+
+// What to do first: pressing before the rest, most important first.
+export const byUrgency = (a, b) => (isPressing(b) - isPressing(a)) || SORTS.priority[1](a, b)
+
+const NONE = 'none'
+export const GROUP_OPTIONS = [
+  ['section', 'Section'], ['priority', 'Priority'], ['owner', 'Person'], ['stage', 'Stage'],
+  ['due', 'Due date'], ['label', 'Label'], ['area', 'Area'], [NONE, 'No groups'],
+]
+
+// Every way to group tasks. Each group is { key, name, color?, patch? }, where
+// patch is what a task needs to change to belong in that group (used when a
+// card is dragged across, or a task is added inside a group).
+export function buildGroups(by, tasks, { sections, areas, members, showArea }) {
+  const group = (key, name, test, patch, color) => ({ key, name, color, patch, tasks: tasks.filter(test) })
+  if (by === 'section') {
+    const inUse = areas.filter(a => sections.some(s => s.area_id === a.id) || tasks.some(t => t.area_id === a.id))
+    return inUse.flatMap(a => [
+      ...sections.filter(s => s.area_id === a.id).map(s => ({
+        ...group(s.id, showArea ? `${a.name} · ${s.name}` : s.name, t => t.section_id === s.id, { area_id: a.id, section_id: s.id }, areaStyle(a).color), section: s,
+      })),
+      { ...group(`${a.id}-none`, showArea ? `${a.name} · No section` : 'No section', t => t.area_id === a.id && !t.section_id, { area_id: a.id, section_id: null }, areaStyle(a).color), optional: true },
+    ])
+  }
+  if (by === 'priority') {
+    return [...PRIORITY_LEVELS.map(p => group(p, PRIORITY_LABELS[p], t => t.priority_level === p, { priority_level: p }, PRIORITY_COLORS[p])),
+      group(NONE, 'No priority', t => !t.priority_level, { priority_level: null })]
+  }
+  if (by === 'owner') {
+    return [...members.map(m => group(m.user_id, m.display_name, t => t.owner_id === m.user_id, { owner_id: m.user_id })),
+      group(NONE, 'Everyone', t => !t.owner_id, { owner_id: null })]
+  }
+  if (by === 'stage') return STAGES.map(([id, label]) => group(id, label, t => t.stage === id, { stage: id }))
+  if (by === 'due') {
+    const now = iso(new Date()), week = iso(endOfWeek(new Date(), { weekStartsOn: 1 })), month = iso(addDays(new Date(), 30))
+    return [
+      group('overdue', 'Overdue', t => !t.done && t.due_date && t.due_date < now, null, 'var(--danger)'),
+      group('week', 'This week', t => t.due_date && (t.due_date >= now || t.done) && t.due_date <= week),
+      group('month', 'Next 30 days', t => t.due_date > week && t.due_date <= month),
+      group('later', 'Later', t => t.due_date > month && t.due_date > week),
+      group(NONE, 'No date', t => !t.due_date, { due_date: null }),
+    ]
+  }
+  if (by === 'label') {
+    const labels = [...new Set(tasks.flatMap(t => t.labels || []))].sort((a, b) => a.localeCompare(b))
+    return [...labels.map(l => group(l, l, t => t.labels?.includes(l))), group(NONE, 'No label', t => !t.labels?.length)]
+  }
+  if (by === 'area') return areas.map(a => group(a.id, a.name, t => t.area_id === a.id, { area_id: a.id, section_id: null }, areaStyle(a).color))
+  return [group('all', '', () => true, {})]
 }

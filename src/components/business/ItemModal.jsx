@@ -3,24 +3,28 @@ import { createPortal } from 'react-dom'
 import { X, Trash2, Plus, Check } from 'lucide-react'
 import useLockBodyScroll from '../../hooks/useLockBodyScroll'
 import { STAGES, REPEATS, wouldLoop, sortTasks } from '../../lib/business'
+import { PRIORITY_LEVELS, PRIORITY_LABELS } from '../../lib/constants'
 import { ItemComments, ItemFiles } from './ItemExtras'
 
 const KINDS = [['task', 'To do'], ['note', 'Keep in mind'], ['link', 'Link']]
 
-export default function ItemModal({ item, areas, members, items, blockers, sections, onSave, onDelete, onClose, onCommented }) {
+export default function ItemModal({ item, areas, members, items, blockers, sections, labels, onNewSection, onSave, onDelete, onClose, onCommented }) {
   useLockBodyScroll()
   const [form, setForm] = useState({
     area_id: item.area_id, kind: item.kind || 'task', title: item.title || '', detail: item.detail || '',
     url: item.url || '', owner_id: item.owner_id || '', start_date: item.start_date || '', due_date: item.due_date || '',
-    pressing: !!item.pressing, stage: item.stage || 'todo', section: item.section || '', repeats: item.repeats || '',
+    priority_level: item.priority_level || '', stage: item.stage || 'todo', section_id: item.section_id || '', labels: item.labels || [], repeats: item.repeats || '',
     is_milestone: !!item.is_milestone, subtasks: item.subtasks || [],
   })
   const [blockedBy, setBlockedBy] = useState(blockers.filter(b => b.item_id === item.id).map(b => b.blocked_by))
   const [newSub, setNewSub] = useState('')
+  const [newLabel, setNewLabel] = useState('')
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }))
   const isTask = form.kind === 'task'
+  const withNewLabel = () => { const l = newLabel.trim(); return l && !form.labels.includes(l) ? [...form.labels, l] : form.labels }
+  const addLabel = () => { set('labels', withNewLabel()); setNewLabel('') }
   const canBlock = items.filter(i => i.kind === 'task' && !i.done && i.id !== item.id && !blockedBy.includes(i.id) && !(item.id && wouldLoop(item.id, i.id, blockers))).sort(sortTasks)
 
   const withNewSub = () => (newSub.trim() ? [...form.subtasks, { id: crypto.randomUUID(), text: newSub.trim(), complete: false }] : form.subtasks)
@@ -40,8 +44,8 @@ export default function ItemModal({ item, areas, members, items, blockers, secti
       area_id: form.area_id, kind: form.kind, title,
       detail: form.detail.trim() || null, url: url || null,
       owner_id: task(form.owner_id || null), start_date: task(form.start_date || null), due_date: task(form.due_date || null),
-      section: task(form.section.trim() || null), repeats: task(form.repeats || null),
-      pressing: isTask && form.pressing, is_milestone: isTask && form.is_milestone,
+      section_id: task(form.section_id || null), priority_level: task(form.priority_level || null), labels: isTask ? withNewLabel() : [], repeats: task(form.repeats || null),
+      is_milestone: isTask && form.is_milestone,
       stage: isTask ? form.stage : 'todo', subtasks: isTask ? withNewSub() : [],
     }, isTask ? blockedBy : [])
     setSaving(false)
@@ -68,7 +72,7 @@ export default function ItemModal({ item, areas, members, items, blockers, secti
           </Field>
           <div className="business-fields">
             <Field id="bi-area" label="Area">
-              <select id="bi-area" value={form.area_id} onChange={e => set('area_id', e.target.value)}>
+              <select id="bi-area" value={form.area_id} onChange={e => setForm(f => ({ ...f, area_id: e.target.value, section_id: '' }))}>
                 {areas.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
               </select>
             </Field>
@@ -84,6 +88,23 @@ export default function ItemModal({ item, areas, members, items, blockers, secti
                   {STAGES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
                 </select>
               </Field>
+              <Field id="bi-priority" label="Priority">
+                <select id="bi-priority" value={form.priority_level} onChange={e => set('priority_level', e.target.value)}>
+                  <option value="">No priority</option>
+                  {PRIORITY_LEVELS.map(p => <option key={p} value={p}>{PRIORITY_LABELS[p]}</option>)}
+                </select>
+              </Field>
+              <Field id="bi-section" label="Section">
+                <select id="bi-section" value={form.section_id} onChange={async e => {
+                  if (e.target.value !== 'new') { set('section_id', e.target.value); return }
+                  const id = await onNewSection(form.area_id)
+                  if (id) set('section_id', id)
+                }}>
+                  <option value="">No section</option>
+                  {sections.filter(s => s.area_id === form.area_id).map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+                  <option value="new">+ New section…</option>
+                </select>
+              </Field>
               <Field id="bi-start" label="Start"><input id="bi-start" type="date" value={form.start_date} onChange={e => set('start_date', e.target.value)} /></Field>
               <Field id="bi-due" label="Due"><input id="bi-due" type="date" value={form.due_date} onChange={e => set('due_date', e.target.value)} /></Field>
               <Field id="bi-repeat" label="Repeats">
@@ -94,12 +115,17 @@ export default function ItemModal({ item, areas, members, items, blockers, secti
             </>}
           </div>
           {isTask && <>
-            <Field id="bi-section" label="Section (optional)">
-              <input id="bi-section" list="bi-sections" value={form.section} onChange={e => set('section', e.target.value)} placeholder="Pick one or type a new one" />
-              <datalist id="bi-sections">{sections.map(s => <option key={s} value={s} />)}</datalist>
+            <Field id="bi-label" label="Labels, such as Finance or a property">
+              <div className="flex gap-2 wrap">
+                {form.labels.map(l => <button key={l} type="button" className="btn btn-xs btn-ghost" aria-label={`Remove label ${l}`} onClick={() => set('labels', form.labels.filter(x => x !== l))}>{l} <X size={10} /></button>)}
+              </div>
+              <div className="flex gap-2">
+                <input id="bi-label" list="bi-labels" value={newLabel} onChange={e => setNewLabel(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addLabel() } }} placeholder="Add a label" style={{ padding: '6px 10px', fontSize: 13 }} />
+                <button type="button" className="btn btn-xs btn-ghost" onClick={addLabel} aria-label="Add label"><Plus size={12} /></button>
+              </div>
+              <datalist id="bi-labels">{labels.map(l => <option key={l} value={l} />)}</datalist>
             </Field>
             <div className="flex gap-4 wrap mb-4">
-              <label className="flex items-center gap-2" style={{ fontSize: 13, cursor: 'pointer' }}><input type="checkbox" checked={form.pressing} onChange={e => set('pressing', e.target.checked)} /> Pressing</label>
               <label className="flex items-center gap-2" style={{ fontSize: 13, cursor: 'pointer' }}><input type="checkbox" checked={form.is_milestone} onChange={e => set('is_milestone', e.target.checked)} /> Milestone</label>
             </div>
             <Field id="bi-sub" label="Subtasks">

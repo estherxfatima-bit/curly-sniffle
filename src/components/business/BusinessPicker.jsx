@@ -5,7 +5,7 @@ import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../hooks/useAuth'
 import { useBusinessSpaces } from '../../hooks/useBusinessSpaces'
 import useLockBodyScroll from '../../hooks/useLockBodyScroll'
-import { areaStyle, isPressing, sortTasks } from '../../lib/business'
+import { areaStyle, byUrgency } from '../../lib/business'
 import { pullBusinessItem, loadPulledIds } from '../../lib/businessPull'
 import DueLabel from './DueLabel'
 
@@ -30,7 +30,7 @@ export default function BusinessPicker({ to, date, onPulled, onClose }) {
       if (!live) return
       if (res.error) setError(`Couldn't load tasks: ${res.error.message}`)
       const mine = (res.data || []).filter(i => !i.owner_id || i.owner_id === user.id)
-      setItems(mine.sort((a, b) => (isPressing(b) - isPressing(a)) || sortTasks(a, b)))
+      setItems(mine.sort(byUrgency))
       setPulled(ids)
       setAreas(areasRes.data || [])
     })

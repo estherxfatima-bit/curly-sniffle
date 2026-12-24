@@ -870,3 +870,9 @@ input[type="range"]::-webkit-slider-thumb {
 .business-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); column-gap: 12px; }
 .timeline-names { width: 230px; }
 @media (max-width: 768px) { .timeline-names { width: 124px; } }
+
+.business-label { display: inline-block; margin-left: 6px; padding: 0 7px; border-radius: 10px; background: var(--bg-3); color: var(--text-2); font-size: 11px; }
+.business-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 8px; }
+.business-filters label { min-width: 0; }
+.business-filters span { display: block; font-size: 11px; color: var(--text-3); margin-bottom: 2px; }
+.business-filters select, .business-filters input { font-size: 12px; padding: 6px 8px; }

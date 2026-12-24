@@ -1,11 +1,11 @@
 import { useState, useEffect, useCallback } from 'react'
-import { Navigate, Link, NavLink, useParams, useNavigate } from 'react-router-dom'
+import { Navigate, Link, NavLink, useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import { format, startOfWeek, addDays, parseISO } from 'date-fns'
-import { Plus, Flame, Settings, LayoutTemplate } from 'lucide-react'
+import { Plus, Flame, Settings } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../hooks/useAuth'
 import { useBusinessSpaces, reloadSpaces } from '../hooks/useBusinessSpaces'
-import { areaStyle, isPressing, sortTasks, openBlockers } from '../lib/business'
+import { areaStyle, isPressing, byUrgency, openBlockers } from '../lib/business'
 import { pullBusinessItem, loadPulledIds } from '../lib/businessPull'
 import AreaCard from '../components/business/AreaCard'
 import AreaDetail from '../components/business/AreaDetail'
@@ -58,12 +58,15 @@ const planDates = () => ({
   week: format(startOfWeek(new Date(), { weekStartsOn: 1 }), 'yyyy-MM-dd'),
 })
 
-const EMPTY = { areas: [], items: [], blockers: [], numbers: [], months: [], templates: [], goals: [] }
+const PRESSING_SHOWN = 6
+const EMPTY = { areas: [], sections: [], items: [], blockers: [], numbers: [], months: [], templates: [], goals: [] }
 
 // /business is the overview, /business/tasks every task, /business/:areaId one area in full.
 function SpaceView({ space, spaces, onSwitch, onNewSpace }) {
   const { user } = useAuth()
   const { areaId } = useParams()
+  const navigate = useNavigate()
+  const [params] = useSearchParams()
   const members = space.members
   const [data, setData] = useState(EMPTY)
   const [pulled, setPulled] = useState({ today: [], week: [] })
@@ -77,17 +80,17 @@ function SpaceView({ space, spaces, onSwitch, onNewSpace }) {
   const load = useCallback(async () => {
     const dates = planDates()
     const from = (table, order) => supabase.from(table).select('*').eq('space_id', space.id).order(order)
-    const [areas, items, blockers, numbers, months, templates, goals, today, week] = await Promise.all([
+    const [areas, items, blockers, numbers, months, templates, sections, goals, today, week] = await Promise.all([
       from('business_areas', 'sort_order'), from('business_items', 'created_at'), from('business_blockers', 'item_id'),
-      from('business_numbers', 'sort_order'), from('business_months', 'month'), from('business_templates', 'name'),
+      from('business_numbers', 'sort_order'), from('business_months', 'month'), from('business_templates', 'name'), from('business_sections', 'sort_order'),
       supabase.from('goals').select('id, user_id, primary_goal, level, quarter, year').eq('category', 'Business').in('user_id', space.members.map(m => m.user_id)),
       loadPulledIds({ to: 'today', date: dates.today, userId: user.id }),
       loadPulledIds({ to: 'week', date: dates.week, userId: user.id }),
     ])
-    const failed = [areas, items, blockers, numbers, months, templates].find(r => r.error)
+    const failed = [areas, items, blockers, numbers, months, templates, sections].find(r => r.error)
     setError(failed ? `Couldn't load everything: ${failed.error.message}` : '')
     if (!failed) {
-      setData({ areas: areas.data, items: items.data, blockers: blockers.data, numbers: numbers.data, months: months.data, templates: templates.data, goals: goals.data || [] })
+      setData({ areas: areas.data, sections: sections.data, items: items.data, blockers: blockers.data, numbers: numbers.data, months: months.data, templates: templates.data, goals: goals.data || [] })
       setPulled({ today, week })
     }
     setLoading(false)
@@ -101,7 +104,7 @@ function SpaceView({ space, spaces, onSwitch, onNewSpace }) {
     return () => document.removeEventListener('visibilitychange', onVisible)
   }, [load])
 
-  const { areas, items, blockers, numbers, months, templates, goals } = data
+  const { areas, sections, items, blockers, numbers, months, templates, goals } = data
   if (loading) return <p style={{ textAlign: 'center', padding: 40 }}>Loading…</p>
   const isTasks = areaId === 'tasks'
   const area = areas.find(a => a.id === areaId)
@@ -109,7 +112,7 @@ function SpaceView({ space, spaces, onSwitch, onNewSpace }) {
 
   const nameOf = id => members.find(m => m.user_id === id)?.display_name
   const areaOf = i => areas.find(a => a.id === i.area_id)
-  const pressing = items.filter(i => isPressing(i)).sort(sortTasks)
+  const pressing = items.filter(i => isPressing(i)).sort(byUrgency)
 
   async function notify(userIds, type, title, body, sourceId) {
     const others = [...new Set(userIds)].filter(id => id && id !== user.id)
@@ -156,6 +159,54 @@ function SpaceView({ space, spaces, onSwitch, onNewSpace }) {
 
   const tickMyCopies = id => Promise.all(['daily_todos', 'weekly_tasks'].map(t =>
     supabase.from(t).update({ complete: true }).eq('user_id', user.id).eq('business_item_id', id).eq('complete', false)))
+
+  // Change the same thing on one or several tasks.
+  async function patchTasks(ids, patch) {
+    const before = items.filter(i => ids.includes(i.id))
+    patchData('items', list => list.map(i => ids.includes(i.id) ? { ...i, ...patch, ...(patch.stage ? { done: patch.stage === 'done' } : {}) } : i))
+    const { error: err } = await supabase.from('business_items').update(patch).in('id', ids)
+    if (err) { setError(`Couldn't update: ${err.message}`); await load(); return false }
+    setError('')
+    if (patch.stage === 'done') await Promise.all(ids.map(tickMyCopies))
+    if (patch.owner_id && patch.owner_id !== user.id) {
+      const given = before.filter(i => i.owner_id !== patch.owner_id)
+      if (given.length) notify([patch.owner_id], 'business_task', `${nameOf(user.id)} gave you ${given.length === 1 ? 'a task' : `${given.length} tasks`} in ${space.name}`, given.map(i => i.title).join(', ').slice(0, 140), `business_task:${given[0].id}:${patch.owner_id}:${given.length}`)
+    }
+    if (patch.stage) await load()
+    return true
+  }
+
+  async function addSection(inArea) {
+    const name = window.prompt('Name for the new section')?.trim()
+    if (!name) return null
+    const order = Math.max(-1, ...sections.filter(s => s.area_id === inArea).map(s => s.sort_order)) + 1
+    const { data: made, error: err } = await supabase.from('business_sections').insert({ space_id: space.id, area_id: inArea, name, sort_order: order }).select().single()
+    if (err) { setError(`Couldn't add the section: ${err.message}`); return null }
+    patchData('sections', list => [...list, made])
+    return made.id
+  }
+  async function renameSection(s) {
+    const name = window.prompt('Section name', s.name)?.trim()
+    if (!name || name === s.name) return
+    const { error: err } = await supabase.from('business_sections').update({ name }).eq('id', s.id)
+    if (err) { setError(`Couldn't rename it: ${err.message}`); return }
+    patchData('sections', list => list.map(x => x.id === s.id ? { ...x, name } : x))
+  }
+  async function moveSection(s, dir) {
+    const list = sections.filter(x => x.area_id === s.area_id)
+    const at = list.findIndex(x => x.id === s.id)
+    list.splice(at + dir, 0, list.splice(at, 1)[0])
+    const results = await Promise.all(list.map((x, i) => (x.sort_order === i ? null : supabase.from('business_sections').update({ sort_order: i }).eq('id', x.id))))
+    const failed = results.find(r => r?.error)
+    if (failed) setError(`Couldn't move it: ${failed.error.message}`)
+    await load()
+  }
+  async function removeSection(s) {
+    if (!confirm(`Delete the ${s.name} section? Its tasks stay, without a section.`)) return
+    const { error: err } = await supabase.from('business_sections').delete().eq('id', s.id)
+    if (err) { setError(`Couldn't delete it: ${err.message}`); return }
+    await load()
+  }
 
   async function move(item, stage) {
     patchData('items', list => list.map(i => i.id === item.id ? { ...i, stage, done: stage === 'done' } : i))
@@ -216,8 +267,11 @@ function SpaceView({ space, spaces, onSwitch, onNewSpace }) {
   }
 
   async function applyTemplate(template, { label, start }) {
+    const order = Math.max(-1, ...sections.filter(s => s.area_id === templatesFor.id).map(s => s.sort_order)) + 1
+    const { data: made, error: sectionErr } = await supabase.from('business_sections').insert({ space_id: space.id, area_id: templatesFor.id, name: label, sort_order: order }).select().single()
+    if (sectionErr) return `Couldn't add them: ${sectionErr.message}`
     const { error: err } = await supabase.from('business_items').insert(template.tasks.map(t => ({
-      space_id: space.id, area_id: templatesFor.id, title: t.title, detail: t.detail || null, section: label,
+      space_id: space.id, area_id: templatesFor.id, title: t.title, detail: t.detail || null, section_id: made.id,
       due_date: format(addDays(parseISO(start), t.day || 0), 'yyyy-MM-dd'), created_by: user.id,
     })))
     if (err) return `Couldn't add them: ${err.message}`
@@ -239,16 +293,30 @@ function SpaceView({ space, spaces, onSwitch, onNewSpace }) {
     return null
   }
 
-  const add = (inArea, kind = 'task') => setModal({ space_id: space.id, area_id: (inArea || areas[0])?.id, kind })
+  const add = (values = {}) => setModal({ space_id: space.id, kind: 'task', ...values, area_id: values.area_id || areas[0]?.id })
   const money = a => <MoneyPanel key={a.id} area={a} rows={months.filter(m => m.area_id === a.id)} onSave={v => saveMonth(a.id, v)} onDelete={deleteMonth} />
-  const taskViews = inArea => (
+  const taskArea = areas.some(a => a.id === params.get('area')) ? params.get('area') : null
+  const taskViews = (
     <TaskViews
-      key={inArea?.id || 'all'} items={inArea ? items.filter(i => i.area_id === inArea.id) : items} allItems={items} blockers={blockers}
-      areas={areas} members={members} pulled={pulled} showArea={!inArea}
-      onAdd={kind => add(inArea, kind)} onEdit={setModal} onToggle={toggle} onPull={pull} onMove={move}
-      extra={inArea && <button className="btn btn-xs btn-ghost" onClick={() => setTemplatesFor(inArea)}><LayoutTemplate size={12} /> Templates</button>}
+      items={items} blockers={blockers} sections={sections} areas={areas} members={members} pulled={pulled}
+      areaId={taskArea} onArea={id => navigate(id ? `/business/tasks?area=${id}` : '/business/tasks')}
+      onAdd={add} onEdit={setModal} onToggle={toggle} onPull={pull} onPatch={patchTasks} onTemplates={id => setTemplatesFor(areas.find(a => a.id === id))}
+      onSections={{ add: addSection, rename: renameSection, move: moveSection, remove: removeSection }}
     />
   )
+  const nextTasks = a => {
+    const open = items.filter(i => i.area_id === a.id && i.kind === 'task' && !i.done).sort(byUrgency)
+    return (
+      <section className="card" aria-label="Next up">
+        <div className="flex items-center justify-between gap-2 mb-2">
+          <h3>Next up</h3>
+          <Link to={`/business/tasks?area=${a.id}`} style={{ fontSize: 13, color: areaStyle(a).color, textDecoration: 'none', fontWeight: 600 }}>All {open.length} tasks →</Link>
+        </div>
+        {open.length === 0 && <p style={{ fontSize: 13, fontStyle: 'italic' }}>Nothing lined up.</p>}
+        {open.slice(0, 5).map(i => <TaskRow key={i.id} item={i} area={a} members={members} pulled={pulled} waitingOn={openBlockers(i, blockers, items)} onToggle={toggle} onEdit={setModal} onPull={pull} onPriority={(t, level) => patchTasks([t.id], { priority_level: level })} />)}
+      </section>
+    )
+  }
   const tab = ({ isActive }) => `tab-item ${isActive ? 'active' : ''}`
 
   return (
@@ -256,12 +324,12 @@ function SpaceView({ space, spaces, onSwitch, onNewSpace }) {
       <div className="page-header header-business">
         <div className="flex items-start justify-between gap-3">
           <div style={{ minWidth: 0 }}>
-            <h1 style={area ? { color: areaStyle(area).color } : undefined}>{area ? area.name : isTasks ? 'All tasks' : 'Business'}</h1>
+            <h1 style={area ? { color: areaStyle(area).color } : undefined}>{area ? area.name : isTasks ? 'Tasks' : 'Business'}</h1>
             <p>{space.name} · {members.map(m => m.display_name).join(' & ')}</p>
           </div>
           <div className="flex gap-2" style={{ flexShrink: 0 }}>
             <button className="btn btn-ghost btn-sm" onClick={() => setSettings(true)} aria-label="Space settings"><Settings size={14} /></button>
-            <button className="btn btn-business btn-sm" onClick={() => add(area)} disabled={!areas.length}><Plus size={14} /> Add</button>
+            <button className="btn btn-business btn-sm" onClick={() => add({ area_id: area?.id || params.get('area') })} disabled={!areas.length}><Plus size={14} /> Add</button>
           </div>
         </div>
         {spaces.length > 1 && (
@@ -275,16 +343,16 @@ function SpaceView({ space, spaces, onSwitch, onNewSpace }) {
 
       <nav className="tab-bar" aria-label="Business sections">
         <NavLink to="/business" end className={tab} style={{ textDecoration: 'none' }}>Overview</NavLink>
-        <NavLink to="/business/tasks" className={tab} style={{ textDecoration: 'none' }}>All tasks</NavLink>
+        <NavLink to="/business/tasks" className={tab} style={{ textDecoration: 'none' }}>Tasks</NavLink>
         {areas.map(a => (
           <NavLink key={a.id} to={`/business/${a.id}`} className={tab} style={{ textDecoration: 'none', '--section-tab-color': areaStyle(a).color }}>{a.name}</NavLink>
         ))}
       </nav>
 
-      {isTasks ? taskViews(null) : area ? (
+      {isTasks ? taskViews : area ? (
         <AreaDetail
           key={area.id} area={area} members={members} items={items.filter(i => i.area_id === area.id)} numbers={numbers.filter(n => n.area_id === area.id)}
-          money={money(area)} tasks={taskViews(area)} onSaveStatus={saveStatus} onSaveNumbers={saveNumbers} onAdd={kind => add(area, kind)} onEdit={setModal}
+          money={money(area)} tasks={nextTasks(area)} onSaveStatus={saveStatus} onSaveNumbers={saveNumbers} onAdd={kind => add({ area_id: area.id, kind })} onEdit={setModal}
         />
       ) : (
         <>
@@ -292,7 +360,8 @@ function SpaceView({ space, spaces, onSwitch, onNewSpace }) {
             <h2 className="flex items-center gap-2" style={{ fontSize: '1.35rem', marginBottom: 6 }}><Flame size={17} color="var(--danger)" /> Pressing</h2>
             {pressing.length === 0
               ? <p style={{ fontSize: 13, fontStyle: 'italic' }}>Nothing pressing. Anything overdue, due within 3 days or flagged shows up here.</p>
-              : pressing.map(i => <TaskRow key={i.id} item={i} area={areaOf(i)} members={members} pulled={pulled} showArea waitingOn={openBlockers(i, blockers, items)} onToggle={toggle} onEdit={setModal} onPull={pull} />)}
+              : pressing.slice(0, PRESSING_SHOWN).map(i => <TaskRow key={i.id} item={i} area={areaOf(i)} members={members} pulled={pulled} showArea waitingOn={openBlockers(i, blockers, items)} onToggle={toggle} onEdit={setModal} onPull={pull} />)}
+            {pressing.length > PRESSING_SHOWN && <Link to="/business/tasks" className="btn btn-xs btn-ghost" style={{ marginTop: 10 }}>See {pressing.length - PRESSING_SHOWN} more in Tasks</Link>}
           </section>
           <div className="mb-5" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: 20 }}>
             {areas.map(a => <AreaCard key={a.id} area={a} items={items.filter(i => i.area_id === a.id)} numbers={numbers.filter(n => n.area_id === a.id)} />)}
@@ -317,7 +386,7 @@ function SpaceView({ space, spaces, onSwitch, onNewSpace }) {
       {modal && (
         <ItemModal
           key={modal.id || 'new'} item={modal} areas={areas} members={members} items={items} blockers={blockers}
-          sections={[...new Set(items.map(i => i.section).filter(Boolean))].sort()}
+          sections={sections} labels={[...new Set(items.flatMap(i => i.labels || []))].sort()} onNewSection={addSection}
           onSave={saveItem} onDelete={deleteItem} onClose={() => setModal(null)}
           onCommented={(item, c) => notify(members.map(m => m.user_id), 'business_comment', `${nameOf(user.id)} commented on ${item.title}`, c.body.slice(0, 140), `business_comment:${c.id}`)}
         />
