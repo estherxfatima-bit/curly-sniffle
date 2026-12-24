@@ -48,7 +48,9 @@ export default function DailyTodos({ compact = false, date = null, onDateChange 
   const [todos,   setTodos]   = useState([])
   const [loading, setLoading] = useState(true)
   const [input,   setInput]   = useState('')
-  const [statusFilter,   setStatusFilter]   = useState('all')    // all | active | done
+  // Defaults to 'active' so finished items get out of the way automatically
+  // instead of sitting in the list — "all"/"done" are one tap away to peek back.
+  const [statusFilter,   setStatusFilter]   = useState('active')    // all | active | done
   const [categoryFilter, setCategoryFilter] = useState('')
   const [priorityFilter, setPriorityFilter] = useState('')       // '' | urgent | high | medium | low | none
   const [categories, setCategories] = useState(DEFAULT_CATS)
@@ -833,7 +835,11 @@ export default function DailyTodos({ compact = false, date = null, onDateChange 
         ) : sorted.length === 0 ? (
           <div style={{ textAlign: 'center', padding: '20px 0', color: 'var(--text-3)' }}>
             <p style={{ fontSize: 13, fontStyle: 'italic' }}>
-              {statusFilter === 'done' ? `Nothing completed ${isToday ? 'yet today' : 'this day'}.` : 'Nothing here — add something above.'}
+              {statusFilter === 'done'
+                ? `Nothing completed ${isToday ? 'yet today' : 'this day'}.`
+                : statusFilter === 'active' && total > 0
+                  ? `All ${total} done ✓`
+                  : 'Nothing here — add something above.'}
             </p>
           </div>
         ) : (
