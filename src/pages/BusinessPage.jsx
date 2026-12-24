@@ -28,6 +28,7 @@ import ProjectModal from '../components/business/ProjectModal'
 import ProjectCards from '../components/business/ProjectCards'
 import ProjectHeader from '../components/business/ProjectHeader'
 import NotesView from '../components/business/NotesView'
+import Enquiries from '../components/business/Enquiries'
 import DocsView from '../components/business/DocsView'
 import TemplatesModal from '../components/business/TemplatesModal'
 import SpaceSettings from '../components/business/SpaceSettings'
@@ -79,7 +80,7 @@ const EMPTY = { areas: [], sections: [], projects: [], items: [], blockers: [], 
 // /business is the front page, across every company you're in. /business/today and
 // the like cover one company at a time. /business/:areaId is one business.
 const PAGES = { today: 'Today', notes: 'Ideas & meetings', review: 'Weekly review', settings: 'Settings' }
-const ROOM = { tasks: 'Tasks', projects: 'Projects', notes: 'Ideas & meetings', docs: 'Docs', numbers: 'Numbers', settings: 'Settings' }
+const ROOM = { tasks: 'Tasks', enquiries: 'Enquiries', projects: 'Projects', notes: 'Ideas & meetings', docs: 'Docs', numbers: 'Numbers', settings: 'Settings' }
 
 // Links from before each business had its own pages still land in the right place.
 function movedTo(page, params, data) {
@@ -185,7 +186,10 @@ function BusinessView({ chosen, spaces, onSwitch, onNewSpace }) {
   const moved = !area && movedTo(areaId, params, all)
   if (moved) return <Navigate to={moved} replace />
   if (areaId && !area && !PAGES[areaId] && areaId !== 'tasks') return <Navigate to="/business" replace />
-  if (tab && (!area || !ROOM[tab])) return <Navigate to={area ? paths.area(area.id) : '/business'} replace />
+  // Enquiries can only be read by the person who logs them, so shared businesses don't get the page.
+  const alone = space.members.length === 1
+  const rooms = Object.entries(ROOM).filter(([id]) => id !== 'enquiries' || alone)
+  if (tab && (!area || !rooms.some(([id]) => id === tab))) return <Navigate to={area ? paths.area(area.id) : '/business'} replace />
   const page = area ? tab || 'home' : areaId || 'home'
   const project = area && tab === 'projects' ? projects.find(p => p.id === params.get('id')) : null
 
@@ -450,7 +454,7 @@ function BusinessView({ chosen, spaces, onSwitch, onNewSpace }) {
   const makerCtx = { members: area ? space.members : [...new Map(spaces.flatMap(s => s.members).map(m => [m.user_id, m])).values()], areas, items: area ? items.filter(i => i.area_id === area.id) : items, userId: user.id }
   const maker = { ctx: makerCtx, one: !!area, style: roomVars(area), nameOf: custom => nameFor(custom, makerCtx) }
   const saveLayout = async order => { const err = await layout.save(order); if (err) fail(`Your layout didn't save: ${err.message}`, () => saveLayout(order)) }
-  const widgets = <WidgetGrid key={`widgets-${area?.id}`} order={layout.order} fallback={defaultLayout(area, data, space.members.length > 1)} available={widgetsFor(area)} render={widget} onSave={saveLayout} maker={maker} />
+  const widgets = <WidgetGrid key={`widgets-${area?.id}`} order={layout.order} fallback={defaultLayout(area, data, space.members.length > 1)} available={widgetsFor(area, alone)} render={widget} onSave={saveLayout} maker={maker} />
   // Told on the front page and in any business you share, never in a private one.
   const lopsided = page === 'home' && (area ? [space] : spaces).find(s => uneven(s, all.items, user.id))
   const share = lopsided && <ShareLoad key={`load-${lopsided.id}`} space={lopsided} areas={all.areas} items={all.items} userId={user.id} busy={!!modal || !!taskId} onMove={(ids, owner_id) => patchTasks(ids, { owner_id })} />
@@ -484,7 +488,7 @@ function BusinessView({ chosen, spaces, onSwitch, onNewSpace }) {
 
       <nav className="tab-bar business-tabs" aria-label={area ? area.name : 'Business'}>
         <NavLink to={area ? paths.area(area.id) : '/business'} end className={tabClass}>Home</NavLink>
-        {Object.entries(area ? ROOM : PAGES).map(([id, name]) => <NavLink key={id} to={area ? paths.area(area.id, id) : `/business/${id}`} className={tabClass}>{name}{id === 'tasks' && openCount > 0 && <small> {openCount}</small>}</NavLink>)}
+        {(area ? rooms : Object.entries(PAGES)).map(([id, name]) => <NavLink key={id} to={area ? paths.area(area.id, id) : `/business/${id}`} className={tabClass}>{name}{id === 'tasks' && openCount > 0 && <small> {openCount}</small>}</NavLink>)}
       </nav>
 
       {!area && page !== 'home' && spaces.length > 1 && (
@@ -513,6 +517,7 @@ function BusinessView({ chosen, spaces, onSwitch, onNewSpace }) {
         </>
         : page === 'projects' ? <ProjectCards projects={projects.filter(p => p.area_id === area.id)} items={items} area={area} members={members} onNew={newProject} onTemplates={setTemplatesFor} />
         : page === 'notes' ? notes
+        : page === 'enquiries' ? <Enquiries key={`enquiries-${area.id}`} area={area} userId={user.id} />
         : page === 'docs' ? <DocsView base={paths.area(area.id, 'docs')} links={items.filter(i => i.kind === 'link' && i.area_id === area.id)} areas={areas} projects={projects} sources={data.sources} openId={params.get('id')} onAdd={() => add({ kind: 'link' })} onEdit={setModal} onLink={linkSheet} onUnlink={unlinkSheet} onChanged={load} />
         : page === 'numbers' ? <div style={{ display: 'grid', gap: 16 }}>{widget('money')}{widget('results')}{data.sources.some(s => s.area_id === area.id) && widget('sheet')}</div>
         : <AreaSettings key={`settings-${area.id}`} space={space} area={area} areas={areas} data={data} sections={sections.filter(s => s.area_id === area.id)} onSaveArea={saveArea} onSections={{ add: addSection, rename: renameSection, move: moveSection, remove: removeSection }} onReload={load} onError={fail} onSpace={onSwitch} />}

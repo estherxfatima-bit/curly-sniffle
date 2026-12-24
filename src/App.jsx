@@ -24,7 +24,6 @@ import CalendarPage from './pages/CalendarPage'
 import AdminAiUsagePage from './pages/AdminAiUsagePage'
 import LearningPage from './pages/LearningPage'
 import ReflectionsPage from './pages/ReflectionsPage'
-import OpportunitiesPage from './pages/OpportunitiesPage'
 import BusinessPage from './pages/BusinessPage'
 
 function AppRoutes() {
@@ -62,7 +61,7 @@ function AppRoutes() {
             <Route path="/learning" element={<LearningPage />} />
             <Route path="/reflections" element={<ReflectionsPage />} />
             <Route path="/bucket-list" element={<BucketListPage />} />
-            <Route path="/opportunities" element={<OpportunitiesPage />} />
+            <Route path="/opportunities" element={<Navigate to="/business" replace />} />
             <Route path="/business" element={<BusinessPage />} />
             <Route path="/business/:areaId" element={<BusinessPage />} />
             <Route path="/business/:areaId/:tab" element={<BusinessPage />} />

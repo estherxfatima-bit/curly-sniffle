@@ -1,5 +1,6 @@
 // The blocks someone can put on a business's home page, and what they start with.
 // `only` keeps a block to a single business ('area') or the company page ('space').
+// `alone` keeps it to businesses nobody else is in.
 export const WIDGETS = [
   { id: 'next',       label: 'Next up',               about: 'The most urgent open tasks' },
   { id: 'week',       label: 'Next 7 days',           about: 'Day by day, and who has what' },
@@ -18,10 +19,11 @@ export const WIDGETS = [
   { id: 'money',      label: 'Money in and out',      about: 'Month by month chart' },
   { id: 'results',    label: 'Results, week by week', about: 'The few numbers you track', only: 'area' },
   { id: 'sheet',      label: 'Linked Google Sheet',   about: 'A summary of your tracker', only: 'area' },
+  { id: 'enquiries',  label: 'Enquiries',             about: 'Your win rate and next follow-ups', only: 'area', alone: true },
   { id: 'goals',      label: 'Goals',                 about: 'Business goals from your Goals page', only: 'space' },
 ]
 
-export const widgetsFor = area => WIDGETS.filter(w => !w.only || w.only === (area ? 'area' : 'space'))
+export const widgetsFor = (area, alone) => WIDGETS.filter(w => (!w.only || w.only === (area ? 'area' : 'space')) && (!w.alone || alone))
 
 export function defaultLayout(area, { outcomes, months }, shared) {
   if (!area) return [{ id: 'dump', size: 'square' }, { id: 'people', size: 'square' }]
