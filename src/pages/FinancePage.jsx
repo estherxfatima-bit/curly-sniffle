@@ -18,7 +18,7 @@ import { getCurrentPeriodBounds, getTrailingBounds } from '../lib/periodNav'
 import useLockBodyScroll from '../hooks/useLockBodyScroll'
 import { Plus, Trash2, Sparkles, Pencil, Check as CheckIcon, X as XIcon, AlertCircle, Upload } from 'lucide-react'
 
-const TAX_RATE = 0.25 // 25% tax pot estimate for self-employed
+const DEFAULT_TAX_RATE = 0.25 // used only until the user's own saved rate loads
 
 const EXPENSE_CATS = ['Housing', 'Transport', 'Food', 'Subscriptions', 'Health', 'Education', 'Entertainment', 'Other']
 const FREQUENCIES = ['monthly', 'weekly', 'annual', 'one-off']
@@ -152,6 +152,9 @@ export default function FinancePage() {
   const [editingBudgets, setEditingBudgets] = useState(false)
   const [budgetInputs, setBudgetInputs] = useState({})
   const [hiddenCats, setHiddenCats] = useState([])
+  const [taxRate, setTaxRate] = useState(DEFAULT_TAX_RATE)
+  const [editingTaxRate, setEditingTaxRate] = useState(false)
+  const [taxRateInput, setTaxRateInput] = useState('')
   const [showCarryForwardPrompt, setShowCarryForwardPrompt] = useState(false)
   const [showCompareLastMonth, setShowCompareLastMonth] = useState(false)
 
@@ -212,7 +215,7 @@ export default function FinancePage() {
       supabase.from('savings_allocations').select('*').eq('user_id', user.id).order('created_at'),
       supabase.from('budgets').select('*').eq('user_id', user.id),
       supabase.from('dashboard_layout').select('card_order').eq('user_id', user.id).eq('view', 'finance').maybeSingle(),
-      supabase.from('user_preferences').select('hidden_budget_categories').eq('user_id', user.id).maybeSingle(),
+      supabase.from('user_preferences').select('hidden_budget_categories, tax_rate').eq('user_id', user.id).maybeSingle(),
       supabase.from('debts').select('*').eq('user_id', user.id).order('created_at', { ascending: true }),
       supabase.from('savings_accounts').select('*').eq('user_id', user.id).order('created_at'),
       supabase.from('investments').select('*').eq('user_id', user.id).order('created_at'),
@@ -228,6 +231,7 @@ export default function FinancePage() {
     refreshPendingReviewCount()
     setCardOrder(normalizeOrder(layoutRes.data?.card_order))
     setHiddenCats(prefRes.data?.hidden_budget_categories || [])
+    setTaxRate(prefRes.data?.tax_rate ?? DEFAULT_TAX_RATE)
     setDebts(debtsRes.data || [])
     setSavingsAccounts(savAccRes.data || [])
     setInvestments(invRes.data || [])
@@ -825,6 +829,19 @@ export default function FinancePage() {
     setShowCarryForwardPrompt(false)
   }
 
+  // Self-employed tax pot rate — per-user setting, not a fixed value for everyone.
+  async function saveTaxRate() {
+    const pct = parseFloat(taxRateInput)
+    if (isNaN(pct) || pct < 0 || pct > 100) return
+    const rate = Math.round(pct) / 100
+    setTaxRate(rate)
+    setEditingTaxRate(false)
+    await supabase.from('user_preferences').upsert(
+      { user_id: user.id, tax_rate: rate, updated_at: new Date().toISOString() },
+      { onConflict: 'user_id' }
+    )
+  }
+
   // Card layout persistence
   async function saveCardOrder(newOrder) {
     setCardOrder(newOrder)
@@ -840,7 +857,7 @@ export default function FinancePage() {
   // Calculations
   const totalIncome   = income.reduce((s, i) => s + toMonthly(i.amount, i.frequency), 0)
   const selfEmpIncome = income.filter(i => i.is_self_employed).reduce((s, i) => s + toMonthly(i.amount, i.frequency), 0)
-  const taxPot        = selfEmpIncome * TAX_RATE
+  const taxPot        = selfEmpIncome * taxRate
   const totalFixed    = fixed.reduce((s, i) => s + i.amount, 0)
   const totalSavings  = savings.reduce((s, i) => s + toMonthly(i.amount, i.frequency), 0)
   const varThisMonth  = variable.filter(v => v.date.startsWith(thisMonth))
@@ -1519,7 +1536,28 @@ export default function FinancePage() {
         <div style={{ display: 'flex', gap: 20 }}>
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
             <ArcRing value={taxPot} max={totalIncome || 1} size={84} color="var(--creative)" label={`£${taxPot.toFixed(0)}`} sublabel="Tax pot" />
-            <p className="mono" style={{ fontSize: 10, color: 'var(--text-3)' }}>25% self-emp</p>
+            {editingTaxRate ? (
+              <div className="flex items-center gap-1" onClick={e => e.stopPropagation()}>
+                <input
+                  type="text" inputMode="decimal" autoFocus
+                  value={taxRateInput}
+                  onChange={e => setTaxRateInput(e.target.value.replace(/[^0-9.]/g, ''))}
+                  style={{ fontSize: 11, width: 40, padding: '2px 4px' }}
+                />
+                <span className="mono" style={{ fontSize: 10, color: 'var(--text-3)' }}>%</span>
+                <button className="btn-icon" style={{ width: 20, height: 20 }} onClick={saveTaxRate}><CheckIcon size={10} /></button>
+                <button className="btn-icon" style={{ width: 20, height: 20 }} onClick={() => setEditingTaxRate(false)}><XIcon size={10} /></button>
+              </div>
+            ) : (
+              <button
+                className="mono"
+                style={{ fontSize: 10, color: 'var(--text-3)', background: 'none', padding: 0, textDecoration: 'underline', textDecorationStyle: 'dotted' }}
+                onClick={e => { e.stopPropagation(); setTaxRateInput(Math.round(taxRate * 100).toString()); setEditingTaxRate(true) }}
+                title="This is your own setting — change it to match your actual tax rate"
+              >
+                {Math.round(taxRate * 100)}% self-emp
+              </button>
+            )}
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
             <ArcRing value={Math.max(0, takeHome)} max={totalIncome || 1} size={84} color={takeHome >= 0 ? 'var(--finance)' : 'var(--danger)'} label={`£${takeHome.toFixed(0)}`} sublabel="Take-home" />
