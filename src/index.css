@@ -775,30 +775,6 @@ input[type="range"]::-webkit-slider-thumb {
 /* ── Section colour: btn-section aliases ── */
 .btn-section { color: #fff; }
 
-/* ── Daily to-dos: mobile drawer ── */
-@media (max-width: 480px) {
-  .todos-card-header { cursor: pointer; }
-  .todos-content { display: flex; flex-direction: column; }
-  .todos-content.drawer-open {
-    display: flex;
-    flex-direction: column;
-    position: fixed;
-    inset: 0;
-    z-index: 500;
-    background: var(--bg);
-    padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
-    overflow-y: auto;
-  }
-  .todos-drawer-backbtn { display: flex !important; }
-  .todos-mobile-hint { display: block; }
-}
-@media (min-width: 481px) {
-  .todos-content { display: block; }
-  .todos-drawer-backbtn { display: none !important; }
-  .todos-mobile-hint { display: none; }
-}
-.todo-item-row { min-height: 44px; }
-
 /* Subtask rows: delete (×) button hidden until hover on desktop, always tappable on touch */
 .subtask-delete { opacity: 0; transition: opacity 0.15s; }
 .subtask-row:hover .subtask-delete { opacity: 1; }
@@ -1454,7 +1430,6 @@ button.business-give:hover { border-color: var(--border-light); background: var(
 .alerts-panel article.quiet { flex-wrap: wrap; }
 .alerts-panel article.quiet > button:first-child { flex: 1; width: auto; }
 .alerts-panel article.quiet .nudge-task { order: 3; flex-basis: 100%; margin-top: 0; }
-.todo-nudged { display: inline-flex; flex: none; align-items: center; gap: 4px; margin-top: 1px; padding: 1px 8px; border-radius: 999px; background: var(--bg-3); font-size: 12px; line-height: 1.5; color: var(--text-2); }
 .shared-day { margin: 12px 0 0; padding: 16px 0 0; border: 0; border-top: 1px solid var(--border); }
 .shared-day legend { float: left; width: 100%; margin-bottom: 4px; font-size: 16px; font-weight: 600; }
 .shared-day p { clear: both; margin: 0 0 6px; font-size: 14px; line-height: 1.45; color: var(--text-2); }

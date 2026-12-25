@@ -48,7 +48,6 @@ export default function TaskOpen({ task, now, cats, goals, userId, start, action
           <Fields value={{ ...task, picking }} cats={cats} goals={goals} onChange={({ picking: p, ...patch }) => { if (p !== undefined) setPicking(p); if (Object.keys(patch).length) update(task, patch) }} />
           <div className="wk-checks">
             <label><input type="checkbox" checked={!!task.recurring} onChange={e => update(task, { recurring: e.target.checked })} /> Add it every week</label>
-            <label><input type="checkbox" checked={!!task.priority} onChange={e => update(task, { priority: e.target.checked })} /> Star it for the dashboard</label>
             <label><input type="checkbox" checked={!!task.is_private} disabled={!!task.business_item_id} onChange={e => update(task, { is_private: e.target.checked })} /> Hide it from my partner</label>
             <label>Takes about <select value={mins || ''} onChange={e => update(task, { time_allocation: e.target.value ? buildTimeAllocation(Math.floor(e.target.value / 60), e.target.value % 60) : null })}><option value="">not set</option>{[...new Set([...LENGTHS, ...(mins ? [mins] : [])])].sort((a, b) => a - b).map(m => <option key={m} value={m}>{lengthName(m)}</option>)}</select></label>
           </div>

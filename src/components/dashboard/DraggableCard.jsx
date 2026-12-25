@@ -101,7 +101,7 @@ export function SortableCard({ id, size = 'wide', side, place, onSide, onClick, 
 // Container — provides DnD context + sortable context for a view's card grid
 // cardOrder: array of { id, size }. two: a wide column and a slim one, each
 // stacking its own cards, instead of rows.
-export function DraggableCardList({ cardOrder, onReorder, two, children }) {
+export function DraggableCardList({ cardOrder, onReorder, two, arranging, children }) {
   const cards = Children.toArray(children)
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -122,7 +122,7 @@ export function DraggableCardList({ cardOrder, onReorder, two, children }) {
   return (
     <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
       <SortableContext items={ids} strategy={rectSortingStrategy}>
-        <div className={`dashboard-grid ${two ? 'two' : ''}`}>
+        <div className={`dashboard-grid ${two ? 'two' : ''} ${arranging ? 'arranging' : ''}`}>
           {two ? <>
             <div>{cards.filter(c => !c.props.side)}</div>
             <div>{cards.filter(c => c.props.side)}</div>

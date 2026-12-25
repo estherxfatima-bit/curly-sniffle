@@ -1,0 +1,79 @@
+/* ── To-dos and habits on the dashboard ── uses the wk- pieces */
+.td > header { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin-bottom: 22px; padding-right: 14px; }
+.wk.td > header h2 { font-size: 29px; font-weight: 700; line-height: 1.1; letter-spacing: -.035em; }
+.wk.td > header p { margin-top: 6px; font-size: 16px; color: var(--text-2); }
+.td-row { display: flex; align-items: flex-start; gap: 13px; font-size: 15px; }
+.td-row > :is(.wk-high, .wk-pill) { flex: none; margin-top: 1px; line-height: 25px; padding-block: 0; }
+.td-row .wk-pill { padding-block: 1px; }
+.wk .td-row .wk-name { flex: 1; font-size: 17.5px; line-height: 27px; }
+.td-row .wk-name small { display: block; font-size: 14.5px; font-weight: 400; line-height: 1.45; color: var(--text-2); overflow-wrap: anywhere; }
+.td-note { display: -webkit-box !important; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.td-main { margin-bottom: 20px; padding: 16px 18px; border-radius: 16px; background: var(--bg-2); }
+.td-main.colour { background: color-mix(in srgb, var(--k) 14%, var(--card-bg)); }
+.td-main .td-row { align-items: center; }
+.wk .td-main .wk-name b { display: block; font-size: 21px; font-weight: 600; line-height: 1.25; letter-spacing: -.02em; }
+.td-main.none { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 12px 14px 12px 18px; border: 1.5px dashed var(--border-light, var(--border)); background: none; font-size: 17px; font-weight: 500; color: var(--text); }
+.wk .td-main.none select { width: auto; max-width: 100%; padding: 8px 12px; font-size: 15px; }
+.td :is(article, .td-main).done b { color: var(--text-2); }
+.td article.done b { text-decoration: line-through; text-decoration-thickness: 1px; }
+.td article.moved { opacity: .6; }
+.td article { padding: 10px 0; }
+.td article.is-open { margin: 6px -14px; padding: 14px 14px 16px; border-radius: 16px; background: var(--bg-2); }
+.wk.td .wk-add { margin-bottom: 8px; padding-bottom: 10px; }
+.wk.td .wk-add > div:first-child input { font-size: 20px; }
+.wk.td .btn { padding: 10px 19px; }
+.wk .td-say { padding: 16px 0 6px; font-size: 16.5px; }
+.td > footer { display: flex; flex-wrap: wrap; gap: 2px 22px; margin-top: 8px; }
+
+.td-open { display: grid; gap: 14px; margin-top: 12px; padding-left: 39px; }
+.td-open .wk-for, .td-open .wk-subs { margin: 0; }
+.wk .td-open :is(.td-name, textarea) { width: 100%; min-height: 0; padding: 10px 13px; border: 1px solid var(--border-light, var(--border)); border-radius: 11px; background: transparent; box-shadow: none; font: inherit; font-size: 16.5px; line-height: 1.45; color: var(--text); resize: vertical; }
+.wk .td-open .td-name { font-weight: 600; }
+.td-time { display: inline-flex; align-items: center; gap: 6px; margin: 0; padding: 0 14px; border: 1px solid var(--border-light, var(--border)); border-radius: 99px; font-size: 15px; font-weight: 400; color: var(--text); }
+.td-time.on { border-color: var(--text); font-weight: 600; }
+.wk .td-time input { width: auto; min-width: 74px; padding: 8px 0; border: 0 !important; background: none !important; box-shadow: none; font: inherit; color: inherit; }
+.wk .td-open .wk-pick:not(.on) select { max-width: 130px; }
+.td-open .wk-checks { font-size: 15.5px; color: var(--text-2); }
+.td-open .wk-actions input[type="date"] { width: auto; padding: 8px 12px; font-size: 15px; }
+.td-filter { display: grid; justify-items: start; gap: 10px; margin: 14px 0; }
+.td-filter > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.td-filter > div button { display: inline-flex; align-items: center; gap: 7px; padding: 7px 14px; border: 0; border-radius: 99px; background: var(--bg-2); font-size: 15px; color: var(--text); }
+.td-filter > div button[aria-pressed="true"] { background: var(--text); color: var(--bg); }
+.td-filter i { width: 11px; height: 11px; border-radius: 4px; }
+.wk-side.td-bring > aside { max-width: 620px; }
+.td-bring .wk-bring { padding: 0; border: 0; background: none; box-shadow: none; }
+.td-bring .wk-from { columns: 1; }
+.wk-cats > div.plain { display: flex; }
+.wk-cats > div.plain .wk-pill { display: inline-block; margin-right: auto; }
+
+.td-left { max-width: 560px; }
+.wk.td-left h2 { margin-bottom: 8px; font-size: 27px; font-weight: 700; letter-spacing: -.035em; }
+.wk.td-left > p { font-size: 16px; line-height: 1.5; color: var(--text-2); }
+.td-all .wk-link { margin-left: 12px; }
+.td-left > div { max-height: 52vh; margin: 14px 0 18px; overflow-y: auto; }
+.td-left section { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 13px 0; border-top: 1px solid var(--border); }
+.td-left section p { flex: 1 1 200px; font-size: 17px; line-height: 1.35; overflow-wrap: anywhere; }
+.td-left section b { font-weight: 500; }
+.td-left section small { display: block; font-size: 14.5px; color: var(--text-2); }
+.td-left section div { display: flex; gap: 4px; }
+.td-left section div button { padding: 7px 13px; border: 0; border-radius: 99px; background: var(--bg-2); font-size: 15px; color: var(--text); }
+.td-left section div button[aria-pressed="true"] { background: var(--text); color: var(--bg); }
+.td-left footer { display: flex; align-items: center; gap: 20px; }
+
+.td-habits h3 { margin: 18px 0 9px !important; font-size: 15px !important; font-weight: 500 !important; letter-spacing: 0 !important; color: var(--text-2) !important; }
+.td-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+.wk .td-tiles button { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 11px 13px; border: 0; border-radius: 14px; background: var(--bg-2); text-align: left; font-size: 16px; font-weight: 500; line-height: 1.3; color: var(--text); }
+.td-tiles .habit-name { flex: 1; min-width: 0; }
+.td-tiles .habit-name > span:last-child { overflow-wrap: anywhere; }
+.td-tiles small { display: inline-flex; align-items: center; gap: 2px; font-size: 14px; color: var(--text-2); }
+
+@media (max-width: 900px) { .dashboard-grid.two:not(.arranging) > div > div:has(> div > .card > .td:not(.td-habits)) { order: -1 !important; } }
+@media (max-width: 768px) {
+  .wk.td > header h2 { font-size: 25px; }
+  .td-row { flex-wrap: wrap; gap: 4px 12px; }
+  .wk .td-row .wk-name { flex: 1 1 55%; }
+  .td-row > .wk-high { order: 3; flex-basis: 100%; margin: 0; padding-left: 38px; }
+  .td-open { padding-left: 0; }
+  .wk.td .wk-add > div:first-child input { font-size: 17px; }
+  .td-tiles { grid-template-columns: minmax(0, 1fr); }
+}

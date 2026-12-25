@@ -17,7 +17,7 @@ import WeeklyView, { DEFAULT_ORDER as WEEKLY_DEFAULT } from '../components/dashb
 import MonthlyView, { DEFAULT_ORDER as MONTHLY_DEFAULT } from '../components/dashboard/views/MonthlyView'
 import QuarterlyView, { DEFAULT_ORDER as QUARTERLY_DEFAULT } from '../components/dashboard/views/QuarterlyView'
 import { Link, useSearchParams } from 'react-router-dom'
-import { ChevronLeft, ChevronRight, Pencil, Check as CheckIcon } from 'lucide-react'
+import { ChevronLeft, ChevronRight, LayoutGrid, Pencil, Target, Check as CheckIcon } from 'lucide-react'
 import SpendingReminderBanner from '../components/finance/SpendingReminderBanner'
 import Requests from '../components/shared/Requests'
 import DashboardFab from '../components/dashboard/DashboardFab'
@@ -105,6 +105,10 @@ export default function DashboardPage() {
   // Card orders
   const [cardOrders, setCardOrders] = useState({})
   const [editing, setEditing] = useState(false)
+
+  // Focus mode: just today's to-dos, with everything else a tap away.
+  const [focusMode, setFocusMode] = useState(() => localStorage.getItem('dailyFocusMode') === '1')
+  useEffect(() => { localStorage.setItem('dailyFocusMode', focusMode ? '1' : '0') }, [focusMode])
 
   // Panel
   const [panel, setPanel] = useState(null)
@@ -201,6 +205,12 @@ export default function DashboardPage() {
     setSavedQuote(quoteRes.data?.quote || null)
     setSavedDailyQuote(dailyQuoteRes.data?.quote || null)
     setPeriodLoading(false)
+  }
+
+  // The week's list again, without the whole page loading.
+  async function reloadWeek() {
+    const { data } = await supabase.from('weekly_tasks').select('*').eq('user_id', user.id).eq('week_start', weekStart).eq('archived', false)
+    if (data) setWeekTasks(data)
   }
 
   async function loadMonthly() {
@@ -432,8 +442,8 @@ export default function DashboardPage() {
         </p>
         {isWeekend && (
           <div style={{
-            background: 'linear-gradient(135deg, var(--career-tint) 0%, var(--bg) 100%)',
-            border: '1px solid var(--career)',
+            background: 'var(--card-bg)',
+            border: '1px solid var(--border)',
             borderRadius: 'var(--radius-lg)',
             padding: '14px 20px',
             display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
@@ -494,14 +504,18 @@ export default function DashboardPage() {
             <button className="btn btn-xs btn-ghost" onClick={() => setRefDate(new Date())}>Today</button>
           )}
 
+          {activeView === 'daily' && <button className={`btn btn-sm ${focusMode ? 'btn-career' : 'btn-ghost'}`} style={focusMode ? { color: '#fff' } : {}} onClick={() => { setFocusMode(!focusMode); setEditing(false) }} title={focusMode ? 'Show the full dashboard' : 'Just today’s to-dos'}>
+            {focusMode ? <><LayoutGrid size={13} /> Show everything</> : <><Target size={13} /> Focus mode</>}
+          </button>}
+
           {/* Edit layout toggle */}
-          <button
+          {!(focusMode && activeView === 'daily') && <button
             className={`btn btn-sm ${editing ? 'btn-career' : 'btn-ghost'}`}
             style={editing ? { color: '#fff' } : {}}
             onClick={() => setEditing(v => !v)}
           >
             {editing ? <><CheckIcon size={13} /> Done</> : <><Pencil size={13} /> Edit layout</>}
-          </button>
+          </button>}
         </div>
       </div>
 
@@ -510,7 +524,8 @@ export default function DashboardPage() {
         <DailyView
           habits={habits}
           weekTasks={weekTasks}
-          periodLoading={periodLoading}
+          focusMode={focusMode}
+          onWeekChange={reloadWeek}
           hydration={hydration}
           user={user}
           today={today}

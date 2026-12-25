@@ -5,7 +5,7 @@ import Answer from './Answer'
 const SHOW = 3
 
 // Things from around Life OS that could go into this week, by where they're from.
-export default function BringIn({ sources, name, cats, start, onAdd, onUndo, onAnswer, onDump, onClose }) {
+export default function BringIn({ sources, name, where = 'this week', cats, start, onAdd, onUndo, onAnswer, onDump, onClose }) {
   const [only, setOnly] = useState(start || null)
   const [added, setAdded] = useState({}) // id → the task it became
   const [asking, setAsking] = useState(null)
@@ -13,8 +13,9 @@ export default function BringIn({ sources, name, cats, start, onAdd, onUndo, onA
   const [error, setError] = useState('')
   const [text, setText] = useState('')
   const [area, setArea] = useState('Personal')
+  const [gone, setGone] = useState([]) // deleted from Saved for later
   const lines = text.split('\n').map(l => l.replace(/^\s*(?:[-*•]|\d+[.)])\s+/, '').trim()).filter(Boolean)
-  const filled = (sources || []).filter(s => s.items.length), shown = filled.filter(s => !only || s.id === only)
+  const filled = (sources || []).map(s => (gone.length ? { ...s, items: s.items.filter(i => !gone.includes(i.id)) } : s)).filter(s => s.items.length), shown = filled.filter(s => !only || s.id === only)
 
   async function go(id, work) {
     setBusy(id); setError('')
@@ -52,8 +53,8 @@ export default function BringIn({ sources, name, cats, start, onAdd, onUndo, onA
                 const mine = added[i.id], there = !mine && i.row
                 return (
                   <div key={i.id} className="wk-item">
-                    <p><b>{i.title}</b><small>{i.sub}</small></p>
-                    {there ? <span className="wk-in" title="Already in this week"><Check size={16} aria-label="Already in this week" /></span>
+                    <p><b>{i.title}</b><small>{i.sub}{i.remove && !mine && !there && <> <button type="button" className="wk-link" disabled={busy === i.id} aria-label={`Delete: ${i.title}`} onClick={() => go(i.id, async () => { await i.remove(); setGone([...gone, i.id]) })}>Delete</button></>}</small></p>
+                    {there ? <span className="wk-in" title={`Already in ${where}`}><Check size={16} aria-label={`Already in ${where}`} /></span>
                       : <button type="button" className={mine ? 'in' : ''} disabled={busy === i.id || (mine && !i.undo)} aria-label={mine ? `Take out: ${i.title}` : `Bring in: ${i.title}`} onClick={() => (mine ? undo(i) : i.ask ? setAsking(asking === i.id ? null : i.id) : add(i))}>{mine ? <Check size={16} /> : <Plus size={18} />}</button>}
                     {asking === i.id && !mine && <Answer task={i.from} start="not_done" only={['partly', 'not_done']} save="Save and bring in" onCancel={() => setAsking(null)} onSave={async a => { const from = await onAnswer(i.from, a); await add(i, from); setAsking(null) }} />}
                   </div>

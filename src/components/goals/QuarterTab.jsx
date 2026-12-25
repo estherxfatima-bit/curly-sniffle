@@ -1,7 +1,8 @@
 import { stalledDays } from '../../lib/constants'
 import { figures, inQuarter, milestonesOf, progressOf } from '../../lib/goals'
 import { useSave } from '../../hooks/useSave'
-import { Ring, Step, Tag } from './bits'
+import Ring from '../ui/Ring'
+import { Step, Tag } from './bits'
 
 export default function QuarterTab({ at, all, catOf, onOpen, onAdd, tick }) {
   const list = inQuarter(all.goals, at), { run, note, busy } = useSave()

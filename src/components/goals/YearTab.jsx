@@ -2,7 +2,8 @@ import { QS, byRank, figures, inQuarter, order, quarterNow, spanOf, together } f
 import { colourVars } from '../../lib/weekly'
 import { useSave } from '../../hooks/useSave'
 import { Pick } from '../money/bits'
-import { Blocks, Figures, Ring, Tag } from './bits'
+import Ring from '../ui/Ring'
+import { Blocks, Figures, Tag } from './bits'
 
 // A year that was only planned quarter by quarter.
 function Quarters({ year, all, catOf, onOpen, onAdd, go }) {
