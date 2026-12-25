@@ -20,7 +20,7 @@ import TaskCarryoverModal from './TaskCarryoverModal'
 import BacklogPicker from './BacklogPicker'
 import TimerWidget from './TimerWidget'
 import TimeBlockModal from './TimeBlockModal'
-import { Plus, Trash2, ChevronDown, ChevronRight, Check, Target, Hourglass, AlarmClock, Link2, Building2, Timer as TimerIcon, CalendarClock, ChevronLeft, Download, Lightbulb, Lock, Unlock, FastForward, Rewind, Archive, Pencil, StickyNote } from 'lucide-react'
+import { Plus, Trash2, ChevronDown, ChevronRight, Check, Target, Hourglass, AlarmClock, Link2, Building2, Hand, Timer as TimerIcon, CalendarClock, ChevronLeft, Download, Lightbulb, Lock, Unlock, FastForward, Rewind, Archive, Pencil, StickyNote } from 'lucide-react'
 
 const DEFAULT_CATS = DEFAULT_TODO_CATEGORIES.map(c => c.name)
 
@@ -268,6 +268,7 @@ export default function DailyTodos({ compact = false, date = null, onDateChange 
           scheduled_time:     t.scheduled_time,
           weekly_task_ref_id: t.weekly_task_ref_id,
           business_item_id:   t.business_item_id,
+          from_nudge:         t.from_nudge,
         }))
       ).select()
       if (!error && inserted) setTodos(prev => [...prev, ...inserted])
@@ -385,6 +386,7 @@ export default function DailyTodos({ compact = false, date = null, onDateChange 
       category: todo.category, time_allocation: todo.time_allocation, subtasks: todo.subtasks,
       carried_from: todo.date, duration_minutes: todo.duration_minutes, goal_id: todo.goal_id,
       is_private: todo.is_private ?? false, business_item_id: todo.business_item_id,
+      priority_level: todo.priority_level, from_nudge: todo.from_nudge,
     })
     await supabase.from('daily_todos').update({ archived: true }).eq('id', todo.id)
     setTodos(prev => prev.filter(t => t.id !== todo.id))
@@ -397,6 +399,7 @@ export default function DailyTodos({ compact = false, date = null, onDateChange 
       category: todo.category, time_allocation: todo.time_allocation, subtasks: todo.subtasks,
       carried_from: todo.date, duration_minutes: todo.duration_minutes, goal_id: todo.goal_id,
       is_private: todo.is_private ?? false, business_item_id: todo.business_item_id,
+      priority_level: todo.priority_level, from_nudge: todo.from_nudge,
     })
     await supabase.from('daily_todos').update({ archived: true }).eq('id', todo.id)
     setTodos(prev => prev.filter(t => t.id !== todo.id))
@@ -940,6 +943,8 @@ function TodoItem({ todo, categories, catColor, goals, isTimerRunning, onToggle,
         {/* Priority dot — always visible, cycles Urgent/High/Medium/Low/None */}
         <PriorityDot priority={todo.priority_level} onChange={v => onUpdateField('priority_level', v)} />
         {todo.business_item_id && <span title="Also on the Business page. Ticking it here ticks it there." style={{ display: 'flex', marginTop: 4, color: 'var(--business)', flexShrink: 0 }}><Building2 size={12} /></span>}
+
+        {todo.from_nudge && <span className="todo-nudged" title="Added from a nudge"><Hand size={12} /> Nudge</span>}
 
         {/* Text */}
         {editingText ? (

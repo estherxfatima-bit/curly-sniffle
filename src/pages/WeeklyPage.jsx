@@ -102,6 +102,13 @@ export default function WeeklyPage() {
     latestWeekRef.current = weekStartStr
     if (user) { loadTasks(); loadGoals(); loadQuote(); loadPrefs() }
   }, [user, currentWeek])
+  // A priority changed from a nudge shows here straight away.
+  useEffect(() => {
+    const again = () => loadTasks()
+    window.addEventListener('tasks:refresh', again)
+    return () => window.removeEventListener('tasks:refresh', again)
+  }, [currentWeek]) // eslint-disable-line react-hooks/exhaustive-deps
+
   // A link to one task goes to its week and opens it.
   const [params, setParams] = useSearchParams()
   const wanted = params.get('find')

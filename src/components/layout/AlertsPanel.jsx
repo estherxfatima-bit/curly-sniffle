@@ -6,8 +6,10 @@ import { Check, X } from 'lucide-react'
 import { useAuth } from '../../hooks/useAuth'
 import useLockBodyScroll from '../../hooks/useLockBodyScroll'
 import { useNotifications } from '../../hooks/useNotifications'
-import { REMINDERS, sendNudge } from '../../lib/alerts'
-import { otherSide } from '../../lib/find'
+import { REMINDERS, isPerson, sendNudge } from '../../lib/alerts'
+import NudgeTask from './NudgeTask'
+import SharedDay from './SharedDay'
+import { findLink, otherSide } from '../../lib/find'
 import YouSaid from './YouSaid'
 import PhoneAlerts from './PhoneAlerts'
 
@@ -17,7 +19,7 @@ export default function AlertsPanel() {
   return panel ? createPortal(<Panel {...alerts} onClose={() => setPanel(false)} />, document.body) : null
 }
 
-function Panel({ people, reminders, count, muted, canChoose, read, mute, onClose }) {
+function Panel({ people, reminders, count, muted, canChoose, read, mute, share, sharing, onClose }) {
   useLockBodyScroll()
   const { user } = useAuth()
   const navigate = useNavigate()
@@ -26,6 +28,7 @@ function Panel({ people, reminders, count, muted, canChoose, read, mute, onClose
   const [problem, setProblem] = useState('')
   const tryTo = async work => { try { await work(); setProblem('') } catch (e) { setProblem(e.message) } }
   const open = n => tryTo(async () => { if (!n.read) await read([n.id]); if (n.link) { onClose(); navigate(n.link) } else if (n.metadata?.sender_id) setWriting({ id: n.id, text: '' }) })
+  const see = n => id => tryTo(async () => { if (!isPerson(n)) await read([n.id]); onClose(); navigate(findLink('/', id)) })
   const reply = n => tryTo(async () => {
     if (!writing.text.trim()) return
     await sendNudge({ from: user.id, to: n.metadata.sender_id, message: writing.text.trim(), about: n.metadata.about, link: otherSide(n.link, user.id), reply: true, replyTo: n.source_id })
@@ -43,6 +46,7 @@ function Panel({ people, reminders, count, muted, canChoose, read, mute, onClose
           {people.slice(0, 20).map(n => (
             <article key={n.id} className={n.read ? '' : 'new'}>
               <button onClick={() => open(n)}><b>{n.title}</b>{n.metadata?.reply && <YouSaid alert={n} />}{n.body && <span>{n.body}</span>}<small>{formatDistanceToNow(new Date(n.created_at), { addSuffix: true })}</small></button>
+              {!n.read && <NudgeTask alert={n} userId={user.id} onSee={see(n)} />}
               {n.type === 'nudge' && n.metadata?.sender_id && writing?.id !== n.id && <button className="alerts-reply" onClick={() => setWriting({ id: n.id, text: '' })}>Reply</button>}
               {writing?.id === n.id && <form onSubmit={e => { e.preventDefault(); reply(n) }}><input autoFocus aria-label="Your reply" maxLength={300} value={writing.text} onChange={e => setWriting({ id: n.id, text: e.target.value })} placeholder="Write a reply" /><button className="btn btn-sm btn-career" disabled={!writing.text.trim()}>Send</button></form>}
             </article>
@@ -50,9 +54,9 @@ function Panel({ people, reminders, count, muted, canChoose, read, mute, onClose
         </section>
         <section>
           <div className="alerts-title"><h3>Reminders today</h3>{canChoose && <button aria-expanded={choosing} onClick={() => setChoosing(v => !v)}>{choosing ? 'Done' : 'Choose reminders'}</button>}</div>
-          {choosing ? <div className="alerts-choose">{Object.entries(REMINDERS).map(([type, label]) => <label key={type}><input type="checkbox" checked={!muted.includes(type)} onChange={e => tryTo(() => mute(type, !e.target.checked))} />{label}</label>)}</div> : <>
+          {choosing ? <div className="alerts-choose">{Object.entries(REMINDERS).map(([type, label]) => <label key={type}><input type="checkbox" checked={!muted.includes(type)} onChange={e => tryTo(() => mute(type, !e.target.checked))} />{label}</label>)}<SharedDay userId={user.id} sharing={sharing} onShare={(id, on) => tryTo(() => share(id, on))} /></div> : <>
             {!reminders.length && <p>Nothing right now.</p>}
-            {reminders.map(n => <article key={n.id} className="quiet"><button onClick={() => open(n)}><b>{n.title}</b>{n.body && <span>{n.body}</span>}</button><button className="alerts-tick" aria-label={`Clear ${n.title}`} title="Clear" onClick={() => tryTo(() => read([n.id]))}><Check size={15} /></button></article>)}
+            {reminders.map(n => <article key={n.id} className="quiet"><button onClick={() => open(n)}><b>{n.title}</b>{n.body && <span>{n.body}</span>}</button><NudgeTask alert={n} userId={user.id} onSee={see(n)} /><button className="alerts-tick" aria-label={`Clear ${n.title}`} title="Clear" onClick={() => tryTo(() => read([n.id]))}><Check size={15} /></button></article>)}
           </>}
         </section>
       </div>

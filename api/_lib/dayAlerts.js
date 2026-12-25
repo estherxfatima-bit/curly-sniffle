@@ -6,10 +6,10 @@ import { supabaseAdmin } from './db.js'
 import { sendPushToSubscriptions } from './webpush.js'
 import { isExpectedDay, simulateHabit } from '../../src/lib/habitUtils.js'
 
-const londonDay = (d = new Date()) => d.toLocaleDateString('en-CA', { timeZone: 'Europe/London' })
-const plus = (day, n) => new Date(Date.parse(`${day}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10)
-const weekday = day => (new Date(`${day}T12:00:00Z`).getUTCDay() + 6) % 7 // 0 is Monday
-const some = (list, name) => list.slice(0, 3).map(name).join('; ') + (list.length > 3 ? `; and ${list.length - 3} more` : '')
+export const londonDay = (d = new Date()) => d.toLocaleDateString('en-CA', { timeZone: 'Europe/London' })
+export const plus = (day, n) => new Date(Date.parse(`${day}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10)
+export const weekday = day => (new Date(`${day}T12:00:00Z`).getUTCDay() + 6) % 7 // 0 is Monday
+export const some = (list, name) => list.slice(0, 3).map(name).join('; ') + (list.length > 3 ? `; and ${list.length - 3} more` : '')
 
 // Which reminders someone has switched off.
 export async function switchedOff(userId) {
@@ -24,7 +24,7 @@ async function peopleWithPhones() {
 }
 
 // One a day even if the job runs twice: a second insert is ignored and returns nothing.
-async function send(userId, type, day, { title, body, link }) {
+export async function send(userId, type, day, { title, body, link }) {
   const { data: made, error } = await supabaseAdmin.from('notifications')
     .upsert([{ user_id: userId, type, title, body, link, source_id: `${type}:${day}` }], { onConflict: 'user_id,type,source_id', ignoreDuplicates: true }).select('id')
   if (error) throw new Error(error.message)
@@ -34,7 +34,7 @@ async function send(userId, type, day, { title, body, link }) {
 }
 
 const names = habits => some(habits, h => h.name)
-const s1 = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
+export const s1 = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
 
 // The habits still to do today, each with its streak. Times-a-week habits only
 // count once there are no spare days left to fit them in.
@@ -52,15 +52,16 @@ export function habitsLeft(habits, logs, today) {
 }
 
 // off is what this person has switched off.
-export function morningText({ todos, week, habits }, today, off = []) {
+export function morningText({ todos, week, planned, habits }, today, off = []) {
   const lines = []
   let title = 'Your day', link = '/'
   if (!off.includes('todo_morning')) {
     const now = todos.filter(t => t.date === today), left = todos.filter(t => t.date < today)
     if (now.length) { title = `${s1(now.length, 'to-do')} today`; lines.push(some(now, t => t.text)) }
     if (left.length) lines.push(`${left.length} left from yesterday${now.length ? '' : `: ${some(left, t => t.text)}`}`)
-    if (!now.length && !left.length) { title = 'Your list is empty'; lines.push('What are you getting done today?') }
-    if (weekday(today) === 0) lines.push(week.length ? `This week: ${some(week, t => t.specific_task)}` : 'Nothing planned for this week yet.')
+    if (!now.length && !left.length) { title = 'Your list is empty'; link = `/?nudge=todo_morning:${today}`; lines.push('What are you getting done today?') }
+    if (weekday(today) === 0 && !week.length && !planned) link = `/?nudge=todo_morning:${today}`
+    if (weekday(today) === 0) lines.push(week.length ? `This week: ${some(week, t => t.specific_task)}` : planned ? 'Everything on this week\'s list is done.' : 'Nothing planned for this week yet.')
   }
   const mine = habits.filter(h => h.time_of_day === 'am')
   if (!off.includes('habits_morning') && mine.length) {
@@ -80,7 +81,7 @@ export function eveningText({ todos, habits }, today) {
   return { title: 'Still to do today', body: lines.join('\n'), link: open.length ? '/' : '/habits' }
 }
 
-async function each(type, work) {
+export async function each(type, work) {
   let sent = 0
   for (const id of await peopleWithPhones()) {
     try { sent += await work(id, await switchedOff(id)) } catch (e) { console.error(`[${type}]`, e.message) }
@@ -88,7 +89,7 @@ async function each(type, work) {
   return { sent }
 }
 
-async function dayOf(id, today) {
+export async function dayOf(id, today) {
   const results = await Promise.all([
     supabaseAdmin.from('daily_todos').select('text, date').eq('user_id', id).eq('complete', false).eq('archived', false).in('date', [plus(today, -1), today]).order('created_at'),
     supabaseAdmin.from('weekly_tasks').select('*').eq('user_id', id).eq('week_start', plus(today, -weekday(today))).order('created_at'),
@@ -114,7 +115,7 @@ export const runEvening = (today = londonDay()) => each('evening', async (id, of
   let sent = left && !off.includes('evening_check') ? await send(id, 'evening_check', today, left) : 0
   if ([2, 4].includes(weekday(today)) && !off.includes('week_list')) {
     if (day.week.length) sent += await send(id, 'week_list', today, { title: `${day.week.length} left on your weekly list`, body: `${some(day.week, t => t.specific_task)}\n${day.planned - day.week.length} of ${day.planned} done.`, link: '/weekly' })
-    else if (!day.planned && weekday(today) === 2) sent += await send(id, 'week_list', today, { title: 'Your weekly list is empty', body: "It's Wednesday. What still needs to happen this week?", link: '/weekly' })
+    else if (!day.planned && weekday(today) === 2) sent += await send(id, 'week_list', today, { title: 'Your weekly list is empty', body: "It's Wednesday. What still needs to happen this week?", link: `/?nudge=week_list:${today}` })
   }
   return sent
 })
@@ -127,5 +128,5 @@ export const runWeekPlan = (today = londonDay()) => each('week_plan', async (id,
   const mine = data || [], done = mine.filter(t => t.week_start === monday && t.complete).length, open = mine.filter(t => t.week_start === monday && !t.complete).length
   const next = mine.filter(t => t.week_start !== monday).length
   const lines = [done || open ? `This week: ${done} finished, ${open} left.` : null, next ? `Next week has ${next} planned so far.` : 'Nothing planned for next week yet.']
-  return send(id, 'week_plan', today, { title: 'Plan your week', body: lines.filter(Boolean).join('\n'), link: '/weekly' })
+  return send(id, 'week_plan', today, { title: 'Plan your week', body: lines.filter(Boolean).join('\n'), link: next ? '/weekly' : `/?nudge=week_plan:${today}` })
 })

@@ -1451,3 +1451,22 @@ button.business-give:hover { border-color: var(--border-light); background: var(
 .you-said b { font-weight: 600; }
 .alert-popup > .alert-next { display: flex; justify-content: space-between; gap: 12px;  margin: 0 0 14px; padding-bottom: 12px; border-bottom: 1px solid var(--border); font-size: 15px; color: var(--text-2); }
 .alert-sent { position: fixed; top: calc(16px + env(safe-area-inset-top)); left: 50%; z-index: 1090; padding: 12px 20px; transform: translateX(-50%); border-radius: var(--radius); background: var(--text); color: var(--bg); font-size: 16px; }
+.alert-popup > .nudge-task { margin-top: 14px; }
+.nudge-task { display: block; font-size: 15px; }
+.nudge-task .btn { display: inline-flex; align-items: center; gap: 6px; }
+.nudge-task p { margin: 0; font-size: 15px; color: var(--text-2); }
+.nudge-task p button { background: none; text-decoration: underline; text-underline-offset: 3px; color: var(--text); font-size: 15px; }
+.nudge-task form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; }
+.nudge-task form input { flex: 1 1 100%; }
+.nudge-priority { display: inline-flex; align-items: center; gap: 10px; margin: 0; font-family: var(--font-body); font-size: 15px; letter-spacing: 0; text-transform: none; color: var(--text-2); }
+.nudge-priority select { width: auto; min-width: 130px; }
+.nudge-task form .nudge-priority { flex: 1 1 100%; }
+.alerts-panel article .nudge-task { margin-top: 10px; }
+.alerts-panel article.quiet { flex-wrap: wrap; }
+.alerts-panel article.quiet > button:first-child { flex: 1; width: auto; }
+.alerts-panel article.quiet .nudge-task { order: 3; flex-basis: 100%; margin-top: 0; }
+.todo-nudged { display: inline-flex; flex: none; align-items: center; gap: 4px; margin-top: 1px; padding: 1px 8px; border-radius: 999px; background: var(--bg-3); font-size: 12px; line-height: 1.5; color: var(--text-2); }
+.shared-day { margin: 12px 0 0; padding: 16px 0 0; border: 0; border-top: 1px solid var(--border); }
+.shared-day legend { float: left; width: 100%; margin-bottom: 4px; font-size: 16px; font-weight: 600; }
+.shared-day p { clear: both; margin: 0 0 6px; font-size: 14px; line-height: 1.45; color: var(--text-2); }
+.alert-popup:has(.nudge-task form) > div:not(.nudge-task) { display: none; }

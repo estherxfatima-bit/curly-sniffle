@@ -143,7 +143,8 @@ function BusinessView({ chosen, spaces, onSwitch, onNewSpace }) {
     load() // eslint-disable-line react-hooks/set-state-in-effect
     const onVisible = () => { if (document.visibilityState === 'visible') load() }
     document.addEventListener('visibilitychange', onVisible)
-    return () => document.removeEventListener('visibilitychange', onVisible)
+    window.addEventListener('tasks:refresh', load)
+    return () => { document.removeEventListener('visibilitychange', onVisible); window.removeEventListener('tasks:refresh', load) }
   }, [load])
 
   // Keep linked sheets fresh without anyone pressing a button. A failure shows

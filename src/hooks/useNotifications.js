@@ -333,7 +333,8 @@ export function NotificationsProvider({ children }) {
     setList(l => l.map(n => ids.includes(n.id) ? { ...n, read: true } : n))
   }, [])
   const later = id => choices.save([{ ...kept, id: 'alerts', later: putOff(kept.later, id) }])
+  const share = (id, on) => choices.save([{ ...kept, id: 'alerts', share: on ? [...(kept.share || []), id] : (kept.share || []).filter(x => x !== id) }])
   const mute = (type, off) => choices.save([{ ...kept, id: 'alerts', muted: off ? [...kept.muted, type] : kept.muted.filter(t => t !== type) }])
 
-  return createElement(Alerts.Provider, { value: { people, reminders, popping, count, muted: kept.muted, canChoose: choices.value !== undefined, panel, setPanel, read, later, mute, load } }, children)
+  return createElement(Alerts.Provider, { value: { list, share, sharing: kept.share || [], people, reminders, popping, count, muted: kept.muted, canChoose: choices.value !== undefined, panel, setPanel, read, later, mute, load } }, children)
 }
