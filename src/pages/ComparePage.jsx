@@ -9,6 +9,7 @@ import ArcRing from '../components/ui/ArcRing'
 import GoalCard from '../components/goals/GoalCard'
 import { getCurrentQuarter, AREA_COLORS, QUARTERS } from '../lib/constants'
 import { simulateHabit } from '../lib/habitUtils'
+import { StreakFlame } from '../components/shared/Drawn'
 
 const currentQuarter = getCurrentQuarter()
 const currentYear = new Date().getFullYear()
@@ -280,7 +281,7 @@ function CompareColumn({
               return (
                 <div key={h.id}>
                   <div className="flex items-center gap-2">
-                    <span style={{ fontSize: 18 }}>{streak > 0 ? '🔥' : '○'}</span>
+                    <span style={{ fontSize: 18 }}>{streak > 0 ? <StreakFlame size={20} /> : '○'}</span>
                     <div style={{ flex: 1 }}>
                       <p style={{ fontSize: 12 }}>{h.name}</p>
                       <p style={{ fontSize: 10, color: 'var(--text-3)', fontFamily: 'var(--font-mono)' }}>{streak} day streak</p>
@@ -383,7 +384,7 @@ function SimplePersonCard({ name, isSelf, data, partnerId }) {
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
               {topStreakHabits.map(h => (
                 <div key={h.id} className="flex items-center gap-2">
-                  <span style={{ fontSize: 14 }}>{h.streak > 0 ? '🔥' : '○'}</span>
+                  <span style={{ fontSize: 14 }}>{h.streak > 0 ? <StreakFlame /> : '○'}</span>
                   <span style={{ fontSize: 12, flex: 1, color: 'var(--text-2)' }}>{h.name}</span>
                   <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10, color: 'var(--text-3)' }}>{h.streak}d</span>
                 </div>

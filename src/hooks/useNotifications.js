@@ -153,7 +153,7 @@ async function generateStreakWarnings(user) {
       rows.push({
         user_id: user.id,
         type: 'streak_warning',
-        title: `${h.emoji ? h.emoji + ' ' : ''}${h.name} streak at risk`,
+        title: `${h.name} streak at risk`,
         body: `You have a ${sim.streak}-day streak — log it today to keep it going.`,
         link: '/habits',
         source_id: `${h.id}:${todayStr}`,

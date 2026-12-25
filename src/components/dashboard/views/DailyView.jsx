@@ -20,6 +20,7 @@ import { useLook } from '../../../hooks/useLook'
 import BusinessCard from '../../business/BusinessCard'
 import { useBusinessSpaces } from '../../../hooks/useBusinessSpaces'
 import { groupHabitsByTimeOfDay } from '../../../lib/habitUtils'
+import { StreakFlame, HabitName } from '../../shared/Drawn'
 
 export const CARD_LABELS = {
   quote: 'Daily quote',
@@ -152,9 +153,9 @@ export default function DailyView({
                         {h.done && <Check size={10} color="white" strokeWidth={3} />}
                       </div>
                       <span style={{ flex: 1, fontSize: 13, color: h.done ? 'var(--text-3)' : 'var(--text)', textDecoration: h.done ? 'line-through' : 'none' }}>
-                        {h.emoji} {h.name}
+                        <HabitName habit={h} />
                       </span>
-                      {h.done && h.streak >= 3 && <span style={{ fontSize: 12 }}>🔥 {h.streak}</span>}
+                      {h.done && h.streak >= 3 && <span style={{ fontSize: 12 }}><StreakFlame /> {h.streak}</span>}
                     </div>
                   ))}
                 </div>

@@ -5,6 +5,7 @@ import { SortableCard, DraggableCardList } from '../DraggableCard'
 import AddWidgetMenu from '../AddWidgetMenu'
 import { calculateGoalCompletion, calculateExpectedOccurrences } from '../../../lib/habitUtils'
 import { getCurrentQuarter } from '../../../lib/constants'
+import { HabitPicture } from '../../shared/Drawn'
 
 export const CARD_LABELS = {
   'habit-rings': 'Habit completion',
@@ -81,7 +82,7 @@ export default function MonthlyView({
             {habitRings.map(h => (
               <div key={h.id} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
                 <ArcRing value={h.pct} max={100} size={72} strokeWidth={6} color="var(--personal)" label={`${h.pct}%`} fontSize={12} />
-                <p style={{ fontSize: 11, textAlign: 'center', color: 'var(--text-2)', lineHeight: 1.3 }}>{h.emoji} {h.name}</p>
+                <p style={{ fontSize: 13, textAlign: 'center', color: 'var(--text-2)', lineHeight: 1.3 }}><HabitPicture emoji={h.emoji} size={30} /><br />{h.name}</p>
                 <p style={{ fontFamily: 'var(--font-mono)', fontSize: 9, color: 'var(--text-3)' }}>{h.count}/{h.expected}</p>
               </div>
             ))}

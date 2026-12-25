@@ -3,8 +3,9 @@ import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 import { DAY_NAMES } from '../../lib/habitUtils'
 import useLockBodyScroll from '../../hooks/useLockBodyScroll'
+import { HABIT_PICTURES } from '../../lib/drawn'
+import { HabitPicture } from '../shared/Drawn'
 
-const EMOJI_OPTIONS = ['💪','📚','🧘','🏃','✍️','🎯','💧','🌿','🎨','🧠','😴','🥗','💊','🎵','🌅','🛁','🧴','🫧']
 
 const COLOR_OPTIONS = [
   { name: 'Rose',   value: '#d4506a' },
@@ -66,11 +67,9 @@ export default function HabitModal({ habit, onClose, onSave }) {
           <button className="btn-icon btn" onClick={onClose}><X size={16} /></button>
         </div>
 
-        <div className="flex items-center gap-3 mb-3">
-          <select value={form.emoji} onChange={e => set('emoji', e.target.value)} style={{ padding: '7px 10px', width: 'auto', fontSize: 18 }}>
-            {EMOJI_OPTIONS.map(e => <option key={e} value={e}>{e}</option>)}
-          </select>
-          <input value={form.name} onChange={e => set('name', e.target.value)} placeholder="Habit name…" style={{ flex: 1 }} autoFocus onKeyDown={e => e.key === 'Enter' && save()} />
+        <div className="mb-3"><input value={form.name} onChange={e => set('name', e.target.value)} placeholder="Habit name…" aria-label="Habit name" autoFocus onKeyDown={e => e.key === 'Enter' && save()} /></div>
+        <div className="habit-pictures mb-3" role="group" aria-label="Picture">
+          {HABIT_PICTURES.map(([emoji, , label]) => <button type="button" key={emoji} aria-label={label} title={label} aria-pressed={form.emoji === emoji} onClick={() => set('emoji', emoji)}><HabitPicture emoji={emoji} size={36} /></button>)}
         </div>
 
         <div className="form-group">

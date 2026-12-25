@@ -1,5 +1,6 @@
 import { Check, Snowflake } from 'lucide-react'
 import { isExpectedDay, habitColor, groupHabitsByTimeOfDay } from '../../lib/habitUtils'
+import { StreakFlame, HabitPicture } from '../shared/Drawn'
 
 export default function TodayView({ habits, today, todayStr, logsByHabit, sims, onToggleLog }) {
   const todaysHabits = habits.filter(h => isExpectedDay(h, today))
@@ -41,12 +42,12 @@ export default function TodayView({ habits, today, todayStr, logsByHabit, sims, 
                   </button>
 
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-                      <span style={{ fontSize: 14 }}>{habit.emoji}</span>
-                      <span style={{ fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{habit.name}</span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <HabitPicture emoji={habit.emoji} size={32} />
+                      <span style={{ fontSize: 13, fontWeight: 600, lineHeight: 1.25, overflowWrap: 'anywhere' }}>{habit.name}</span>
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-                      {streak > 0 && <span style={{ fontSize: 11 }}>🔥 {streak}</span>}
+                      {streak > 0 && <span style={{ fontSize: 11 }}><StreakFlame size={16} /> {streak}</span>}
                       {banked > 0 && (
                         <span style={{ display: 'flex', alignItems: 'center', gap: 1, fontSize: 10, color: 'var(--finance)', fontFamily: 'var(--font-mono)' }}>
                           <Snowflake size={10} />×{banked}

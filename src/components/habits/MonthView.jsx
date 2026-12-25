@@ -3,6 +3,7 @@ import { format, isSameMonth, startOfMonth, endOfMonth, startOfWeek, addDays, su
 import { ChevronLeft, ChevronRight, Check, Snowflake } from 'lucide-react'
 import ArcRing from '../ui/ArcRing'
 import { habitColor, monthStats, dayStatus, DAY_NAMES } from '../../lib/habitUtils'
+import { StreakFlame, HabitPicture } from '../shared/Drawn'
 
 const CELL = 18
 const HEATMAP_WEEKS = 13 // ~3 months
@@ -147,7 +148,7 @@ export default function MonthView({ habits, logsByHabit, sims, monthDate, today,
             <div key={habit.id} className="card" style={{ padding: 14 }}>
               <div className="flex items-center justify-between gap-2 wrap mb-3">
                 <div className="flex items-center gap-2">
-                  <span style={{ fontSize: 16 }}>{habit.emoji}</span>
+                  <HabitPicture emoji={habit.emoji} size={34} />
                   <span style={{ fontSize: 13, fontWeight: 600 }}>{habit.name}</span>
                   <span style={{ width: 9, height: 9, borderRadius: '50%', background: color, display: 'inline-block' }} />
                 </div>
@@ -201,7 +202,7 @@ export default function MonthView({ habits, logsByHabit, sims, monthDate, today,
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
                 <p style={{ fontSize: 11, color: 'var(--text-2)' }}>Longest streak this month: <strong>{stats.longestStreak}</strong></p>
-                <p style={{ fontSize: 11, color: 'var(--text-2)' }}>Current streak: <strong>{streak}</strong>{streak >= 3 ? ' 🔥' : ''}</p>
+                <p style={{ fontSize: 11, color: 'var(--text-2)' }}>Current streak: <strong>{streak}</strong>{streak >= 3 && <> <StreakFlame size={15} /></>}</p>
                 {stats.monthlyGoal && (
                   <p style={{ fontSize: 11, color: 'var(--text-2)' }}>Monthly goal: <strong>{stats.monthlyGoal.current}/{stats.monthlyGoal.target}</strong></p>
                 )}

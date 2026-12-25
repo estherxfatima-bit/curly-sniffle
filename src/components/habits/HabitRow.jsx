@@ -1,6 +1,7 @@
 import { format, isToday } from 'date-fns'
 import { Check, Trash2, Snowflake, Edit2 } from 'lucide-react'
 import { isExpectedDay, frequencyLabel, weekCount, habitColor } from '../../lib/habitUtils'
+import { StreakFlame, HabitPicture } from '../shared/Drawn'
 
 export default function HabitRow({ habit, weekDays, logSet, frozenSet, streak, banked, onToggleLog, onOpenMonth, onEdit, onDelete }) {
   const isTimesPerWeek = habit.frequency_type === 'times_per_week'
@@ -16,7 +17,7 @@ export default function HabitRow({ habit, weekDays, logSet, frozenSet, streak, b
           style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'transparent', border: 'none', padding: 0, cursor: 'pointer', textAlign: 'left' }}
           title="See month"
         >
-          <span style={{ fontSize: 16 }}>{habit.emoji}</span>
+          <HabitPicture emoji={habit.emoji} size={34} />
           <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{habit.name}</span>
         </button>
         <div className="flex items-center gap-2 wrap">
@@ -30,7 +31,7 @@ export default function HabitRow({ habit, weekDays, logSet, frozenSet, streak, b
           <span style={{ fontSize: 16, fontFamily: 'var(--font-mono)', fontWeight: 600, color }}>{cnt}/{habit.frequency_count} this wk</span>
         ) : (
           <>
-            {streak > 0 && <span style={{ fontSize: 14 }}>🔥</span>}
+            {streak > 0 && <StreakFlame size={20} />}
             <span style={{ fontSize: 22, fontFamily: 'var(--font-serif)', fontWeight: 700, color: streak > 0 ? color : 'var(--text-3)' }}>{streak}</span>
             {banked > 0 && (
               <span title={`${banked} banked freeze${banked === 1 ? '' : 's'}`} style={{ display: 'flex', alignItems: 'center', gap: 1, fontSize: 12, color: 'var(--finance)', fontFamily: 'var(--font-mono)' }}>

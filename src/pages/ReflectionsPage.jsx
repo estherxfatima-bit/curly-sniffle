@@ -3,8 +3,8 @@ import { format, subDays, parseISO } from 'date-fns'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../hooks/useAuth'
 import { Sparkles, ChevronDown, ChevronUp, Moon, RefreshCw } from 'lucide-react'
+import { MoodPicture } from '../components/shared/Drawn'
 
-const DAY_EMOJIS = { 1: '😞', 2: '😕', 3: '😐', 4: '🙂', 5: '✨' }
 const RATING_LABELS = { 1: 'Low', 2: 'Meh', 3: 'Okay', 4: 'Good', 5: 'Great' }
 const RATING_COLORS = { 1: 'var(--danger)', 2: 'var(--warning)', 3: 'var(--text-3)', 4: 'var(--success)', 5: 'var(--career)' }
 
@@ -40,7 +40,7 @@ function RatingSparkline({ entries }) {
     <div style={{ marginBottom: 20 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
         <p style={{ fontSize: 11, fontFamily: 'var(--font-mono)', color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>Mood trend</p>
-        <p style={{ fontSize: 11, fontFamily: 'var(--font-mono)', color: 'var(--text-3)' }}>avg {avg.toFixed(1)} {DAY_EMOJIS[Math.round(avg)]}</p>
+        <p style={{ fontSize: 11, fontFamily: 'var(--font-mono)', color: 'var(--text-3)' }}>avg {avg.toFixed(1)} <MoodPicture score={avg} width={16} /></p>
       </div>
       <svg width="100%" viewBox={`0 0 ${W} ${H}`} style={{ overflow: 'visible', display: 'block' }}>
         <polyline points={points} fill="none" stroke="var(--wellness)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" opacity={0.7} />
@@ -73,7 +73,7 @@ function EntryCard({ entry }) {
       >
         {/* Date + rating */}
         <div style={{ flexShrink: 0, textAlign: 'center', minWidth: 40 }}>
-          <p style={{ fontSize: 18, lineHeight: 1 }}>{entry.day_rating ? DAY_EMOJIS[entry.day_rating] : '—'}</p>
+          <p style={{ fontSize: 18, lineHeight: 1 }}>{entry.day_rating ? <MoodPicture score={entry.day_rating} width={34} /> : '—'}</p>
           {entry.day_rating && (
             <p style={{ fontSize: 9, fontFamily: 'var(--font-mono)', color: RATING_COLORS[entry.day_rating], marginTop: 2 }}>
               {RATING_LABELS[entry.day_rating]}
@@ -277,7 +277,7 @@ export default function ReflectionsPage({ embedded = false }) {
                   entriesWithContent.reduce((acc, e) => { if (e.day_rating) acc[e.day_rating] = (acc[e.day_rating] || 0) + 1; return acc }, {})
                 ).sort((a, b) => b[0] - a[0]).map(([r, count]) => (
                   <div key={r} style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                    <span style={{ fontSize: 14 }}>{DAY_EMOJIS[r]}</span>
+                    <span style={{ fontSize: 14 }}><MoodPicture score={r} width={18} /></span>
                     <span style={{ fontSize: 11, fontFamily: 'var(--font-mono)', color: RATING_COLORS[r] }}>{count}×</span>
                   </div>
                 ))}

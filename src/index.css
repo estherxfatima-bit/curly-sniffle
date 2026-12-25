@@ -1424,3 +1424,19 @@ button.business-give:hover { border-color: var(--border-light); background: var(
 .nudge-box > div:first-child button { padding: 7px 13px; border-radius: 16px; background: var(--bg-2); font-size: 14px; color: var(--text); }
 .nudge-box input { flex: 1 1 150px; min-width: 0; width: auto; }
 .nudge-cancel { background: none; font-size: 14px; color: var(--text-2); }
+
+/* The stamped drawings for moods, habits and streaks */
+.drawn { display: inline-block; flex: none; object-fit: contain; vertical-align: middle; user-select: none; }
+.drawn-mood { height: auto; aspect-ratio: 176 / 248; border-radius: 3px; }
+[data-theme="dark"] .drawn, .on-paper .drawn { padding: 2px; border-radius: 6px; background: #efe5d4; }
+.habit-name { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
+.habit-name, .habit-name > span:last-child { text-decoration: inherit; }
+.habit-name > span:last-child { min-width: 0; white-space: normal; overflow-wrap: anywhere; line-height: 1.25; }
+.mood-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; max-width: 420px; }
+.mood-row button { display: grid; gap: 6px; padding: 5px 5px 7px; border: 2px solid transparent; border-radius: 10px; background: none; font-size: 13.5px; color: var(--text-2); transition: transform .15s; }
+.mood-row button:hover { transform: translateY(-2px); }
+.mood-row button[aria-pressed="true"] { border-color: var(--text); font-weight: 600; color: var(--text); }
+.mood-row:has([aria-pressed="true"]) button:not([aria-pressed="true"]):not(:hover) .drawn { opacity: .65; }
+.habit-pictures { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 6px; }
+.habit-pictures button { display: grid; place-items: center; height: 52px; border: 2px solid transparent; border-radius: 10px; background: var(--bg-2); }
+.habit-pictures button[aria-pressed="true"] { border-color: var(--text); background: none; }
