@@ -62,7 +62,7 @@ export default async function handler(req, res) {
   // Who sent a nudge comes from their sign-in, never from what the browser says.
   if (type === 'nudge') {
     const { data: sender } = await supabase.from('profiles').select('display_name, email').eq('id', me).maybeSingle()
-    const name = sender?.display_name || sender?.email?.split('@')[0] || 'Your partner'
+    const name = sender?.display_name || userData.user.user_metadata?.full_name?.trim().split(' ')[0] || sender?.email?.split('@')[0] || 'Your partner'
     row.title = reply ? `${name} replied${about ? ` about ${String(about).slice(0, 120)}` : ''}` : about ? `${name} nudged you about ${String(about).slice(0, 120)}` : `${name} nudged you`
     // What it answers is looked up, and only if they really sent it to this person.
     const { data: asked } = reply && typeof reply_to === 'string' && /^[0-9a-f-]{36}$/i.test(reply_to)

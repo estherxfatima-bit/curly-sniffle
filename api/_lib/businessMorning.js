@@ -2,6 +2,7 @@
 // in, plus a short look back on Mondays. Sent as an in-app and phone alert.
 import { supabaseAdmin } from './db.js'
 import { sendPushToSubscriptions } from './webpush.js'
+import { switchedOff } from './dayAlerts.js'
 
 const londonDay = (d = new Date()) => d.toLocaleDateString('en-CA', { timeZone: 'Europe/London' })
 const plus = (day, n) => new Date(Date.parse(`${day}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10)
@@ -40,6 +41,7 @@ export async function runBusinessMorning(today = londonDay()) {
     if (insertError) { console.error('[business-morning]', insertError.message); continue }
     if (!made?.length) continue
     sent++
+    if ((await switchedOff(m.user_id)).includes('business_morning')) continue
     await sendPushToSubscriptions(supabaseAdmin, m.user_id, { title: `${m.business_spaces?.name || 'Business'} today`, body, url: '/business/today' })
   }
   return { sent }

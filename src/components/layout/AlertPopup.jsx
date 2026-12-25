@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { formatDistanceToNow } from 'date-fns'
 import { useAuth } from '../../hooks/useAuth'
@@ -16,10 +16,17 @@ export default function AlertPopup() {
   const [writing, setWriting] = useState(null)
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
+  const [sent, setSent] = useState('') // who your last reply went to, so the next alert isn't mistaken for the same one
+  useEffect(() => {
+    if (!sent) return
+    const t = setTimeout(() => setSent(''), 6000)
+    return () => clearTimeout(t)
+  }, [sent])
   // New requests already have their own box at the top of the dashboard.
   const asksHere = pathname === '/' ? popping.filter(n => !(n.type === 'business_task' && (n.link === '/' || n.link === '/?find=requests'))) : popping
   const n = asksHere[0]
-  if (!n || panel) return null
+  if (panel) return null
+  if (!n) return sent ? <p className="alert-sent" role="status">Sent to {sent}</p> : null
 
   const nudge = n.type === 'nudge', from = n.metadata?.sender_id, name = n.metadata?.sender_name || 'them', replied = n.metadata?.reply
   const typing = writing?.id === n.id
@@ -31,10 +38,12 @@ export default function AlertPopup() {
   const answer = message => act(async () => {
     await sendNudge({ from: user.id, to: from, message, about: n.metadata?.about, link: otherSide(n.link, user.id), reply: true, replyTo: n.source_id })
     await read([n.id])
+    setSent(name)
   })
   const go = () => act(async () => { await read([n.id]); navigate(n.link) })
   return (
     <section className="alert-popup" role="alertdialog" aria-label={n.title}>
+      {sent && <p className="alert-next" role="status">Your reply went to {sent}. This is a different one.</p>}
       <header><h2>{n.title}</h2><small>{formatDistanceToNow(new Date(n.created_at), { addSuffix: true })}{asksHere.length > 1 && `, ${asksHere.length - 1} more waiting`}</small></header>
       {replied && <YouSaid key={n.id} alert={n} />}
       {n.body && <p>{n.body}</p>}

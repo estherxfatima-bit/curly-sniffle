@@ -11,6 +11,7 @@ import { buildMorningBriefing } from './morningBriefing.js'
 import { VARIABLE_CATS } from './smsRouter.js'
 import { runBusinessMorning } from './businessMorning.js'
 import { runNudgeReminder } from './nudges.js'
+import { runTodoMorning, runWeekPlan, switchedOff } from './dayAlerts.js'
 
 const RETENTION_DAYS = 30
 const REFLECTION_MESSAGE = 'How did today go? Take 2 mins to reflect.'
@@ -77,11 +78,11 @@ export async function runDailyReflection() {
   let sentCount = 0
   for (const p of due) {
     const deepLink = `${process.env.PUBLIC_APP_URL || ''}/?reflect=1`
-    if ((p.reflection_method === 'push' || p.reflection_method === 'both') && isWebPushConfigured()) {
+    if ((p.reflection_method === 'push' || p.reflection_method === 'both') && isWebPushConfigured() && !(await switchedOff(p.user_id)).includes('reflection')) {
       await sendPushToSubscriptions(supabaseAdmin, p.user_id, {
         title: 'Daily reflection',
         body: REFLECTION_MESSAGE,
-        url: deepLink,
+        url: '/?reflect=1', // stays inside the app
       })
     }
     if ((p.reflection_method === 'sms' || p.reflection_method === 'both') && isTwilioConfigured()) {
@@ -225,15 +226,21 @@ async function buildWeeklyBudgetMessage(userId, { monthYear, weekStart, today })
 }
 
 export const CRON_JOBS = {
-  // The business and nudge alerts share this slot and must never stop the text briefing.
+  // The phone alerts share this slot and must never stop the text briefing.
   'morning-briefing': async () => {
     const business = await runBusinessMorning().catch(e => ({ sent: 0, error: e.message }))
     const nudges = await runNudgeReminder().catch(e => ({ sent: 0, error: e.message }))
+    const todos = await runTodoMorning().catch(e => ({ sent: 0, error: e.message }))
     const { status, body } = await runMorningBriefing()
-    return { status, body: { ...body, business, nudges } }
+    return { status, body: { ...body, business, nudges, todos } }
   },
   'cleanup-ai-log': runCleanupAiLog,
   'daily-reflection': runDailyReflection,
   'debt-reminders': runDebtReminders,
-  'weekly-budget-check': runWeeklyBudgetCheck,
+  // Sunday evening: the planning alert goes out whether or not texts are set up.
+  'weekly-budget-check': async () => {
+    const plan = await runWeekPlan().catch(e => ({ sent: 0, error: e.message }))
+    const { status, body } = await runWeeklyBudgetCheck()
+    return { status, body: { ...body, plan } }
+  },
 }
