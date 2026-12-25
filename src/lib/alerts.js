@@ -7,7 +7,7 @@ export const isPerson = n => PEOPLE.includes(n.type)
 
 export const REMINDERS = {
   todo_morning: 'Morning: your to-dos', habits_morning: 'Morning: your habits', evening_check: "Evening: what's still to do", week_list: 'Weekly list, Wednesdays and Fridays', week_plan: 'Plan your week, Sundays', business_morning: 'Business due today', reflection: 'Daily reflection', plan_tomorrow: 'Plan tomorrow', hydration_reminder: 'Hydration',
-  streak_warning: 'Habit streaks', routine_reminder: 'Routines', goal_stalled: 'Stuck goals', money_log: 'Spending not logged', money_due: 'Payments due', partner_day: "How each other's day went", review_reminder: 'Weekly review',
+  streak_warning: 'Habit streaks', routine_reminder: 'Routines', goal_stalled: 'Stuck goals', money_log: 'Spending not logged', money_due: 'Bills and payments due', money_wait: 'When your 48 hours are up', money_check: 'Monthly balance check', partner_day: "How each other's day went", review_reminder: 'Weekly review',
 }
 export const isReminder = n => n.type in REMINDERS
 
@@ -24,15 +24,16 @@ export async function sendTest(userId) {
 }
 
 // Saves the nudge, then sends it to their phone. phone says whether it got there.
-export async function sendNudge({ from, to, message, about, taskId, link, reply, replyTo }) {
-  const { data, error } = await supabase.from('comments').insert({ user_id: from, partner_id: to, task_id: taskId || null, content: message }).select('id').single()
+export async function sendNudge({ from, to, message, about, taskId, link, reply, replyTo, plain }) {
+  const { data, error } = await supabase.from('comments').insert({ user_id: from, partner_id: to, task_id: taskId || null, content: message, about: about || null, link: link || null }).select('id').single()
   if (error) throw new Error("That didn't send. Check your connection and try again.")
+  window.dispatchEvent(new CustomEvent('partners:refresh'))
   try {
     const { data: { session } } = await supabase.auth.getSession()
     const res = await fetch('/api/notify', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token || ''}` },
-      body: JSON.stringify({ to_user_id: to, type: 'nudge', title: 'Nudge', body: message, about, reply, reply_to: replyTo, link: link || null, source_id: data.id }),
+      body: JSON.stringify({ to_user_id: to, type: 'nudge', title: 'Nudge', body: message, about, reply, plain, reply_to: replyTo, link: link || null, source_id: data.id }),
     })
     return { phone: res.ok && (await res.json()).pushSent > 0 }
   } catch { return { phone: false } } // it's saved, and shows when they open the app

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../hooks/useAuth'
-import { GOAL_CATEGORIES, GOAL_TIMEFRAMES, getCurrentQuarter, PRIORITY_LEVELS, PRIORITY_LABELS, QUARTERLY_TRACKING_TYPES, YEARLY_TRACKING_TYPES, TRACKING_TYPE_LABELS } from '../../lib/constants'
+import { GOAL_CATEGORIES, GOAL_TIMEFRAMES, getCurrentQuarter, PRIORITY_LEVELS, PRIORITY_LABELS, QUARTERLY_TRACKING_TYPES, YEARLY_TRACKING_TYPES, TRACKING_TYPE_LABELS, followsMoney } from '../../lib/constants'
 import useLockBodyScroll from '../../hooks/useLockBodyScroll'
 import { X, Plus, Trash2, Check, Circle, Star } from 'lucide-react'
 
@@ -54,6 +54,7 @@ export default function GoalModal({
   useLockBodyScroll()
   const { user } = useAuth()
   const isNew = !goal?.id
+  const follows = followsMoney(goal)
   const isYearly = (goal?.quarter || defaults?.quarter || getCurrentQuarter()) === 'Year'
   const trackingOptions = isYearly ? YEARLY_TRACKING_TYPES : QUARTERLY_TRACKING_TYPES
 
@@ -200,7 +201,7 @@ export default function GoalModal({
           <input value={form.minimum_action} onChange={e => set('minimum_action', e.target.value)} placeholder="e.g. One post a week · one 30-minute edit session" />
         </div>
 
-        <div className="form-group">
+        {follows ? <p style={{ marginBottom: 14, fontSize: 14, color: 'var(--text-2)' }}>This goal follows a {goal.debt_id ? 'debt' : 'savings pot'} in Finance and moves by itself.</p> : <div className="form-group">
           <label>Tracking</label>
           <div className="flex gap-2">
             {trackingOptions.map(t => (
@@ -215,9 +216,9 @@ export default function GoalModal({
               </button>
             ))}
           </div>
-        </div>
+        </div>}
 
-        {form.tracking_type === 'metric' && (
+        {form.tracking_type === 'metric' && !follows && (
           <>
             <div className="flex gap-2">
               <div className="form-group" style={{ flex: 1 }}>

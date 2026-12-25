@@ -4,7 +4,7 @@ import { supabase } from './supabase'
 // so it ticks off in both places. Kept private: business tasks shouldn't show
 // up for accountability partners who aren't in the business.
 export function pullBusinessItem(item, { to, date, userId, spaceName }) {
-  const linked = { user_id: userId, complete: false, is_private: true, business_item_id: item.id }
+  const linked = { user_id: userId, complete: false, is_private: true, business_item_id: item.id, priority_level: item.priority_level || null }
   return to === 'today'
     ? supabase.from('daily_todos').insert({ ...linked, text: item.title, date, category: spaceName }).select().single()
     : supabase.from('weekly_tasks').insert({
@@ -61,7 +61,7 @@ export async function autoPullToday({ userId, spaces, date }) {
     ])
     const have = new Set((copiesRes.data || []).map(r => r.business_item_id))
     const rows = (itemsRes.data || []).filter(i => i.stage !== 'waiting' && !i.asked_by && !i.is_milestone && !have.has(i.id))
-      .map(i => ({ user_id: userId, complete: false, is_private: true, business_item_id: i.id, text: i.title, date, category: space.name }))
+      .map(i => ({ user_id: userId, complete: false, is_private: true, business_item_id: i.id, priority_level: i.priority_level || null, text: i.title, date, category: space.name }))
     const failed = itemsRes.error || copiesRes.error || (rows.length && (await supabase.from('daily_todos').insert(rows)).error)
     if (failed) { // let the next visit try again
       await supabase.from('business_members').update({ auto_pulled_on: me.auto_pulled_on }).eq('space_id', space.id).eq('user_id', userId)

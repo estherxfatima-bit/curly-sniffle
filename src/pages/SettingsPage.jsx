@@ -1,8 +1,10 @@
+import { Link } from 'react-router-dom'
 import { useState, useEffect } from 'react'
 import { useAuth } from '../hooks/useAuth'
 import { useTheme } from '../hooks/useTheme'
 import LookPicker from '../components/settings/LookPicker'
 import { supabase } from '../lib/supabase'
+import Invite from '../components/partners/Invite'
 import PhoneAlerts from '../components/layout/PhoneAlerts'
 import { Sun, Moon, LogOut, Calendar, Unlink, MessageSquare, Clock4, Check, Plus, Trash2, Download, Wand2 } from 'lucide-react'
 import ContextWizard from '../components/learning/ContextWizard'
@@ -725,6 +727,11 @@ export default function SettingsPage() {
 
       {/* Sharing with partners */}
       <div className="card mb-4">
+        <h3 style={{ fontSize: '0.9rem', marginBottom: 8 }}>Partners</h3>
+        <Invite user={user} />
+      </div>
+
+      <div className="card mb-4" id="sharing">
         <h3 style={{ fontSize: '0.9rem', marginBottom: 8 }}>Sharing with partners</h3>
         <p style={{ fontSize: 12, color: 'var(--text-3)', marginBottom: 12 }}>
           Accepted accountability partners can always see your Goals, Insights, Weekly todos and Daily todos
@@ -789,6 +796,12 @@ export default function SettingsPage() {
       )}
 
       <AiUsageSection user={user} />
+
+      <div className="card mb-4">
+        <h3 style={{ fontSize: '0.9rem', marginBottom: 8 }}>AI history</h3>
+        <p style={{ fontSize: 13, color: 'var(--text-2)', marginBottom: 12 }}>Every plan and summary the assistant has written for you.</p>
+        <Link to="/ai-log" className="btn btn-ghost btn-sm">Open AI history</Link>
+      </div>
 
       {/* Data export */}
       <div className="card mb-4">

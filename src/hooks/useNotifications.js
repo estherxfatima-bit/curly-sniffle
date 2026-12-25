@@ -19,7 +19,7 @@ function ukHour() {
 async function generateNudgeNotifications(user) {
   const { data: comments } = await supabase
     .from('comments')
-    .select('id, content, created_at, user_id, task_id')
+    .select('*')
     .eq('partner_id', user.id)
     .order('created_at', { ascending: false })
     .limit(20)
@@ -45,20 +45,16 @@ async function generateNudgeNotifications(user) {
     const profile  = profileMap[c.user_id]
     const senderName = profile?.display_name || profile?.email?.split('@')[0] || 'Your partner'
     const task = c.task_id ? taskMap[c.task_id] : null
-    const context = task
-      ? `"${task.specific_task}"`
-      : c.content?.toLowerCase().includes('weekly') ? 'your weekly plan'
-      : c.content?.toLowerCase().includes('todo') || c.content?.toLowerCase().includes('to-do') ? 'a to-do'
-      : 'your progress'
+    const context = c.about || (task ? `"${task.specific_task}"` : null)
     return {
       user_id: user.id,
       type: 'nudge',
-      title: `${senderName} nudged you on ${context}`,
+      title: context ? `${senderName} nudged you about ${context}` : `${senderName} sent you a message`,
       body: c.content,
-      link: '/weekly',
+      link: c.link || (task ? `/weekly?find=${c.task_id}` : null),
       source_id: c.id,
       created_at: c.created_at,
-      metadata: { sender_id: c.user_id, sender_name: senderName },
+      metadata: { sender_id: c.user_id, sender_name: senderName, about: c.about || task?.specific_task || null, plain: !context },
     }
   })
   await supabase.from('notifications').upsert(rows, { onConflict: 'user_id,type,source_id', ignoreDuplicates: true })
@@ -89,22 +85,22 @@ async function generateReviewReminder(user) {
 
   // Check if they have any weekly tasks this week — if none, that counts as not planned
   const [reviewRes, taskRes] = await Promise.all([
-    supabase.from('weekly_reviews').select('id, shipped, ai_summary').eq('user_id', user.id).eq('week_start', weekStartStr).maybeSingle(),
+    supabase.from('weekly_reviews').select('id, shipped, didnt_ship, ai_summary').eq('user_id', user.id).eq('week_start', weekStartStr).maybeSingle(),
     supabase.from('weekly_tasks').select('id').eq('user_id', user.id).eq('week_start', weekStartStr).limit(1),
   ])
   // A row with only an energy score (from the Goals page pulse) isn't a full review.
-  const hasReview = !!(reviewRes.data && (reviewRes.data.shipped || reviewRes.data.ai_summary))
+  const hasReview = !!(reviewRes.data && (reviewRes.data.shipped || reviewRes.data.didnt_ship || reviewRes.data.ai_summary))
   const hasTasks = !!(taskRes.data?.length)
   if (hasReview && hasTasks) return
 
   await supabase.from('notifications').upsert([{
     user_id: user.id,
     type: 'review_reminder',
-    title: "Weekly plan not done — it's 9 pm Sunday",
+    title: hasTasks ? 'Look back on your week' : 'Your week has no plan yet',
     body: hasTasks
-      ? "You've got tasks but haven't done your weekly review yet."
+      ? "You haven't looked back on this week yet."
       : "You haven't added any tasks to this week's plan.",
-    link: '/weekly',
+    link: hasTasks ? '/weekly?review=1' : '/weekly',
     source_id: `${weekStartStr}:sunday21`,
   }], { onConflict: 'user_id,type,source_id', ignoreDuplicates: true })
 }

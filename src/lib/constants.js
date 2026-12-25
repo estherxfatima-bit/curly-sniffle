@@ -158,6 +158,9 @@ export const QUARTERS = ['Q1', 'Q2', 'Q3', 'Q4']
 // broken down into quarterly goals via `parent_goal_id`.
 export const GOAL_TIMEFRAMES = ['Year', ...QUARTERS]
 
+// Follows a debt or a savings pot in Finance, so nobody updates it by hand.
+export const followsMoney = goal => !!(goal?.debt_id || goal?.savings_account_id)
+
 export const getCurrentQuarter = () => getQuarterFromDate(new Date())
 
 export const getQuarterFromDate = (date) => {

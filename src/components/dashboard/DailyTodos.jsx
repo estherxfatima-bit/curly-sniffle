@@ -269,6 +269,7 @@ export default function DailyTodos({ compact = false, date = null, onDateChange 
           weekly_task_ref_id: t.weekly_task_ref_id,
           business_item_id:   t.business_item_id,
           from_nudge:         t.from_nudge,
+          partner_assignment_id: t.partner_assignment_id,
         }))
       ).select()
       if (!error && inserted) setTodos(prev => [...prev, ...inserted])
@@ -386,7 +387,7 @@ export default function DailyTodos({ compact = false, date = null, onDateChange 
       category: todo.category, time_allocation: todo.time_allocation, subtasks: todo.subtasks,
       carried_from: todo.date, duration_minutes: todo.duration_minutes, goal_id: todo.goal_id,
       is_private: todo.is_private ?? false, business_item_id: todo.business_item_id,
-      priority_level: todo.priority_level, from_nudge: todo.from_nudge,
+      priority_level: todo.priority_level, from_nudge: todo.from_nudge, partner_assignment_id: todo.partner_assignment_id,
     })
     await supabase.from('daily_todos').update({ archived: true }).eq('id', todo.id)
     setTodos(prev => prev.filter(t => t.id !== todo.id))
@@ -399,7 +400,7 @@ export default function DailyTodos({ compact = false, date = null, onDateChange 
       category: todo.category, time_allocation: todo.time_allocation, subtasks: todo.subtasks,
       carried_from: todo.date, duration_minutes: todo.duration_minutes, goal_id: todo.goal_id,
       is_private: todo.is_private ?? false, business_item_id: todo.business_item_id,
-      priority_level: todo.priority_level, from_nudge: todo.from_nudge,
+      priority_level: todo.priority_level, from_nudge: todo.from_nudge, partner_assignment_id: todo.partner_assignment_id,
     })
     await supabase.from('daily_todos').update({ archived: true }).eq('id', todo.id)
     setTodos(prev => prev.filter(t => t.id !== todo.id))

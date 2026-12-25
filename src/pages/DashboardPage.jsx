@@ -311,15 +311,17 @@ export default function DashboardPage() {
     }
   }
 
-  function toggleTask(task) {
-    const newVal = !task.complete
-    supabase.from('weekly_tasks').update({ complete: newVal }).eq('id', task.id)
-    setWeekTasks(prev => prev.map(t => t.id === task.id ? { ...t, complete: newVal } : t))
+  // Shows straight away, and goes back if it didn't save.
+  async function toggleTask(task) {
+    const complete = !task.complete, put = value => setWeekTasks(prev => prev.map(t => t.id === task.id ? { ...t, ...value } : t))
+    put({ complete, outcome: null })
+    const { error } = await supabase.from('weekly_tasks').update({ complete, completed_on: complete ? format(new Date(), 'yyyy-MM-dd') : null }).eq('id', task.id)
+    if (error) put({ complete: task.complete, outcome: task.outcome })
   }
 
-  function removeTask(id) {
-    supabase.from('weekly_tasks').delete().eq('id', id)
-    setWeekTasks(prev => prev.filter(t => t.id !== id))
+  async function removeTask(id) {
+    const { error } = await supabase.from('weekly_tasks').delete().eq('id', id)
+    if (!error) setWeekTasks(prev => prev.filter(t => t.id !== id))
   }
 
   async function addHydration(ml) {
@@ -437,10 +439,10 @@ export default function DashboardPage() {
             display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
           }}>
             <div>
-              <p style={{ color: 'var(--career)', fontWeight: 600, fontSize: 14 }}>Week ending — time for your end-of-week review</p>
-              <p style={{ color: 'var(--text-3)', fontSize: 12, marginTop: 3 }}>Reflect, carry forward, set intentions for next week.</p>
+              <p style={{ color: 'var(--career)', fontWeight: 600, fontSize: 14 }}>The week’s nearly over</p>
+              <p style={{ color: 'var(--text-3)', fontSize: 12, marginTop: 3 }}>Say how each task went, then choose what goes into next week.</p>
             </div>
-            <Link to="/weekly?review=1" className="btn btn-career btn-sm" style={{ flexShrink: 0, color: '#fff' }}>Start →</Link>
+            <Link to="/weekly?review=1" className="btn btn-career btn-sm" style={{ flexShrink: 0, color: '#fff' }}>Look back</Link>
           </div>
         )}
       </div>

@@ -1,6 +1,6 @@
 import { createPortal } from 'react-dom'
-import { X, ChevronRight, ChevronDown, Check, Circle } from 'lucide-react'
-import { AREA_COLORS } from '../../lib/constants'
+import { X, Check, Circle } from 'lucide-react'
+import { AREA_COLORS, followsMoney } from '../../lib/constants'
 import ArcRing from '../ui/ArcRing'
 
 function goalColor(goal) {
@@ -94,8 +94,8 @@ export default function GoalDetailPanel({ goal, milestones, weekTasks, onClose }
             <div>
               <p className="mono mb-2" style={{ fontSize: 10 }}>Progress</p>
               <p style={{ fontSize: 22, fontWeight: 700, color: 'var(--text)' }}>
-                {goal.metric_unit}{Number(goal.metric_current || 0).toLocaleString()}
-                <span style={{ fontSize: 13, fontWeight: 400, color: 'var(--text-3)', marginLeft: 6 }}>/ {goal.metric_unit}{Number(goal.metric_target || 0).toLocaleString()} target</span>
+                {followsMoney(goal) ? `${Number(goal.metric_current || 0)}% there` : <>{goal.metric_unit}{Number(goal.metric_current || 0).toLocaleString()}
+                <span style={{ fontSize: 13, fontWeight: 400, color: 'var(--text-3)', marginLeft: 6 }}>/ {goal.metric_unit}{Number(goal.metric_target || 0).toLocaleString()} target</span></>}
               </p>
               <div style={{ height: 8, borderRadius: 4, background: 'var(--bg-3)', overflow: 'hidden', marginTop: 8 }}>
                 <div style={{ height: '100%', width: `${Math.min(pct, 100)}%`, background: color, transition: 'width 0.3s' }} />

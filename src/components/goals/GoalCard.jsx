@@ -3,7 +3,7 @@ import { format } from 'date-fns'
 import { Edit2, Trash2, Lock, Unlock, Check, Circle, ChevronRight, ChevronDown, Plus, Link2, Star, AlertTriangle, BatteryLow } from 'lucide-react'
 import ArcRing from '../ui/ArcRing'
 import PriorityDot from '../shared/PriorityDot'
-import { PRIORITY_COLORS, TRACKING_TYPE_LABELS } from '../../lib/constants'
+import { PRIORITY_COLORS, TRACKING_TYPE_LABELS, followsMoney } from '../../lib/constants'
 
 const STATUS_BADGE = {
   'Not started': 'badge-muted',
@@ -36,7 +36,10 @@ export default function GoalCard({
   onLinkQuarterlyGoal,
   readOnly = false,
 }) {
-  const [expandedMilestone, setExpandedMilestone] = useState(null)
+  const [expandedMilestone, setExpandedMilestone] = useState(() => { // a link to a step opens the milestone it's in
+    const id = new URLSearchParams(window.location.search).get('find')
+    return milestones.find(m => m.id === id || m.tasks?.some(t => t.id === id))?.id || null
+  })
   const [addingTaskFor, setAddingTaskFor] = useState(null)
   const [taskText, setTaskText] = useState('')
   const [linking, setLinking] = useState(false)
@@ -172,7 +175,7 @@ export default function GoalCard({
                 const taskDone = tasks.filter(t => t.complete).length
                 const taskPct = tasks.length ? Math.round((taskDone / tasks.length) * 100) : 0
                 return (
-                  <div key={m.id} style={{ borderRadius: 6, background: isOpen ? 'var(--bg-3)' : 'transparent', padding: isOpen ? 8 : '4px 4px' }}>
+                  <div key={m.id} data-find={readOnly ? undefined : m.id} style={{ borderRadius: 6, background: isOpen ? 'var(--bg-3)' : 'transparent', padding: isOpen ? 8 : '4px 4px' }}>
                     <div className="flex items-center gap-2" style={{ cursor: 'pointer' }} onClick={() => setExpandedMilestone(isOpen ? null : m.id)}>
                       <button
                         onClick={e => { e.stopPropagation(); !readOnly && onToggleMilestone(m) }}
@@ -205,7 +208,7 @@ export default function GoalCard({
                         )}
                         <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
                           {tasks.map(t => (
-                            <div key={t.id} className="flex items-center gap-2">
+                            <div key={t.id} data-find={readOnly ? undefined : t.id} className="flex items-center gap-2">
                               <button
                                 onClick={() => !readOnly && onToggleMilestoneTask(t)}
                                 style={{ background: 'none', border: 'none', padding: 0, cursor: readOnly ? 'default' : 'pointer', display: 'flex' }}
@@ -308,7 +311,7 @@ function MetricBody({ goal, progress, color, readOnly, onUpdateMetric }) {
   return (
     <div>
       <p style={{ fontFamily: 'var(--font-serif)', fontSize: 20, fontWeight: 700 }}>
-        {unit}{fmtNum(current)} <span style={{ fontSize: 13, fontWeight: 400, color: 'var(--text-3)' }}>/ {unit}{fmtNum(target)} target</span>
+        {followsMoney(goal) ? `${fmtNum(current)}% there` : <>{unit}{fmtNum(current)} <span style={{ fontSize: 13, fontWeight: 400, color: 'var(--text-3)' }}>/ {unit}{fmtNum(target)} target</span></>}
       </p>
       <div style={{ height: 8, borderRadius: 4, background: 'var(--bg-3)', overflow: 'hidden', marginTop: 8, display: 'flex' }}>
         <div style={{ height: '100%', width: `${overshoot ? barTargetPct : Math.min(pct, 100)}%`, background: color }} />
@@ -320,8 +323,9 @@ function MetricBody({ goal, progress, color, readOnly, onUpdateMetric }) {
           <span style={{ fontFamily: 'var(--font-mono)', fontSize: 9, color: 'var(--text-3)' }}>+{unit}{fmtNum(current - target)} over</span>
         </div>
       )}
-      {!readOnly && (
-        <button className="btn btn-xs btn-ghost mt-2" onClick={() => onUpdateMetric(goal)}>Update current amount</button>
+      {!readOnly && (followsMoney(goal)
+        ? <p style={{ marginTop: 8, fontSize: 13, color: 'var(--text-2)' }}>Moves by itself when you update <a href={`/finance?tab=${goal.debt_id ? 'debts' : 'savings'}`}>Finance</a>.</p>
+        : <button className="btn btn-xs btn-ghost mt-2" onClick={() => onUpdateMetric(goal)}>Update current amount</button>
       )}
     </div>
   )
