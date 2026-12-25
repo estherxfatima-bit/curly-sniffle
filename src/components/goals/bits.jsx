@@ -1,8 +1,13 @@
 import { Mark } from '../weekly/bits'
-import { dated, milestonesOf, progressOf, amount } from '../../lib/goals'
+import { amount, dated, figures, milestonesOf, progressOf } from '../../lib/goals'
 import { colourVars } from '../../lib/weekly'
 
 export const Tag = ({ cat }) => <span className="gl-tag" style={colourVars(cat.colour)}>{cat.name}</span>
+
+export function Figures({ goal, all }) {
+  const [pct, made] = figures(goal, all)
+  return <span className="gl-fig">{made && <span>{made}</span>}{pct && <b>{pct}</b>}</span>
+}
 
 // One block for each milestone, filled in as it's met.
 export function Blocks({ goal, all, cat }) {
