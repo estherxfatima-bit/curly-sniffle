@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react'
 import Sidebar from './Sidebar'
 import MobileNav from './MobileNav'
 import AIPlanningPanel from './AIPlanningPanel'
+import AskAlerts from './AskAlerts'
+import { useAuth } from '../../hooks/useAuth'
 import AlertPopup from './AlertPopup'
 import AlertsPanel from './AlertsPanel'
 import Spotlight from './Spotlight'
@@ -13,6 +15,7 @@ import { Sparkles } from 'lucide-react'
 
 export default function AppLayout({ children }) {
   const [isMobile, setIsMobile] = useState(window.innerWidth < 769)
+  const { user } = useAuth()
   const [showAI, setShowAI] = useState(false)
   const [showSearch, setShowSearch] = useState(false)
 
@@ -73,6 +76,7 @@ export default function AppLayout({ children }) {
         <Sparkles size={20} />
       </button>
       <Spotlight />
+      <AskAlerts userId={user.id} />
       <AlertPopup />
       <AlertsPanel />
     </div>
