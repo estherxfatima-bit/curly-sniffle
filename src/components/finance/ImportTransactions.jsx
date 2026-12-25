@@ -339,7 +339,7 @@ export default function ImportTransactions({ userId, categoryRules, existingExpe
 
           {step === 'review' && (
             <ReviewTable
-              rows={rows} source={source} fileLabel={fileLabel}
+              rows={rows} fileLabel={fileLabel}
               accountLabel={accountLabel}
               dateStart={dateStart} setDateStart={setDateStart}
               dateEnd={dateEnd} setDateEnd={setDateEnd}
@@ -380,7 +380,7 @@ export default function ImportTransactions({ userId, categoryRules, existingExpe
   )
 }
 
-function ReviewTable({ rows, source, fileLabel, accountLabel, dateStart, setDateStart, dateEnd, setDateEnd, updateRow, toggleSplit, updateSplitPart, addSplitPart, removeSplitPart }) {
+function ReviewTable({ rows, fileLabel, accountLabel, dateStart, setDateStart, dateEnd, setDateEnd, updateRow, toggleSplit, updateSplitPart, addSplitPart, removeSplitPart }) {
   const needsReviewCount = rows.filter(r => r.included && !r.is_transfer && r.category === 'Other' && r.duplicate_confidence == null).length
   const uncertainCount = rows.filter(r => r.field_confidence && Object.values(r.field_confidence).some(v => v === 'uncertain')).length
 
