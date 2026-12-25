@@ -1,7 +1,9 @@
-import { Check, Star, Trash2 } from 'lucide-react'
+import { Star } from 'lucide-react'
 import { format, addDays } from 'date-fns'
 import ArcRing from '../../ui/ArcRing'
 import WeeklyQuote from '../WeeklyQuote'
+import DashWeek from '../../weekly/DashWeek'
+import { live } from '../../../lib/weekly'
 import WeeklyAgenda from '../../calendar/WeeklyAgenda'
 import { SortableCard, DraggableCardList } from '../DraggableCard'
 import AddWidgetMenu from '../AddWidgetMenu'
@@ -30,7 +32,7 @@ const DAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S']
 export default function WeeklyView({
   habits, weekTasks, momentum, habitScore, taskScore, moodScore, moodAvg, moodWeek,
   weekStart, savedQuote, userId,
-  onSaveQuote, onOpenPanel, cardOrder, onReorder, onToggleTask, onRemoveTask,
+  onSaveQuote, onOpenPanel, cardOrder, onReorder, onToggleTask,
   editing, onResize, onRemoveCard, onAddCard,
 }) {
   const order = cardOrder?.length ? cardOrder : DEFAULT_ORDER
@@ -62,25 +64,7 @@ export default function WeeklyView({
           <h3>Weekly priorities</h3>
           <Star size={13} color="var(--warning)" fill="var(--warning)" />
         </div>
-        {weekTasks.filter(t => t.priority).length === 0 ? (
-          <p style={{ fontSize: 13, color: 'var(--text-3)', fontStyle: 'italic' }}>
-            No priorities set. Star a task in your weekly plan to feature it here.
-          </p>
-        ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            {weekTasks.filter(t => t.priority).map(task => (
-              <div key={task.id} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <div onClick={e => { e.stopPropagation(); onToggleTask(task) }} className={`toggle-dot ${task.complete ? 'done' : ''}`} style={{ flexShrink: 0, cursor: 'pointer' }}>
-                  {task.complete && <Check size={10} color="white" strokeWidth={3} />}
-                </div>
-                <span style={{ flex: 1, fontSize: 13, textDecoration: task.complete ? 'line-through' : 'none', color: task.complete ? 'var(--text-3)' : 'var(--text)', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {task.specific_task}
-                </span>
-                <span className="mono">{task.area}</span>
-              </div>
-            ))}
-          </div>
-        )}
+        <DashWeek tasks={weekTasks} userId={userId} onToggle={onToggleTask} only={t => t.priority || ['urgent', 'high'].includes(t.priority_level)} none="Nothing is high priority this week." />
       </div>
     ),
 
@@ -125,30 +109,10 @@ export default function WeeklyView({
         <div className="flex items-center justify-between mb-4">
           <h3>This week</h3>
           <p style={{ fontFamily: 'var(--font-mono)', fontSize: 10, color: 'var(--text-3)' }}>
-            {weekTasks.filter(t => t.complete).length}/{weekTasks.length} done
+            {live(weekTasks).filter(t => t.complete).length} of {live(weekTasks).length} done
           </p>
         </div>
-        {weekTasks.length === 0 ? (
-          <p style={{ fontSize: 13, color: 'var(--text-3)', fontStyle: 'italic' }}>No tasks this week.</p>
-        ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            {weekTasks.slice(0, 8).map(task => (
-              <div key={task.id} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <div onClick={e => { e.stopPropagation(); onToggleTask(task) }} className={`toggle-dot ${task.complete ? 'done' : ''}`} style={{ flexShrink: 0, cursor: 'pointer' }}>
-                  {task.complete && <Check size={10} color="white" strokeWidth={3} />}
-                </div>
-                <span style={{ flex: 1, fontSize: 13, textDecoration: task.complete ? 'line-through' : 'none', color: task.complete ? 'var(--text-3)' : 'var(--text)', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {task.specific_task}
-                </span>
-                <span className="mono">{task.area}</span>
-                {onRemoveTask && (
-                  <button className="btn-icon btn" style={{ flexShrink: 0 }} onClick={e => { e.stopPropagation(); onRemoveTask(task.id) }}><Trash2 size={12} /></button>
-                )}
-              </div>
-            ))}
-            {weekTasks.length > 8 && <p style={{ fontSize: 11, color: 'var(--text-3)', paddingTop: 2 }}>+{weekTasks.length - 8} more</p>}
-          </div>
-        )}
+        <DashWeek tasks={weekTasks} userId={userId} onToggle={onToggleTask} none="Nothing planned this week yet." />
       </div>
     ),
 
@@ -228,7 +192,7 @@ export default function WeeklyView({
             editing={editing}
             onResize={s => onResize(id, s)}
             onRemove={() => onRemoveCard(id)}
-            onClick={id !== 'quote' && id !== 'priorities' && id !== 'calendar' ? () => openPanel(
+            onClick={id !== 'quote' && id !== 'priorities' && id !== 'tasks' && id !== 'calendar' ? () => openPanel(
               id === 'momentum' ? 'momentum' :
               id === 'tasks'    ? 'tasks'    :
               id === 'habit-grid' ? 'habits' : id,

@@ -41,7 +41,7 @@ export default function WeeklyPage() {
   const { user, session } = useAuth()
   const { spaces, loading: spacesLoading } = useBusinessSpaces()
   const { choice } = useLook()
-  const kept = useStored(user.id, 'weekly')
+  const kept = useStored(user.id, 'weekly-page') // 'weekly' is the dashboard's layout
   const mine = kept.value?.[0] || {}
   const [week, setWeek] = useState(thisMonday)
   const [held, setHeld] = useState({ week: null, tasks: [] })

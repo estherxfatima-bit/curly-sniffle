@@ -311,15 +311,17 @@ export default function DashboardPage() {
     }
   }
 
-  function toggleTask(task) {
-    const newVal = !task.complete
-    supabase.from('weekly_tasks').update({ complete: newVal }).eq('id', task.id)
-    setWeekTasks(prev => prev.map(t => t.id === task.id ? { ...t, complete: newVal } : t))
+  // Shows straight away, and goes back if it didn't save.
+  async function toggleTask(task) {
+    const complete = !task.complete, put = value => setWeekTasks(prev => prev.map(t => t.id === task.id ? { ...t, ...value } : t))
+    put({ complete, outcome: null })
+    const { error } = await supabase.from('weekly_tasks').update({ complete, completed_on: complete ? format(new Date(), 'yyyy-MM-dd') : null }).eq('id', task.id)
+    if (error) put({ complete: task.complete, outcome: task.outcome })
   }
 
-  function removeTask(id) {
-    supabase.from('weekly_tasks').delete().eq('id', id)
-    setWeekTasks(prev => prev.filter(t => t.id !== id))
+  async function removeTask(id) {
+    const { error } = await supabase.from('weekly_tasks').delete().eq('id', id)
+    if (!error) setWeekTasks(prev => prev.filter(t => t.id !== id))
   }
 
   async function addHydration(ml) {

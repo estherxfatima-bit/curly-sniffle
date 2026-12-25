@@ -19,4 +19,5 @@ export const Tick = ({ task, onTick }) => (
 )
 
 export const Pill = ({ cat, colours }) => <span className={`wk-pill ${colours ? 'colour' : ''}`} style={colours ? colourVars(cat.colour) : undefined}>{cat.name}</span>
-export const High = ({ task }) => (['urgent', 'high'].includes(task.priority_level) ? <span className="wk-high">{task.priority_level === 'urgent' ? 'Urgent' : 'High priority'}</span> : null)
+const SAID = { urgent: 'Urgent', high: 'High priority', medium: 'Medium priority', low: 'Low priority' }
+export const High = ({ task }) => (SAID[task.priority_level] ? <span className={`wk-high ${task.priority_level}`}>{SAID[task.priority_level]}</span> : null)
