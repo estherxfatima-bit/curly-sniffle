@@ -127,20 +127,24 @@ export async function loadGiven(me, partner) {
 }
 export const isDone = a => a.complete_to && (!a.is_joint || a.complete_from)
 
-const asTodo = (a, userId) => ({
-  user_id: userId, text: a.text, date: iso(new Date()), complete: false, category: 'Personal', priority_level: a.priority_level || null,
-  partner_assignment_id: a.id, ...(a.note ? { notes: a.note } : {}),
-})
-// Saying yes puts it on your list for today. Ticking it there ticks it here.
-export async function acceptGiven(a, userId) {
-  const { error } = await supabase.from('partner_assignments').update({ status: 'accepted' }).eq('id', a.id)
-  return error || (await supabase.from('daily_todos').insert(asTodo(a, userId))).error
+// Puts a given task on someone's day or week, with the priority it was given.
+const place = (a, userId, { to, date }) => {
+  const linked = { user_id: userId, complete: false, priority_level: a.priority_level || null, partner_assignment_id: a.id, ...(a.note ? { notes: a.note } : {}) }
+  return to === 'week'
+    ? supabase.from('weekly_tasks').insert({ ...linked, week_start: date, area: 'Personal', action: '', frequency: 'One-off', specific_task: a.text, carried_forward: false })
+    : supabase.from('daily_todos').insert({ ...linked, date, text: a.text, category: 'Personal' })
+}
+// Saying yes puts it where you chose. Ticking it there ticks it here.
+export async function acceptGiven(a, userId, when) {
+  const { error } = await place(a, userId, when)
+  return error || (await supabase.from('partner_assignments').update({ status: 'accepted', planned_for: when.date, planned_in: when.to === 'week' ? 'week' : 'day' }).eq('id', a.id)).error
 }
 export const declineGiven = (a, why) => supabase.from('partner_assignments').update({ status: 'declined', decline_reason: why || null }).eq('id', a.id).then(r => r.error)
 
-export async function giveTask({ me, partner, text, both, due, priority }) {
+export async function giveTask({ me, partner, text, both, due, priority, week }) {
   const row = must(await supabase.from('partner_assignments').insert({ from_user_id: me, to_user_id: partner, text, is_joint: both, due_date: due || null, priority_level: priority || null }).select().single())
-  if (both) must(await supabase.from('daily_todos').insert(asTodo(row, me)))
+  // Your half of something you're both doing goes on your own list too.
+  if (both) must(await place(row, me, due && !week ? { to: 'today', date: due } : { to: 'week', date: iso(mondayOf(new Date())) }))
   return row
 }
 

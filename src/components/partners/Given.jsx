@@ -3,6 +3,7 @@ import { addDays, format, parseISO } from 'date-fns'
 import { PRIORITY_LABELS, PRIORITY_LEVELS } from '../../lib/constants'
 import { supabase } from '../../lib/supabase'
 import { acceptGiven, declineGiven, giveTask, isDone, iso, mondayOf } from '../../lib/partners'
+import WhenPicker from '../shared/WhenPicker'
 import { Line } from './bits'
 
 const Choice = ({ on, onClick, children }) => <button type="button" className="pt-pill" aria-pressed={on} onClick={onClick}>{children}</button>
@@ -13,12 +14,13 @@ const recent = a => Date.now() - new Date(a.done_at || a.created_at) < RECENT
 export default function Given({ me, partner, name, given, tell, onChanged }) {
   const [form, setForm] = useState(null)
   const [saying, setSaying] = useState(null) // { id, why }
+  const [saidYes, setSaidYes] = useState(null) // the one you're choosing a time for
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
   const today = iso(new Date()), sunday = iso(addDays(mondayOf(new Date()), 6))
   async function save(work) {
     setBusy(true); setProblem('')
-    try { const error = await work(); if (error) throw error; setSaying(null); await onChanged() } catch { setProblem("That didn't save. Check your connection and try again.") }
+    try { const error = await work(); if (error) throw error; setSaying(null); setSaidYes(null); await onChanged() } catch { setProblem("That didn't save. Check your connection and try again.") }
     setBusy(false)
   }
   const give = e => {
@@ -27,16 +29,15 @@ export default function Given({ me, partner, name, given, tell, onChanged }) {
     if (!text) return
     save(async () => {
       const due = form.when === 'today' ? today : form.when === 'week' ? sunday : form.day
-      const row = await giveTask({ me, partner, text, both: form.both, due, priority: form.priority })
+      const row = await giveTask({ me, partner, text, both: form.both, due, priority: form.priority, week: form.when === 'week' })
       tell(myName => ({ type: 'task_assigned', title: form.both ? `${myName} wants to do this with you` : `${myName} gave you a task`, body: text, link: '/?find=requests', source_id: `task_assigned:${row.id}` }))
       setForm(null)
     })
   }
-  const answer = (a, yes, why) => save(async () => {
-    const error = yes ? await acceptGiven(a, me) : await declineGiven(a, why)
+  const answer = (a, when, why) => save(async () => {
+    const error = when ? await acceptGiven(a, me, when) : await declineGiven(a, why)
     if (!error) {
-      tell(myName => ({ type: 'task_assigned', title: yes ? `${myName} said yes` : `${myName} can't take this one`, body: why ? `${a.text}: ${why}` : a.text, link: `/partners/${me}?find=${a.id}`, source_id: `answer:${a.id}:${crypto.randomUUID()}` }))
-      window.dispatchEvent(new CustomEvent('todos:refresh'))
+      tell(myName => ({ type: 'task_assigned', title: when ? `${myName} said yes` : `${myName} can't take this one`, body: why ? `${a.text}: ${why}` : a.text, link: `/partners/${me}?find=${a.id}`, source_id: `answer:${a.id}:${crypto.randomUUID()}` }))
     }
     return error
   })
@@ -44,13 +45,19 @@ export default function Given({ me, partner, name, given, tell, onChanged }) {
     const side = a.from_user_id === me ? 'complete_from' : 'complete_to'
     return (await supabase.from('partner_assignments').update({ [side]: !a[side] }).eq('id', a.id)).error
   })
+  const planned = (a, own) => {
+    if (!a.planned_for) return ''
+    const thisWeek = iso(mondayOf(new Date()))
+    const at = a.planned_in === 'week' ? (a.planned_for <= thisWeek ? "this week's list" : "next week's list") : a.planned_for <= today ? "today's list" : format(parseISO(a.planned_for), 'EEE d MMM')
+    return own ? `on ${at}` : a.planned_in === 'week' || a.planned_for <= today ? `has it on ${at}` : `will do it on ${at}`
+  }
   const says = a => {
     const mine = a.from_user_id === me, due = a.due_date && !isDone(a) ? `by ${a.due_date === today ? 'today' : format(parseISO(a.due_date), 'EEE d MMM')}` : ''
     const who = a.status === 'declined' ? (mine ? `${name} can't do this${a.decline_reason ? `: ${a.decline_reason}` : ''}` : 'You said no')
       : a.status === 'pending' ? (mine ? `Waiting for ${name}` : `From ${name}`)
       : isDone(a) ? (a.is_joint ? 'You both did it' : mine ? `${name} did it` : 'You did it')
       : a.is_joint ? ((mine ? a.complete_from : a.complete_to) ? `Your part is done, waiting for ${name}` : (mine ? a.complete_to : a.complete_from) ? `${name}'s part is done` : 'Both of you')
-      : mine ? `${name} is doing it` : `From ${name}`
+      : mine ? `${name} ${planned(a) || 'is doing it'}` : `From ${name}${a.planned_for ? `, ${planned(a, true)}` : ''}`
     return [who, due, a.priority_level && !isDone(a) && a.status !== 'declined' && `${PRIORITY_LABELS[a.priority_level].toLowerCase()} priority`].filter(Boolean).join(', ')
   }
   const list = given.filter(a => (isDone(a) || a.status === 'declined' ? recent(a) : true)).sort((a, b) => isDone(a) - isDone(b))
@@ -75,8 +82,9 @@ export default function Given({ me, partner, name, given, tell, onChanged }) {
             <Line id={a.id} done={isDone(a) || (can && (mine ? a.complete_from : a.complete_to))} onTick={can ? () => tick(a) : null} note={says(a)}
               nudge={mine && a.status !== 'declined' && !a.complete_to ? { to: partner, name, about: a.text, link: a.status === 'pending' ? '/?find=requests' : `/partners/${me}?find=${a.id}` } : null}>{a.text}</Line>
             {asked && (saying?.id === a.id
-              ? <form className="pt-answer" onSubmit={e => { e.preventDefault(); answer(a, false, saying.why.trim()) }}><input autoFocus aria-label="Why not" placeholder="Why not? (optional)" maxLength={200} value={saying.why} onChange={e => setSaying({ id: a.id, why: e.target.value })} /><button className="btn btn-career" disabled={busy}>Send</button><button type="button" className="btn btn-ghost" onClick={() => setSaying(null)}>Cancel</button></form>
-              : <div className="pt-answer"><button className="btn btn-career" disabled={busy} onClick={() => answer(a, true)}>Yes, add it to today</button><button className="btn btn-ghost" disabled={busy} onClick={() => setSaying({ id: a.id, why: '' })}>I can't</button></div>)}
+              ? <form className="pt-answer" onSubmit={e => { e.preventDefault(); answer(a, null, saying.why.trim()) }}><input autoFocus aria-label="Why not" placeholder="Why not? (optional)" maxLength={200} value={saying.why} onChange={e => setSaying({ id: a.id, why: e.target.value })} /><button className="btn btn-career" disabled={busy}>Send</button><button type="button" className="btn btn-ghost" onClick={() => setSaying(null)}>Cancel</button></form>
+              : saidYes === a.id ? <WhenPicker busy={busy} onPick={when => answer(a, when)} onCancel={() => setSaidYes(null)} />
+              : <div className="pt-answer"><button className="btn btn-career" disabled={busy} onClick={() => setSaidYes(a.id)}>Yes</button><button className="btn btn-ghost" disabled={busy} onClick={() => setSaying({ id: a.id, why: '' })}>I can't</button></div>)}
           </div>
         )
       })}

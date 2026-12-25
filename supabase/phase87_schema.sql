@@ -27,10 +27,15 @@ create policy "milestone_tasks: partner read" on public.milestone_tasks for sele
   is_accepted_partner(user_id) and exists (select 1 from public.milestones m join public.goals g on g.id = m.goal_id where m.id = milestone_id and not g.is_private));
 
 -- Tasks for each other: a priority, when it was finished, and a link to the
--- to-do it became, so ticking either one ticks both.
+-- to-do or weekly task it became, so ticking either one ticks both.
 alter table public.partner_assignments add column if not exists priority_level text check (priority_level in ('urgent', 'high', 'medium', 'low'));
 alter table public.partner_assignments add column if not exists done_at timestamptz;
 alter table public.daily_todos add column if not exists partner_assignment_id uuid references public.partner_assignments(id) on delete set null;
+alter table public.weekly_tasks add column if not exists partner_assignment_id uuid references public.partner_assignments(id) on delete set null;
+-- When the person asked said they'd do it: a day, or the Monday of a week.
+alter table public.partner_assignments add column if not exists planned_for date;
+alter table public.partner_assignments add column if not exists planned_in text check (planned_in in ('day', 'week'));
+create index if not exists weekly_tasks_partner_assignment on public.weekly_tasks (partner_assignment_id) where partner_assignment_id is not null;
 create index if not exists daily_todos_partner_assignment on public.daily_todos (partner_assignment_id) where partner_assignment_id is not null;
 
 create or replace function public.stamp_assignment_done() returns trigger language plpgsql set search_path = public as $$
@@ -55,13 +60,21 @@ drop trigger if exists daily_todos_sync_assignment on public.daily_todos;
 create trigger daily_todos_sync_assignment after update of complete on public.daily_todos for each row
   when (new.partner_assignment_id is not null and old.complete is distinct from new.complete) execute function public.todo_to_assignment();
 
+drop trigger if exists weekly_tasks_sync_assignment on public.weekly_tasks;
+create trigger weekly_tasks_sync_assignment after update of complete on public.weekly_tasks for each row
+  when (new.partner_assignment_id is not null and old.complete is distinct from new.complete) execute function public.todo_to_assignment();
+
 create or replace function public.assignment_to_todo() returns trigger language plpgsql security definer set search_path = public as $$
 begin
   if auth.uid() = new.to_user_id then
     update daily_todos set complete = new.complete_to
       where partner_assignment_id = new.id and user_id = new.to_user_id and not archived and complete is distinct from new.complete_to;
+    update weekly_tasks set complete = new.complete_to
+      where partner_assignment_id = new.id and user_id = new.to_user_id and not archived and complete is distinct from new.complete_to;
   elsif auth.uid() = new.from_user_id then
     update daily_todos set complete = new.complete_from
+      where partner_assignment_id = new.id and user_id = new.from_user_id and not archived and complete is distinct from new.complete_from;
+    update weekly_tasks set complete = new.complete_from
       where partner_assignment_id = new.id and user_id = new.from_user_id and not archived and complete is distinct from new.complete_from;
   end if;
   return new;
