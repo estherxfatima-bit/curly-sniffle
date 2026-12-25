@@ -11,6 +11,18 @@ export const REMINDERS = {
 }
 export const isReminder = n => n.type in REMINDERS
 
+// A real alert to your own phone and computer. Returns how many devices it was sent to.
+export async function sendTest(userId) {
+  const { data: { session } } = await supabase.auth.getSession()
+  const res = await fetch('/api/notify', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token || ''}` },
+    body: JSON.stringify({ to_user_id: userId, type: 'test', title: 'Life OS alerts are working', body: 'This is what a nudge will look like.', link: '/', source_id: `test:${crypto.randomUUID()}` }),
+  })
+  if (!res.ok) throw new Error('failed')
+  return (await res.json()).pushSent || 0
+}
+
 // Saves the nudge, then sends it to their phone. phone says whether it got there.
 export async function sendNudge({ from, to, message, about, taskId, link, reply }) {
   const { data, error } = await supabase.from('comments').insert({ user_id: from, partner_id: to, task_id: taskId || null, content: message }).select('id').single()
