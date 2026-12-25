@@ -25,7 +25,7 @@ export default function TodayView({ habits, today, todayStr, logsByHabit, sims, 
               const banked = sims[habit.id]?.banked ?? 0
 
               return (
-                <div key={habit.id} data-find={habit.id} className="card" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px' }}>
+                <div key={habit.id} data-find={habit.id} className="card" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', alignContent: 'flex-start', gap: '10px 8px', padding: 12 }}>
                   <button
                     onClick={() => onToggleLog(habit, todayStr)}
                     style={{
@@ -41,21 +41,16 @@ export default function TodayView({ habits, today, todayStr, logsByHabit, sims, 
                     {!logged && frozen && <Snowflake size={18} color="white" />}
                   </button>
 
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <HabitPicture emoji={habit.emoji} size={32} />
-                      <span style={{ fontSize: 13, fontWeight: 600, lineHeight: 1.25, overflowWrap: 'anywhere' }}>{habit.name}</span>
-                    </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-                      {streak > 0 && <span style={{ fontSize: 11 }}><StreakFlame size={16} /> {streak}</span>}
-                      {banked > 0 && (
-                        <span style={{ display: 'flex', alignItems: 'center', gap: 1, fontSize: 10, color: 'var(--finance)', fontFamily: 'var(--font-mono)' }}>
-                          <Snowflake size={10} />×{banked}
-                        </span>
-                      )}
-                      {streak === 0 && banked === 0 && <span style={{ fontSize: 10, color: 'var(--text-3)' }}>No streak yet</span>}
-                    </div>
+                  <HabitPicture emoji={habit.emoji} size={32} />
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 3, marginLeft: 'auto' }}>
+                    {streak > 0 && <span style={{ fontSize: 13, whiteSpace: 'nowrap' }}><StreakFlame size={16} /> {streak}</span>}
+                    {banked > 0 && (
+                      <span style={{ display: 'flex', alignItems: 'center', gap: 1, fontSize: 12, color: 'var(--finance)' }}>
+                        <Snowflake size={11} />×{banked}
+                      </span>
+                    )}
                   </div>
+                  <span style={{ flexBasis: '100%', fontSize: 14, fontWeight: 600, lineHeight: 1.3, overflowWrap: 'anywhere' }}>{habit.name}</span>
                 </div>
               )
             })}

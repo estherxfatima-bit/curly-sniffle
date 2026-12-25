@@ -1430,12 +1430,13 @@ button.business-give:hover { border-color: var(--border-light); background: var(
 .drawn-mood { height: auto; aspect-ratio: 176 / 248; border-radius: 3px; }
 /* On dark cards the inks turn lighter, black becoming cream. The moods are
    whole little prints, so they keep their paper inside the picture. */
-[data-theme="dark"] .drawn:not(.drawn-mood) { filter: invert(1) hue-rotate(180deg) sepia(.12) saturate(1.25) brightness(1.08); }
+[data-theme="dark"] .drawn:not(.drawn-mood, .yellow) { filter: invert(1) hue-rotate(180deg) sepia(.12) saturate(1.25) brightness(1.08); }
 [data-theme="dark"] .drawn-mood { background: #efe5d4; }
 .habit-name { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
 .habit-name, .habit-name > span:last-child { text-decoration: inherit; }
 .habit-name > span:last-child { min-width: 0; white-space: normal; overflow-wrap: anywhere; line-height: 1.25; }
-.mood-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; max-width: 420px; }
+.mood-row .drawn-mood { width: 100% !important; max-width: 52px; }
+.mood-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(46px, 1fr)); gap: 4px; max-width: 420px; }
 .mood-row button { display: grid; gap: 6px; padding: 5px 5px 7px; border: 2px solid transparent; border-radius: 10px; background: none; font-size: 13.5px; color: var(--text-2); transition: transform .15s; }
 .mood-row button:hover { transform: translateY(-2px); }
 .mood-row button[aria-pressed="true"] { border-color: var(--text); font-weight: 600; color: var(--text); }

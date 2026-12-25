@@ -2,7 +2,8 @@ import { MOOD_NAMES, pictureFor } from '../../lib/drawn'
 
 // The stamped drawings used for moods, habits and streaks. A habit still keeps
 // an emoji in the database; this is the picture each one is shown as.
-const Drawn = ({ file, size, alt = '', className = '' }) => <img className={`drawn ${className}`} src={`/drawn/${file}.webp`} alt={alt} width={size} height={size} style={{ width: size, height: size }} draggable="false" />
+const YELLOW = ['pills', 'morning'] // already bright enough for dark cards
+const Drawn = ({ file, size, alt = '', className = '' }) => <img className={`drawn ${YELLOW.includes(file) ? 'yellow' : ''} ${className}`} src={`/drawn/${file}.webp`} alt={alt} width={size} height={size} style={{ width: size, height: size }} draggable="false" />
 
 export function HabitPicture({ emoji, size = 26 }) {
   const file = pictureFor(emoji)
