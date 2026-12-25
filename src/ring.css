@@ -1,0 +1,6 @@
+/* The percentage circle on Goals and the dashboard */
+.gl-ring { flex: none; overflow: visible; }
+.gl-ring circle { fill: none; stroke: var(--bg-3); }
+.gl-ring .on { stroke: var(--k, var(--mo-fill, var(--wellness))); }
+[data-theme="dark"] .gl-ring[style*="--k"] .on { stroke: color-mix(in srgb, var(--k) 58%, #fff); }
+.gl-ring text { fill: var(--text); font-weight: 700; letter-spacing: -.03em; }

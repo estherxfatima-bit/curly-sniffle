@@ -1,8 +1,8 @@
-import { useState, useEffect } from 'react'
-import { Check, CheckCircle, Droplets, Star, Calendar as CalendarIcon, Target, LayoutGrid } from 'lucide-react'
+import { Droplets, Calendar as CalendarIcon } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { supabase } from '../../../lib/supabase'
 import ArcRing from '../../ui/ArcRing'
+import Ring from '../../ui/Ring'
+import { Mark } from '../../weekly/bits'
 import DailyTodos from '../DailyTodos'
 import MoodWidget from '../MoodWidget'
 import CurrentlyReading from '../CurrentlyReading'
@@ -24,7 +24,6 @@ import { StreakFlame, HabitName } from '../../shared/Drawn'
 
 export const CARD_LABELS = {
   quote: 'Daily quote',
-  priority: 'One priority',
   todos: "Today's to-dos",
   habits: 'Habits',
   mood: 'Mood',
@@ -43,7 +42,6 @@ export const CARD_LABELS = {
 
 export const DEFAULT_ORDER = [
   { id: 'quote', size: 'wide' },
-  { id: 'priority', size: 'square' },
   { id: 'todos', size: 'wide' },
   { id: 'habits', size: 'wide' },
   { id: 'mood', size: 'square' },
@@ -58,7 +56,7 @@ const SLIM = ['quote', 'mood', 'water', 'reading', 'quick-add-expense', 'finance
 const HYDRATION_GOAL = 2500
 
 export default function DailyView({
-  habits, weekTasks, periodLoading, hydration, onOpenPanel,
+  habits, weekTasks, hydration, focusMode, onWeekChange, onOpenPanel,
   cardOrder, onReorder, user, today, onDateChange,
   onHydrationAdd,
   financeTotalVariable, financeOverallBudget, onAddExpense,
@@ -67,17 +65,11 @@ export default function DailyView({
 }) {
   const { look } = useLook()
   const isMember = useBusinessSpaces().spaces.length > 0
-  const order = (cardOrder?.length ? cardOrder : DEFAULT_ORDER)
-
-  // Focus mode: narrow the whole dashboard down to just the one priority and
-  // today's to-dos, with everything else a tap away instead of on screen.
-  const [focusMode, setFocusMode] = useState(() => localStorage.getItem('dailyFocusMode') === '1')
-  useEffect(() => { localStorage.setItem('dailyFocusMode', focusMode ? '1' : '0') }, [focusMode])
+  // One priority is part of the to-do card now.
+  const order = (cardOrder?.length ? cardOrder : DEFAULT_ORDER).filter(c => c.id !== 'priority')
+  const groups = groupHabitsByTimeOfDay(habits), habitsDone = habits.filter(h => h.done).length
 
   function openPanel(type, data) { onOpenPanel({ type, data }) }
-
-  // Show any starred task (complete or not) — complete ones render with a checkmark
-  const priorityTask = weekTasks.find(t => t.priority) || null
 
   const CARDS = {
     business: <BusinessCard />,
@@ -95,75 +87,26 @@ export default function DailyView({
       </div>
     ),
 
-    priority: (
-      <div className="card card-career">
-        <div className="flex items-center justify-between mb-3">
-          <p className="mono">One priority</p>
-          <Star size={13} color="var(--career)" />
-        </div>
-        {periodLoading ? (
-          <p style={{ fontSize: 13, color: 'var(--text-3)' }}>Loading…</p>
-        ) : priorityTask ? (
-          <div>
-            <p style={{ fontSize: 14, fontWeight: 500, lineHeight: 1.4, textDecoration: priorityTask.complete ? 'line-through' : 'none', opacity: priorityTask.complete ? 0.6 : 1 }}>
-              {priorityTask.complete && <Check size={13} style={{ display: 'inline', marginRight: 5, color: 'var(--career)' }} />}
-              {priorityTask.specific_task}
-            </p>
-            <p style={{ fontFamily: 'var(--font-mono)', fontSize: 10, color: 'var(--text-3)', marginTop: 6, textTransform: 'uppercase', letterSpacing: '0.07em' }}>{priorityTask.area}</p>
-          </div>
-        ) : (
-          <p style={{ fontSize: 13, color: 'var(--text-3)', fontStyle: 'italic' }}>
-            No starred task yet. <Link to="/weekly" style={{ color: 'var(--career)' }}>Star one →</Link>
-          </p>
-        )}
-      </div>
-    ),
-
     todos: (
       <div className="card">
-        <DailyTodos date={today} onDateChange={onDateChange} />
+        <DailyTodos date={today} weekTasks={weekTasks} onDateChange={onDateChange} onWeekChange={onWeekChange} />
       </div>
     ),
 
     habits: (
-      <div className="card card-personal">
-        <div className="flex items-center justify-between mb-3">
-          <h3>Habits</h3>
-          <p style={{ fontFamily: 'var(--font-mono)', fontSize: 10, color: 'var(--text-3)' }}>
-            {habits.filter(h => h.done).length}/{habits.length} today
-          </p>
-        </div>
-        {habits.length === 0 ? (
-          <p style={{ fontSize: 13, color: 'var(--text-3)', fontStyle: 'italic' }}>
-            No habits. <Link to="/habits" style={{ color: 'var(--personal)' }}>Add some →</Link>
-          </p>
-        ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            {groupHabitsByTimeOfDay(habits).map(group => (
-              <div key={group.key}>
-                <p className="mono" style={{ fontSize: 10, color: 'var(--text-3)', marginBottom: 6 }}>{group.label}</p>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
-                  {group.habits.map(h => (
-                    <div key={h.id} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                      <div
-                        onClick={e => { e.stopPropagation(); onToggleHabit(h) }}
-                        className={`toggle-dot ${h.done ? 'done' : ''}`}
-                        style={{ borderColor: h.done ? 'var(--success)' : 'var(--personal)', cursor: 'pointer' }}
-                      >
-                        {h.done && <Check size={10} color="white" strokeWidth={3} />}
-                      </div>
-                      <span style={{ flex: 1, fontSize: 13, color: h.done ? 'var(--text-3)' : 'var(--text)', textDecoration: h.done ? 'line-through' : 'none' }}>
-                        <HabitName habit={h} />
-                      </span>
-                      {h.done && h.streak >= 3 && <span style={{ fontSize: 12 }}><StreakFlame /> {h.streak}</span>}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
+      <div className="card card-personal"><div className="wk td td-habits">
+        <header>
+          <div><h2>Habits</h2>{habits.length > 0 && <p>{habitsDone} of {habits.length} done</p>}</div>
+          {habits.length > 0 && <Ring pct={Math.round((habitsDone / habits.length) * 100)} size={72} />}
+        </header>
+        {habits.length === 0 && <p className="wk-quiet">No habits yet. <Link to="/habits">Add some</Link></p>}
+        {groups.map(group => <section key={group.key}>
+          {groups.length > 1 && <h3>{group.label}</h3>}
+          <div className="td-tiles">{group.habits.map(h => (
+            <button type="button" key={h.id} data-find={h.id} aria-pressed={h.done} onClick={e => { e.stopPropagation(); onToggleHabit(h) }}><HabitName habit={h} size={34} />{h.done && h.streak >= 3 && <small><StreakFlame /> {h.streak}</small>}<Mark state={h.done ? 'done' : ''} /></button>
+          ))}</div>
+        </section>)}
+      </div></div>
     ),
 
     mood: (
@@ -255,24 +198,8 @@ export default function DailyView({
 
   return (
     <div>
-      <div className="flex items-center justify-end mb-3" onClick={e => e.stopPropagation()}>
-        <button
-          className={`btn btn-sm ${focusMode ? 'btn-career' : 'btn-ghost'}`}
-          style={focusMode ? { color: '#fff' } : {}}
-          onClick={() => setFocusMode(v => !v)}
-          title={focusMode ? 'Show the full dashboard' : 'Narrow down to just one priority and your to-dos'}
-        >
-          {focusMode ? <><LayoutGrid size={13} /> Show everything</> : <><Target size={13} /> Focus mode</>}
-        </button>
-      </div>
-
       {focusMode ? (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 16, maxWidth: 560, margin: '0 auto' }}>
-          <div style={{ cursor: 'pointer' }} onClick={() => openPanel('tasks', { habits, tasks: weekTasks, hydration })}>
-            {CARDS.priority}
-          </div>
-          {CARDS.todos}
-        </div>
+        <div style={{ maxWidth: 680, margin: '0 auto' }}>{CARDS.todos}</div>
       ) : (
         <>
           {editing && (
@@ -280,7 +207,7 @@ export default function DailyView({
               <AddWidgetMenu available={available} onAdd={onAddCard} />
             </div>
           )}
-          <DraggableCardList cardOrder={order} onReorder={onReorder} two={!!look}>
+          <DraggableCardList cardOrder={order} onReorder={onReorder} two={!!look} arranging={editing}>
             {order.map(({ id, size, side = isPins(id) || SLIM.includes(id) }, i) => (
               <SortableCard
                 key={id}
@@ -292,7 +219,7 @@ export default function DailyView({
                 editing={editing}
                 onResize={s => onResize(id, s)}
                 onRemove={() => onRemoveCard(id)}
-                onClick={!id.startsWith('business') && !isPins(id) && id !== 'quote' && id !== 'todos' && id !== 'mood' && id !== 'reading' && id !== 'calendar' && id !== 'finance-snapshot' && id !== 'quick-add-expense' && id !== 'brain-dump' && id !== 'note-tomorrow' ? () => openPanel(id === 'habits' ? 'habits' : id === 'water' ? 'water' : id === 'priority' ? 'tasks' : id, { habits, tasks: weekTasks, hydration }) : undefined}
+                onClick={!id.startsWith('business') && !isPins(id) && id !== 'quote' && id !== 'todos' && id !== 'mood' && id !== 'reading' && id !== 'calendar' && id !== 'finance-snapshot' && id !== 'quick-add-expense' && id !== 'brain-dump' && id !== 'note-tomorrow' ? () => openPanel(id === 'habits' ? 'habits' : id === 'water' ? 'water' : id, { habits, tasks: weekTasks, hydration }) : undefined}
               >
                 {isPins(id) ? <PinterestPicture userId={user.id} id={id} onAnother={another && (() => onAddCard(another, id))} /> : CARDS[id] || null}
               </SortableCard>

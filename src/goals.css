@@ -87,11 +87,6 @@
 .gl-quarter > button span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .gl-quarter > button b { font-weight: 600; font-variant-numeric: tabular-nums; }
 
-.gl-ring { flex: none; overflow: visible; }
-.gl-ring circle { fill: none; stroke: var(--bg-3); }
-.gl-ring .on { stroke: var(--k, var(--mo-fill)); }
-[data-theme="dark"] .gl-ring[style*="--k"] .on { stroke: color-mix(in srgb, var(--k) 58%, #fff); }
-.gl-ring text { fill: var(--text); font-weight: 700; letter-spacing: -.03em; }
 .mo-head .gl-ring circle { stroke: color-mix(in srgb, var(--look-on, var(--text)) 24%, transparent); }
 .mo-head .gl-ring .on { stroke: var(--look-on, var(--text)); }
 .mo-head .gl-ring text { fill: var(--look-on, var(--text)); }

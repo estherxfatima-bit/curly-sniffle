@@ -5,7 +5,8 @@ import { MUST_DO_LIMIT, PRIORITY_LABELS, followsMoney } from '../../lib/constant
 import { amount, dated, inQuarter, milestonesOf, progressOf, spanOf } from '../../lib/goals'
 import { useSave } from '../../hooks/useSave'
 import { Form, Side } from '../money/bits'
-import { Figures, Ring, Step, Tag } from './bits'
+import Ring from '../ui/Ring'
+import { Figures, Step, Tag } from './bits'
 
 const FIELDS = [{ key: 'title', label: 'Milestone', need: true }, { key: 'target_date', label: 'By', type: 'date' }]
 

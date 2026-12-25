@@ -71,8 +71,8 @@ export default function ReflectionModal({ onClose }) {
 
     if (cleanPriorities.length) {
       await supabase.from('daily_todos').insert(
-        cleanPriorities.map(text => ({
-          user_id: user.id, text, date: tomorrow, complete: false, category: 'Personal', pinned: true,
+        cleanPriorities.map((text, i) => ({
+          user_id: user.id, text, date: tomorrow, complete: false, category: 'Personal', pinned: i === 0, priority_level: i === 0 ? null : 'high',
         }))
       )
     }
