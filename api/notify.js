@@ -66,7 +66,9 @@ export default async function handler(req, res) {
     row.title = reply ? `${name} replied${about ? ` about ${String(about).slice(0, 120)}` : ''}` : about ? `${name} nudged you about ${String(about).slice(0, 120)}` : `${name} nudged you`
     row.metadata = { sender_id: me, sender_name: name, about: about ? String(about).slice(0, 200) : null, reply: !!reply }
   }
-  const { error: insertErr } = await supabase
+  // A test is only ever sent to yourself, and isn't kept in the list.
+  if (type === 'test' && to_user_id !== me) return res.status(403).json({ error: 'Tests only go to yourself' })
+  const { error: insertErr } = type === 'test' ? {} : await supabase
     .from('notifications')
     .upsert([row], { onConflict: 'user_id,type,source_id', ignoreDuplicates: type !== 'nudge' })
 

@@ -1411,6 +1411,7 @@ button.business-give:hover { border-color: var(--border-light); background: var(
 .phone-alerts > svg { flex: none; align-self: flex-start; margin-top: 2px; }
 .phone-alerts > div { flex: 1; }
 .phone-alerts p { margin-top: 2px; font-size: 14px; line-height: 1.4; }
+.phone-buttons { display: grid; gap: 6px; flex: none; }
 .phone-alerts ol { margin: 6px 0 0 18px; line-height: 1.7; }
 .phone-alerts ol svg { vertical-align: -2px; }
 .card .phone-alerts { margin: 0; padding: 0; }
