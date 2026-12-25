@@ -16,7 +16,7 @@ export default function AlertPopup() {
   const [writing, setWriting] = useState(null)
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
-  const [sent, setSent] = useState('') // who your last reply went to, so the next alert isn't mistaken for the same one
+  const [sent, setSent] = useState('') // who your last reply went to
   useEffect(() => {
     if (!sent) return
     const t = setTimeout(() => setSent(''), 6000)
@@ -25,6 +25,12 @@ export default function AlertPopup() {
   // New requests already have their own box at the top of the dashboard.
   const asksHere = pathname === '/' ? popping.filter(n => !(n.type === 'business_task' && (n.link === '/' || n.link === '/?find=requests'))) : popping
   const n = asksHere[0]
+  // How many there are in this run, so each one can say "2 of 3".
+  const [seen, setSeen] = useState([])
+  const waiting = asksHere.map(a => a.id).filter(id => !seen.includes(id))
+  if (!n && seen.length) setSeen([])
+  else if (waiting.length) setSeen([...seen, ...waiting])
+  const total = seen.length
   if (panel) return null
   if (!n) return sent ? <p className="alert-sent" role="status">Sent to {sent}</p> : null
 
@@ -43,8 +49,8 @@ export default function AlertPopup() {
   const go = () => act(async () => { await read([n.id]); navigate(n.link) })
   return (
     <section className="alert-popup" role="alertdialog" aria-label={n.title}>
-      {sent && <p className="alert-next" role="status">Your reply went to {sent}. This is a different one.</p>}
-      <header><h2>{n.title}</h2><small>{formatDistanceToNow(new Date(n.created_at), { addSuffix: true })}{asksHere.length > 1 && `, ${asksHere.length - 1} more waiting`}</small></header>
+      {total > 1 && <p className="alert-next">Notification {total - asksHere.length + 1} of {total}{sent && <span role="status">Sent to {sent}</span>}</p>}
+      <header><h2>{n.title}</h2><small>{formatDistanceToNow(new Date(n.created_at), { addSuffix: true })}</small></header>
       {replied && <YouSaid key={n.id} alert={n} />}
       {n.body && <p>{n.body}</p>}
       {typing ? (

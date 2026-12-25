@@ -11,7 +11,7 @@ import { buildMorningBriefing } from './morningBriefing.js'
 import { VARIABLE_CATS } from './smsRouter.js'
 import { runBusinessMorning } from './businessMorning.js'
 import { runNudgeReminder } from './nudges.js'
-import { runTodoMorning, runWeekPlan, switchedOff } from './dayAlerts.js'
+import { runDayMorning, runEvening, runWeekPlan, switchedOff } from './dayAlerts.js'
 
 const RETENTION_DAYS = 30
 const REFLECTION_MESSAGE = 'How did today go? Take 2 mins to reflect.'
@@ -226,11 +226,12 @@ async function buildWeeklyBudgetMessage(userId, { monthYear, weekStart, today })
 }
 
 export const CRON_JOBS = {
+  evening: async () => ({ status: 200, body: await runEvening() }),
   // The phone alerts share this slot and must never stop the text briefing.
   'morning-briefing': async () => {
     const business = await runBusinessMorning().catch(e => ({ sent: 0, error: e.message }))
     const nudges = await runNudgeReminder().catch(e => ({ sent: 0, error: e.message }))
-    const todos = await runTodoMorning().catch(e => ({ sent: 0, error: e.message }))
+    const todos = await runDayMorning().catch(e => ({ sent: 0, error: e.message }))
     const { status, body } = await runMorningBriefing()
     return { status, body: { ...body, business, nudges, todos } }
   },

@@ -1449,5 +1449,5 @@ button.business-give:hover { border-color: var(--border-light); background: var(
 .find-gone { position: fixed; bottom: 96px; left: 50%; z-index: 1080; width: max-content; max-width: calc(100vw - 32px); padding: 14px 20px; transform: translateX(-50%); border-radius: var(--radius); background: var(--text); color: var(--bg); font-size: 16px; }
 .you-said { display: block; margin-top: 12px; padding-left: 12px; border-left: 3px solid var(--border-2, var(--border)); font-size: 15px; line-height: 1.4; color: var(--text-2); overflow-wrap: anywhere; }
 .you-said b { font-weight: 600; }
-.alert-popup > .alert-next { margin: 0 0 14px; padding-bottom: 12px; border-bottom: 1px solid var(--border); font-size: 15px; color: var(--text-2); }
+.alert-popup > .alert-next { display: flex; justify-content: space-between; gap: 12px;  margin: 0 0 14px; padding-bottom: 12px; border-bottom: 1px solid var(--border); font-size: 15px; color: var(--text-2); }
 .alert-sent { position: fixed; top: calc(16px + env(safe-area-inset-top)); left: 50%; z-index: 1090; padding: 12px 20px; transform: translateX(-50%); border-radius: var(--radius); background: var(--text); color: var(--bg); font-size: 16px; }

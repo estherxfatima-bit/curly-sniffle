@@ -6,7 +6,7 @@ const PEOPLE = ['nudge', 'task_assigned', 'business_task', 'business_comment']
 export const isPerson = n => PEOPLE.includes(n.type)
 
 export const REMINDERS = {
-  todo_morning: 'To-dos each morning', week_plan: 'Plan your week, Sundays', business_morning: 'Business due today', reflection: 'Daily reflection', plan_tomorrow: 'Plan tomorrow', hydration_reminder: 'Hydration',
+  todo_morning: 'Morning: your to-dos', habits_morning: 'Morning: your habits', evening_check: "Evening: what's still to do", week_list: 'Weekly list, Wednesdays and Fridays', week_plan: 'Plan your week, Sundays', business_morning: 'Business due today', reflection: 'Daily reflection', plan_tomorrow: 'Plan tomorrow', hydration_reminder: 'Hydration',
   streak_warning: 'Habit streaks', routine_reminder: 'Routines', goal_stalled: 'Stuck goals', review_reminder: 'Weekly review',
 }
 export const isReminder = n => n.type in REMINDERS
