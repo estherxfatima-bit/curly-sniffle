@@ -1,9 +1,11 @@
-import { useState, useEffect, useRef } from 'react'
+import { createContext, createElement, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { format, startOfWeek, addDays } from 'date-fns'
 import { supabase } from '../lib/supabase'
 import { simulateHabit } from '../lib/habitUtils'
 import { stalledDays, getQuarterFromDate } from '../lib/constants'
+import { isPerson, isReminder } from '../lib/alerts'
 import { useAuth } from './useAuth'
+import { useStored } from './useStored'
 
 // Always compare against UK clock so notifications fire at the right local time
 // regardless of where the user's device is set.
@@ -60,20 +62,6 @@ async function generateNudgeNotifications(user) {
     }
   })
   await supabase.from('notifications').upsert(rows, { onConflict: 'user_id,type,source_id', ignoreDuplicates: true })
-}
-
-async function generateMorningReminder(user) {
-  const h = ukHour()
-  if (h < 6 || h >= 12) return
-  const todayStr = format(new Date(), 'yyyy-MM-dd')
-  await supabase.from('notifications').upsert([{
-    user_id: user.id,
-    type: 'morning_reminder',
-    title: 'Good morning — ready to plan your day?',
-    body: 'Check your daily to-dos and set your priorities for today.',
-    link: '/',
-    source_id: `${todayStr}:morning`,
-  }], { onConflict: 'user_id,type,source_id', ignoreDuplicates: true })
 }
 
 async function generateReflectionReminder(user) {
@@ -143,52 +131,6 @@ async function generatePlanTomorrowReminder(user) {
     link: '/',
     source_id: `${tomorrowStr}:plan`,
   }], { onConflict: 'user_id,type,source_id', ignoreDuplicates: true })
-}
-
-async function generatePartnerNudgePrompts(user) {
-  // If a partner has no weekly tasks and no daily todos, prompt the user to nudge them.
-  const { data: partnerRows } = await supabase
-    .from('accountability_partners')
-    .select('partner_id')
-    .eq('user_id', user.id)
-    .eq('status', 'accepted')
-  if (!partnerRows?.length) return
-
-  const now = new Date()
-  const weekStartStr = format(startOfWeek(now, { weekStartsOn: 1 }), 'yyyy-MM-dd')
-  const todayStr = format(now, 'yyyy-MM-dd')
-
-  const rows = []
-  for (const row of partnerRows) {
-    const pid = row.partner_id
-    const [taskRes, todoRes, profileRes] = await Promise.all([
-      supabase.from('weekly_tasks').select('id').eq('user_id', pid).eq('week_start', weekStartStr).limit(1),
-      supabase.from('daily_todos').select('id').eq('user_id', pid).eq('date', todayStr).eq('archived', false).limit(1),
-      supabase.from('profiles').select('display_name, email').eq('id', pid).maybeSingle(),
-    ])
-    const hasWeekTasks = !!(taskRes.data?.length)
-    const hasTodayTodos = !!(todoRes.data?.length)
-    if (hasWeekTasks && hasTodayTodos) continue
-
-    const name = profileRes.data?.display_name || profileRes.data?.email?.split('@')[0] || 'Your partner'
-    const missing = !hasWeekTasks && !hasTodayTodos
-      ? 'no weekly plan or daily to-dos'
-      : !hasWeekTasks
-        ? 'no weekly plan yet'
-        : 'nothing planned for today'
-
-    rows.push({
-      user_id: user.id,
-      type: 'partner_nudge_prompt',
-      title: `${name} has ${missing}`,
-      body: 'Send them a nudge to get going.',
-      link: `/partners/${pid}/compare`,
-      source_id: `${pid}:${weekStartStr}:empty`,
-    })
-  }
-  if (rows.length) {
-    await supabase.from('notifications').upsert(rows, { onConflict: 'user_id,type,source_id', ignoreDuplicates: true })
-  }
 }
 
 async function generateStreakWarnings(user) {
@@ -321,69 +263,77 @@ async function generateStallAlerts(user) {
   }
 }
 
-export function useNotifications() {
+// Reminders people can switch off, by the kind of alert each one makes.
+const MAKERS = {
+  reflection: generateReflectionReminder, review_reminder: generateReviewReminder, plan_tomorrow: generatePlanTomorrowReminder,
+  streak_warning: generateStreakWarnings, routine_reminder: generateRoutineReminders, hydration_reminder: generateHydrationReminder, goal_stalled: generateStallAlerts,
+}
+const EVERY = 45 * 1000
+const LATER = 3 * 60 * 60 * 1000
+const POP_FOR = 7 * 24 * 60 * 60 * 1000 // older alerts stay in the list and don't pop up
+function showCount(count) {
+  document.title = count ? `(${count}) Life OS` : 'Life OS'
+  if (count) navigator.setAppBadge?.(count).catch(() => {})
+  else navigator.clearAppBadge?.().catch(() => {})
+}
+function putOff(later, id) {
+  const now = Date.now()
+  return { ...Object.fromEntries(Object.entries(later || {}).filter(([, until]) => until > now)), [id]: now + LATER }
+}
+const Alerts = createContext(null)
+export const useNotifications = () => useContext(Alerts)
+
+export function NotificationsProvider({ children }) {
   const { user } = useAuth()
-  const [notifications, setNotifications] = useState([])
-  const [loading, setLoading] = useState(true)
-  const generatedRef = useRef(false)
+  const [list, setList] = useState([])
+  const [panel, setPanel] = useState(false)
+  const [now, setNow] = useState(() => Date.now())
+  const choices = useStored(user.id, 'alerts')
+  const kept = choices.value?.[0] || { muted: [], later: {} }
+  const made = useRef(false)
 
-  async function load(u) {
-    setLoading(true)
-    const { data } = await supabase.from('notifications').select('*').eq('user_id', u.id).order('created_at', { ascending: false }).limit(30)
-    setNotifications(data || [])
-    setLoading(false)
-  }
+  const load = useCallback(async () => {
+    const { data, error } = await supabase.from('notifications').select('*').eq('user_id', user.id).order('created_at', { ascending: false }).limit(80)
+    if (!error) { setList(data); setNow(Date.now()) }
+  }, [user.id])
 
+  // Make today's reminders once, leaving out the ones switched off.
+  const ready = choices.value !== undefined || choices.failed
   useEffect(() => {
-    if (!user) return
-    ;(async () => {
-      if (!generatedRef.current) {
-        generatedRef.current = true
-        await Promise.all([
-          generateNudgeNotifications(user),
-          generateMorningReminder(user),
-          generateReflectionReminder(user),
-          generateReviewReminder(user),
-          generatePlanTomorrowReminder(user),
-          generatePartnerNudgePrompts(user),
-          generateStreakWarnings(user),
-          generateRoutineReminders(user),
-          generateHydrationReminder(user),
-          generateStallAlerts(user),
-        ])
-      }
-      await load(user)
-    })()
+    if (!ready || made.current) return
+    made.current = true
+    const off = kept.muted
+    Promise.allSettled([generateNudgeNotifications(user), ...Object.entries(MAKERS).filter(([type]) => !off.includes(type)).map(([, make]) => make(user))]).then(load)
+  }, [ready, user, load, kept.muted])
 
-    // Realtime: when a partner sends a nudge (comment where partner_id = me),
-    // regenerate nudge notifications and reload so the bell dot appears instantly.
-    const channel = supabase
-      .channel(`nudges:${user.id}`)
-      .on(
-        'postgres_changes',
-        { event: 'INSERT', schema: 'public', table: 'comments', filter: `partner_id=eq.${user.id}` },
-        async () => {
-          await generateNudgeNotifications(user)
-          await load(user)
-        },
-      )
-      .subscribe()
+  // Look again often, when the app comes back into view, and when a phone alert lands.
+  useEffect(() => {
+    const look = () => { if (document.visibilityState === 'visible') load() }
+    const landed = e => { if (e.data?.type === 'alerts') load() }
+    look()
+    const timer = setInterval(look, EVERY)
+    document.addEventListener('visibilitychange', look)
+    navigator.serviceWorker?.addEventListener('message', landed)
+    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', look); navigator.serviceWorker?.removeEventListener('message', landed) }
+  }, [load])
 
-    return () => { supabase.removeChannel(channel) }
-  }, [user])
+  const people = list.filter(isPerson)
+  const today = new Date(now).toDateString()
+  const reminders = list.filter(n => isReminder(n) && !n.read && !kept.muted.includes(n.type) && new Date(n.created_at).toDateString() === today)
+  const waiting = people.filter(n => !n.read)
+  const popping = waiting.filter(n => now - new Date(n.created_at) < POP_FOR && !((kept.later?.[n.id] || 0) > now)).reverse()
+  const count = waiting.length
 
-  async function markRead(id) {
-    await supabase.from('notifications').update({ read: true }).eq('id', id)
-    setNotifications(prev => prev.map(n => n.id === id ? { ...n, read: true } : n))
-  }
+  useEffect(() => { showCount(count) }, [count])
 
-  async function markAllRead() {
-    if (!user) return
-    await supabase.from('notifications').update({ read: true }).eq('user_id', user.id).eq('read', false)
-    setNotifications(prev => prev.map(n => ({ ...n, read: true })))
-  }
+  const read = useCallback(async ids => {
+    if (!ids.length) return
+    const { error } = await supabase.from('notifications').update({ read: true }).in('id', ids)
+    if (error) throw new Error("That didn't save. Check your connection and try again.")
+    setList(l => l.map(n => ids.includes(n.id) ? { ...n, read: true } : n))
+  }, [])
+  const later = id => choices.save([{ ...kept, id: 'alerts', later: putOff(kept.later, id) }])
+  const mute = (type, off) => choices.save([{ ...kept, id: 'alerts', muted: off ? [...kept.muted, type] : kept.muted.filter(t => t !== type) }])
 
-  const unreadCount = notifications.filter(n => !n.read).length
-
-  return { notifications, unreadCount, loading, markRead, markAllRead }
+  return createElement(Alerts.Provider, { value: { people, reminders, popping, count, muted: kept.muted, canChoose: choices.value !== undefined, panel, setPanel, read, later, mute, load } }, children)
 }

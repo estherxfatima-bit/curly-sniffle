@@ -2,47 +2,9 @@ import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../hooks/useAuth'
-import { Users, Copy, UserPlus, MessageSquare, BarChart2, Send, ChevronDown, ChevronRight, ClipboardList, Check, Trash2, Plus } from 'lucide-react'
+import { Users, Copy, UserPlus, BarChart2, ChevronDown, ChevronRight, ClipboardList, Check, Trash2, Plus } from 'lucide-react'
+import Nudge from '../components/shared/Nudge'
 import TaskExpansion from '../components/weekly/TaskExpansion'
-
-function NudgeInline({ partnerId, taskId = null, onSent, label = 'Nudge' }) {
-  const { user } = useAuth()
-  const [open, setOpen] = useState(false)
-  const [text, setText] = useState('')
-  const [sending, setSending] = useState(false)
-
-  async function send() {
-    if (!text.trim()) return
-    setSending(true)
-    await supabase.from('comments').insert({ user_id: user.id, task_id: taskId, partner_id: partnerId, content: text.trim() })
-    setText('')
-    setOpen(false)
-    setSending(false)
-    onSent?.()
-  }
-
-  if (!open) {
-    return (
-      <button className="btn btn-ghost btn-xs" onClick={() => setOpen(true)} title="Send a nudge to your partner" style={{ fontSize: 11 }}>
-        <MessageSquare size={11} /> {label}
-      </button>
-    )
-  }
-  return (
-    <div className="flex items-center gap-1" style={{ marginTop: 4 }}>
-      <input
-        autoFocus
-        value={text}
-        onChange={e => setText(e.target.value)}
-        onKeyDown={e => { if (e.key === 'Enter') send(); if (e.key === 'Escape') setOpen(false) }}
-        placeholder="Write a nudge…"
-        style={{ fontSize: 12, flex: 1, padding: '3px 8px' }}
-      />
-      <button className="btn btn-xs btn-career" style={{ color: '#fff' }} onClick={send} disabled={sending} title="Send nudge"><Send size={11} /></button>
-      <button className="btn btn-xs btn-ghost" onClick={() => setOpen(false)} title="Cancel">✕</button>
-    </div>
-  )
-}
 
 function AssignmentRow({ a, isMine, onToggle, onDelete, onAccept, onDecline }) {
   const [decliningOpen, setDecliningOpen] = useState(false)
@@ -412,7 +374,7 @@ const [assignments, setAssignments] = useState([]) // all partner_assignments in
                 <div style={{ marginBottom: 12 }}>
                   <div className="flex items-center gap-2 mb-2">
                     <p className="mono" style={{ fontSize: 10, flex: 1 }}>This week's tasks</p>
-<NudgeInline partnerId={p.partner_id} label="Nudge on weekly plan" />
+<Nudge to={p.partner_id} name={partnerName} about="your weekly plan" link="/weekly" label="Nudge about this week" />
                   </div>
                   {tasks.length === 0 ? (
                     <p style={{ fontSize: 12, color: 'var(--text-3)', fontStyle: 'italic' }}>Nothing planned this week.</p>
@@ -431,7 +393,7 @@ const [assignments, setAssignments] = useState([]) // all partner_assignments in
                           </span>
                           {task.complete
                             ? <span className="badge badge-success" style={{ fontSize: 9 }}>Done</span>
-                            : <NudgeInline partnerId={p.partner_id} taskId={task.id} label="Nudge" />
+                            : <Nudge to={p.partner_id} name={partnerName} about={task.specific_task} taskId={task.id} link="/weekly" />
                           }
                           {isExpanded ? <ChevronDown size={13} color="var(--text-3)" /> : <ChevronRight size={13} color="var(--text-3)" />}
                         </div>
@@ -472,7 +434,7 @@ const [assignments, setAssignments] = useState([]) // all partner_assignments in
                 <div style={{ marginBottom: 16 }}>
                   <div className="flex items-center gap-2 mb-2">
                     <p className="mono" style={{ fontSize: 10, flex: 1 }}>Today's to-dos</p>
-                    <NudgeInline partnerId={p.partner_id} label="Nudge on today" />
+                    <Nudge to={p.partner_id} name={partnerName} about="today" link="/" label="Nudge about today" />
                   </div>
                   {todos.length === 0 ? (
                     <p style={{ fontSize: 12, color: 'var(--text-3)', fontStyle: 'italic' }}>Nothing planned for today.</p>
@@ -484,7 +446,7 @@ const [assignments, setAssignments] = useState([]) // all partner_assignments in
                           <span style={{ fontSize: 13, textDecoration: todo.complete ? 'line-through' : 'none', color: todo.complete ? 'var(--text-3)' : 'var(--text)', flex: 1 }}>
                             {todo.text}
                           </span>
-                          {!todo.complete && <NudgeInline partnerId={p.partner_id} label="Nudge" />}
+                          {!todo.complete && <Nudge to={p.partner_id} name={partnerName} about={todo.text} link="/" />}
                         </div>
                       </div>
                     ))

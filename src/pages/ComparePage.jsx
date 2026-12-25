@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { format, startOfWeek, addWeeks, addDays, startOfMonth } from 'date-fns'
-import { ArrowLeft, MessageSquare, Send, Flame, Target, CheckSquare, ListTodo, ChevronLeft, ChevronRight, BarChart2, Layers } from 'lucide-react'
+import Nudge from '../components/shared/Nudge'
+import { ArrowLeft, Flame, Target, CheckSquare, ListTodo, ChevronLeft, ChevronRight, BarChart2, Layers } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../hooks/useAuth'
 import ArcRing from '../components/ui/ArcRing'
@@ -35,50 +36,6 @@ function momentumScore(habits, habitLogs, weekTasks, moodLogs) {
   const moodScore = moodAvg ? (moodAvg / 5) * 20 : 0
 
   return Math.round(habitScore + taskScore + moodScore)
-}
-
-function NudgeButton({ onSend, label = 'Nudge' }) {
-  const [open, setOpen] = useState(false)
-  const [text, setText] = useState('')
-  const [sending, setSending] = useState(false)
-
-  async function send() {
-    if (!text.trim()) return
-    setSending(true)
-    await onSend(text.trim())
-    setText('')
-    setOpen(false)
-    setSending(false)
-  }
-
-  if (!open) {
-    return (
-      <button
-        className="btn btn-ghost btn-xs"
-        onClick={() => setOpen(true)}
-        title="Send a nudge to your partner"
-        style={{ fontSize: 10, padding: '2px 6px' }}
-      >
-        <MessageSquare size={11} /> {label}
-      </button>
-    )
-  }
-  return (
-    <div className="flex items-center gap-1" style={{ marginTop: 4 }}>
-      <input
-        autoFocus
-        value={text}
-        onChange={e => setText(e.target.value)}
-        onKeyDown={e => { if (e.key === 'Enter') send(); if (e.key === 'Escape') setOpen(false) }}
-        placeholder="Write a nudge…"
-        style={{ fontSize: 11, flex: 1, padding: '3px 6px' }}
-      />
-      <button className="btn btn-xs btn-career" style={{ color: '#fff' }} onClick={send} disabled={sending} title="Send nudge">
-        <Send size={11} />
-      </button>
-      <button className="btn btn-xs btn-ghost" onClick={() => setOpen(false)} title="Cancel">✕</button>
-    </div>
-  )
 }
 
 function MiniNav({ label, onPrev, onNext, onToday, isCurrent }) {
@@ -180,7 +137,7 @@ function TaskDetailModal({ tasks, goals, name, onClose }) {
 }
 
 function CompareColumn({
-  name, data, onNudge, isSelf, onViewAllTasks,
+  name, data, partnerId, isSelf, onViewAllTasks,
   weekStart, onWeekShift, onWeekToday, isCurrentWeek,
   todoDate, onTodoShift, onTodoToday, isCurrentTodoDate,
   goalQuarter, goalYear, onGoalPeriodShift, onGoalPeriodToday, isCurrentGoalPeriod,
@@ -238,7 +195,7 @@ function CompareColumn({
                   </span>
                   {t.complete && <span className="badge badge-success" style={{ fontSize: 9 }}>✓</span>}
                 </div>
-                {!isSelf && <NudgeButton onSend={msg => onNudge(msg, t.id)} />}
+                {!isSelf && !t.complete && <Nudge to={partnerId} name={name} about={t.specific_task} taskId={t.id} link="/weekly" />}
               </div>
             ))}
           </div>
@@ -266,7 +223,7 @@ function CompareColumn({
                     {t.text}
                   </span>
                 </div>
-                {!isSelf && <NudgeButton onSend={msg => onNudge(msg, null)} label="Nudge on to-do" />}
+                {!isSelf && !t.complete && <Nudge to={partnerId} name={name} about={t.text} link="/" />}
               </div>
             ))}
           </div>
@@ -299,7 +256,7 @@ function CompareColumn({
                     parentGoal={goals.find(p => p.id === g.parent_goal_id)}
                     readOnly
                   />
-                  {!isSelf && <NudgeButton onSend={msg => onNudge(msg, null)} label="Nudge on goal" />}
+                  {!isSelf && <Nudge to={partnerId} name={name} about={g.primary_goal} link="/goals" />}
                 </div>
               )
             })}
@@ -329,7 +286,7 @@ function CompareColumn({
                       <p style={{ fontSize: 10, color: 'var(--text-3)', fontFamily: 'var(--font-mono)' }}>{streak} day streak</p>
                     </div>
                   </div>
-                  {!isSelf && <NudgeButton onSend={msg => onNudge(msg, null)} label="Nudge on habit" />}
+                  {!isSelf && <Nudge to={partnerId} name={name} about={h.name} link="/habits" />}
                 </div>
               )
             })}
@@ -346,7 +303,7 @@ function financeHealthLabel(expenseCount) {
   return { label: 'Actively logging', color: '#22c55e', dot: '●' }
 }
 
-function SimplePersonCard({ name, isSelf, data, onNudge }) {
+function SimplePersonCard({ name, isSelf, data, partnerId }) {
   if (!data) return null
   const { goals, weekTasks, habits, habitLogs, moodLogs, milestones, milestoneTasks, expenseCount, budgetAdherence } = data
   const momentum = momentumScore(habits, habitLogs, weekTasks, moodLogs)
@@ -392,7 +349,7 @@ function SimplePersonCard({ name, isSelf, data, onNudge }) {
             <p style={{ fontSize: 14, fontWeight: 700 }}>{name}</p>
             <p style={{ fontSize: 10, color: 'var(--text-3)', fontFamily: 'var(--font-mono)' }}>{isSelf ? 'You' : 'Partner'}</p>
           </div>
-          {!isSelf && <NudgeButton onSend={onNudge} />}
+          {!isSelf && <Nudge to={partnerId} name={name} />}
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 12 }}>
@@ -446,7 +403,6 @@ export default function ComparePage() {
   const [partnerData, setPartnerData] = useState(null)
   const [partnerName, setPartnerName] = useState('Partner')
   const [loading, setLoading] = useState(true)
-  const [nudgeSent, setNudgeSent] = useState(false)
   const [view, setView] = useState('simple') // 'simple' | 'deep'
   const [mobileTab, setMobileTab] = useState('partner') // 'self' | 'partner'
   const [taskDetailModal, setTaskDetailModal] = useState(null) // { tasks, goals, name }
@@ -530,17 +486,6 @@ export default function ComparePage() {
     if (user && partnerId) loadAll() // eslint-disable-line react-hooks/set-state-in-effect
   }, [user, partnerId, weekStartStr, todoDateStr]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  async function sendNudge(content, taskId) {
-    await supabase.from('comments').insert({
-      user_id: user.id,
-      task_id: taskId || null,
-      partner_id: partnerId,
-      content,
-    })
-    setNudgeSent(true)
-    setTimeout(() => setNudgeSent(false), 2000)
-  }
-
   const sharedColProps = {
     weekStart: weekStartStr, onWeekShift: shiftWeek, onWeekToday: () => setWeekRef(new Date()), isCurrentWeek,
     todoDate: todoDateStr, onTodoShift: shiftTodoDate, onTodoToday: () => setTodoDate(new Date()), isCurrentTodoDate,
@@ -577,9 +522,6 @@ export default function ComparePage() {
             </button>
           </div>
         </div>
-        {nudgeSent && (
-          <span style={{ fontSize: 11, color: 'var(--success)', fontFamily: 'var(--font-mono)' }}>Nudge sent!</span>
-        )}
       </div>
 
       {loading ? (
@@ -593,10 +535,10 @@ export default function ComparePage() {
           </div>
           <div style={{ display: 'flex', gap: 16, alignItems: 'flex-start' }}>
             <div style={{ flex: 1, minWidth: 0, display: mobileTab === 'self' ? 'block' : 'none' }} className="compare-col-self">
-              <SimplePersonCard name="You" isSelf data={selfData} onNudge={() => {}} />
+              <SimplePersonCard name="You" isSelf data={selfData} />
             </div>
             <div style={{ flex: 1, minWidth: 0, display: mobileTab === 'partner' ? 'block' : 'none' }} className="compare-col-partner">
-              <SimplePersonCard name={partnerName} isSelf={false} data={partnerData} onNudge={msg => sendNudge(msg, null)} />
+              <SimplePersonCard name={partnerName} isSelf={false} data={partnerData} partnerId={partnerId} />
             </div>
           </div>
           <style>{`@media (min-width: 640px) { .compare-col-self, .compare-col-partner { display: block !important; } }`}</style>
@@ -610,10 +552,10 @@ export default function ComparePage() {
           </div>
           <div style={{ display: 'flex', gap: 16, alignItems: 'flex-start' }}>
             <div style={{ flex: 1, minWidth: 0, display: mobileTab === 'self' ? 'flex' : 'none', flexDirection: 'column', gap: 16 }} className="compare-col-self">
-              <CompareColumn name="You" data={selfData} onNudge={() => {}} isSelf={true} onViewAllTasks={() => {}} {...sharedColProps} />
+              <CompareColumn name="You" data={selfData} isSelf={true} onViewAllTasks={() => {}} {...sharedColProps} />
             </div>
             <div style={{ flex: 1, minWidth: 0, display: mobileTab === 'partner' ? 'flex' : 'none', flexDirection: 'column', gap: 16 }} className="compare-col-partner">
-              <CompareColumn name={partnerName} data={partnerData} onNudge={sendNudge} isSelf={false} onViewAllTasks={(tasks, goals, name) => setTaskDetailModal({ tasks, goals, name })} {...sharedColProps} />
+              <CompareColumn name={partnerName} data={partnerData} partnerId={partnerId} isSelf={false} onViewAllTasks={(tasks, goals, name) => setTaskDetailModal({ tasks, goals, name })} {...sharedColProps} />
             </div>
           </div>
           <style>{`@media (min-width: 640px) { .compare-col-self, .compare-col-partner { display: flex !important; } }`}</style>
