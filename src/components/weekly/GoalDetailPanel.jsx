@@ -1,5 +1,5 @@
 import { createPortal } from 'react-dom'
-import { X, ChevronRight, ChevronDown, Check, Circle } from 'lucide-react'
+import { X, Check, Circle } from 'lucide-react'
 import { AREA_COLORS } from '../../lib/constants'
 import ArcRing from '../ui/ArcRing'
 

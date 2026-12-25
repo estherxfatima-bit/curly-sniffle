@@ -100,7 +100,7 @@ export async function dayOf(id, today) {
   if (failed) throw new Error(failed.error.message)
   const [todos, week, habits, logs] = results.map(r => r.data || [])
   const live = week.filter(t => !t.dismissed && !t.archived)
-  return { todos, planned: live.length, week: live.filter(t => !t.complete), habits: habitsLeft(habits, logs, today) }
+  return { todos, planned: live.length, finished: live.filter(t => t.complete).length, week: live.filter(t => !t.complete && !t.outcome), habits: habitsLeft(habits, logs, today) }
 }
 
 export const runDayMorning = (today = londonDay()) => each('morning', async (id, off) => {
@@ -114,7 +114,7 @@ export const runEvening = (today = londonDay()) => each('evening', async (id, of
   const day = await dayOf(id, today), left = eveningText(day, today)
   let sent = left && !off.includes('evening_check') ? await send(id, 'evening_check', today, left) : 0
   if ([2, 4].includes(weekday(today)) && !off.includes('week_list')) {
-    if (day.week.length) sent += await send(id, 'week_list', today, { title: `${day.week.length} left on your weekly list`, body: `${some(day.week, t => t.specific_task)}\n${day.planned - day.week.length} of ${day.planned} done.`, link: '/weekly' })
+    if (day.week.length) sent += await send(id, 'week_list', today, { title: `${day.week.length} left on your weekly list`, body: `${some(day.week, t => t.specific_task)}\n${day.finished} of ${day.planned} done.`, link: '/weekly' })
     else if (!day.planned && weekday(today) === 2) sent += await send(id, 'week_list', today, { title: 'Your weekly list is empty', body: "It's Wednesday. What still needs to happen this week?", link: `/?nudge=week_list:${today}` })
   }
   return sent
@@ -123,10 +123,11 @@ export const runEvening = (today = londonDay()) => each('evening', async (id, of
 export const runWeekPlan = (today = londonDay()) => each('week_plan', async (id, off) => {
   if (off.includes('week_plan')) return 0
   const monday = plus(today, -weekday(today))
-  const { data, error } = await supabaseAdmin.from('weekly_tasks').select('complete, week_start').eq('user_id', id).in('week_start', [monday, plus(monday, 7)])
+  const { data, error } = await supabaseAdmin.from('weekly_tasks').select('*').eq('user_id', id).in('week_start', [monday, plus(monday, 7)])
   if (error) throw new Error(error.message)
-  const mine = data || [], done = mine.filter(t => t.week_start === monday && t.complete).length, open = mine.filter(t => t.week_start === monday && !t.complete).length
+  const mine = (data || []).filter(t => !t.archived && !t.dismissed), done = mine.filter(t => t.week_start === monday && t.complete).length, open = mine.filter(t => t.week_start === monday && !t.complete).length
+  const unsaid = mine.filter(t => t.week_start === monday && !t.complete && !t.outcome).length
   const next = mine.filter(t => t.week_start !== monday).length
-  const lines = [done || open ? `This week: ${done} finished, ${open} left.` : null, next ? `Next week has ${next} planned so far.` : 'Nothing planned for next week yet.']
-  return send(id, 'week_plan', today, { title: 'Plan your week', body: lines.filter(Boolean).join('\n'), link: next ? '/weekly' : `/?nudge=week_plan:${today}` })
+  const lines = [done || open ? `This week: ${done} finished, ${open} not finished.` : null, unsaid ? `${unsaid === 1 ? 'One still needs' : `${unsaid} still need`} an answer: how did it go?` : null, next ? `Next week has ${next} planned so far.` : 'Nothing planned for next week yet.']
+  return send(id, 'week_plan', today, { title: unsaid ? 'Look back on your week' : 'Plan your week', body: lines.filter(Boolean).join('\n'), link: unsaid ? '/weekly?review=1' : next ? '/weekly' : `/?nudge=week_plan:${today}` })
 })

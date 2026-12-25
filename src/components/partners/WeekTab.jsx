@@ -59,7 +59,7 @@ export function Lists({ people, name, partner, tick }) {
           <div key={person.id}>
             <p className="pt-name">{them ? name : 'You'}{list.length ? `, ${done} of ${list.length} done` : ''}</p>
             {!list.length && <p className="pt-quiet">{them ? `${name} hasn't made a list this week.` : <>You haven't made a list this week. <Link to="/weekly">Make one</Link></>}</p>}
-            {list.map(t => <Line key={t.id} id={t.id} done={t.complete} note={t.notes} onTick={them ? null : () => tick('weekly_tasks', t)} nudge={them ? { to: partner, name, about: t.specific_task, taskId: t.id, link: findLink('/weekly', t.id) } : null}>{t.specific_task}</Line>)}
+            {list.map(t => <Line key={t.id} id={t.id} done={t.complete} note={t.notes} state={t.complete ? '' : { partly: 'Partly', not_done: 'Not done' }[t.outcome]} onTick={them ? null : () => tick('weekly_tasks', t)} nudge={them ? { to: partner, name, about: t.specific_task, taskId: t.id, link: findLink('/weekly', t.id) } : null}>{t.specific_task}</Line>)}
           </div>
         )
       })}</Two>

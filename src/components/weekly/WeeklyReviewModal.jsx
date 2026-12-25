@@ -7,7 +7,7 @@ import useLockBodyScroll from '../../hooks/useLockBodyScroll'
 import { getQuarterYear } from '../../lib/constants'
 import { X } from 'lucide-react'
 
-export default function WeeklyReviewModal({ weekStart, incompleteTasks, onClose, onComplete }) {
+export default function WeeklyReviewModal({ weekStart, onClose }) {
   useLockBodyScroll()
   const { user } = useAuth()
   const [form, setForm] = useState({ shipped: '', didnt_ship: '', energy_level: 3, one_win: '', one_to_drop: '', add_win_to_quarter: true })
@@ -44,7 +44,6 @@ export default function WeeklyReviewModal({ weekStart, incompleteTasks, onClose,
         await supabase.from('quarterly_wins').insert({ user_id: user.id, quarter: getQuarterYear(), text: form.one_win.trim() })
       }
       setSummary(aiSummary)
-      if (onComplete) onComplete()
     } finally {
       setSaving(false)
     }
@@ -64,11 +63,6 @@ export default function WeeklyReviewModal({ weekStart, incompleteTasks, onClose,
               <p className="mono mb-2" style={{ color: 'var(--accent)' }}>AI summary</p>
               <p style={{ fontSize: '14px', lineHeight: '1.7', color: 'var(--text-2)' }}>{summary}</p>
             </div>
-            {incompleteTasks.length > 0 && (
-              <div style={{ marginBottom: '20px' }}>
-                <p className="mono mb-2">{incompleteTasks.length} incomplete tasks have been carried forward</p>
-              </div>
-            )}
             <button className="btn btn-primary w-full" onClick={onClose}>Done</button>
           </div>
         ) : (
@@ -104,14 +98,6 @@ export default function WeeklyReviewModal({ weekStart, incompleteTasks, onClose,
               <label>One thing to drop</label>
               <input value={form.one_to_drop} onChange={e => set('one_to_drop', e.target.value)} placeholder="Something to stop doing, or let go of" />
             </div>
-
-            {incompleteTasks.length > 0 && (
-              <div style={{ background: 'var(--bg-3)', borderRadius: 'var(--radius)', padding: '12px 14px', marginBottom: '16px' }}>
-                <p style={{ fontSize: '12px', color: 'var(--text-3)' }}>
-                  {incompleteTasks.length} incomplete tasks will be carried to next week automatically on submit.
-                </p>
-              </div>
-            )}
 
             <div className="flex gap-2 justify-end mt-4">
               <button className="btn btn-ghost" onClick={onClose}>Cancel</button>
