@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate, useLocation, useParams } from 'react-router-dom'
 import { AuthProvider, useAuth } from './hooks/useAuth'
 import { ThemeProvider } from './hooks/useTheme'
 import { LookProvider } from './hooks/useLook'
@@ -19,12 +19,17 @@ import SettingsPage from './pages/SettingsPage'
 import BooksPage from './pages/BooksPage'
 import BucketListPage from './pages/BucketListPage'
 import ResetPasswordPage from './pages/ResetPasswordPage'
-import ComparePage from './pages/ComparePage'
 import CalendarPage from './pages/CalendarPage'
 import AdminAiUsagePage from './pages/AdminAiUsagePage'
 import LearningPage from './pages/LearningPage'
 import ReflectionsPage from './pages/ReflectionsPage'
 import BusinessPage from './pages/BusinessPage'
+
+// Compare is part of the Partners page now. Older alerts still point here.
+function OldCompare() {
+  const { partnerId } = useParams()
+  return <Navigate to={`/partners/${partnerId}${useLocation().search}`} replace />
+}
 
 function AppRoutes() {
   const { session, loading } = useAuth()
@@ -53,7 +58,8 @@ function AppRoutes() {
             <Route path="/insights" element={<InsightsPage />} />
             <Route path="/calendar" element={<CalendarPage />} />
             <Route path="/partners" element={<PartnersPage />} />
-                <Route path="/partners/:partnerId/compare" element={<ComparePage />} />
+            <Route path="/partners/:partnerId" element={<PartnersPage />} />
+            <Route path="/partners/:partnerId/compare" element={<OldCompare />} />
             <Route path="/ai-log"   element={<AILogPage />} />
             <Route path="/finance"  element={<FinancePage />} />
             <Route path="/wellness" element={<WellnessPage />} />

@@ -19,7 +19,7 @@ function ukHour() {
 async function generateNudgeNotifications(user) {
   const { data: comments } = await supabase
     .from('comments')
-    .select('id, content, created_at, user_id, task_id')
+    .select('*')
     .eq('partner_id', user.id)
     .order('created_at', { ascending: false })
     .limit(20)
@@ -45,20 +45,16 @@ async function generateNudgeNotifications(user) {
     const profile  = profileMap[c.user_id]
     const senderName = profile?.display_name || profile?.email?.split('@')[0] || 'Your partner'
     const task = c.task_id ? taskMap[c.task_id] : null
-    const context = task
-      ? `"${task.specific_task}"`
-      : c.content?.toLowerCase().includes('weekly') ? 'your weekly plan'
-      : c.content?.toLowerCase().includes('todo') || c.content?.toLowerCase().includes('to-do') ? 'a to-do'
-      : 'your progress'
+    const context = c.about || (task ? `"${task.specific_task}"` : null)
     return {
       user_id: user.id,
       type: 'nudge',
-      title: `${senderName} nudged you on ${context}`,
+      title: context ? `${senderName} nudged you about ${context}` : `${senderName} sent you a message`,
       body: c.content,
-      link: '/weekly',
+      link: c.link || (task ? `/weekly?find=${c.task_id}` : null),
       source_id: c.id,
       created_at: c.created_at,
-      metadata: { sender_id: c.user_id, sender_name: senderName },
+      metadata: { sender_id: c.user_id, sender_name: senderName, about: c.about || task?.specific_task || null, plain: !context },
     }
   })
   await supabase.from('notifications').upsert(rows, { onConflict: 'user_id,type,source_id', ignoreDuplicates: true })

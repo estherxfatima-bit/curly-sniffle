@@ -36,7 +36,10 @@ export default function GoalCard({
   onLinkQuarterlyGoal,
   readOnly = false,
 }) {
-  const [expandedMilestone, setExpandedMilestone] = useState(null)
+  const [expandedMilestone, setExpandedMilestone] = useState(() => { // a link to a step opens the milestone it's in
+    const id = new URLSearchParams(window.location.search).get('find')
+    return milestones.find(m => m.id === id || m.tasks?.some(t => t.id === id))?.id || null
+  })
   const [addingTaskFor, setAddingTaskFor] = useState(null)
   const [taskText, setTaskText] = useState('')
   const [linking, setLinking] = useState(false)
@@ -172,7 +175,7 @@ export default function GoalCard({
                 const taskDone = tasks.filter(t => t.complete).length
                 const taskPct = tasks.length ? Math.round((taskDone / tasks.length) * 100) : 0
                 return (
-                  <div key={m.id} style={{ borderRadius: 6, background: isOpen ? 'var(--bg-3)' : 'transparent', padding: isOpen ? 8 : '4px 4px' }}>
+                  <div key={m.id} data-find={readOnly ? undefined : m.id} style={{ borderRadius: 6, background: isOpen ? 'var(--bg-3)' : 'transparent', padding: isOpen ? 8 : '4px 4px' }}>
                     <div className="flex items-center gap-2" style={{ cursor: 'pointer' }} onClick={() => setExpandedMilestone(isOpen ? null : m.id)}>
                       <button
                         onClick={e => { e.stopPropagation(); !readOnly && onToggleMilestone(m) }}
@@ -205,7 +208,7 @@ export default function GoalCard({
                         )}
                         <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
                           {tasks.map(t => (
-                            <div key={t.id} className="flex items-center gap-2">
+                            <div key={t.id} data-find={readOnly ? undefined : t.id} className="flex items-center gap-2">
                               <button
                                 onClick={() => !readOnly && onToggleMilestoneTask(t)}
                                 style={{ background: 'none', border: 'none', padding: 0, cursor: readOnly ? 'default' : 'pointer', display: 'flex' }}

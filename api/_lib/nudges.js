@@ -3,7 +3,7 @@ import { supabaseAdmin } from './db.js'
 import { sendPushToSubscriptions } from './webpush.js'
 
 const HOUR = 36e5
-const isWaiting = n => !n.metadata?.reply && !n.metadata?.chased
+const isWaiting = n => !n.metadata?.reply && !n.metadata?.plain && !n.metadata?.chased
 
 export async function runNudgeReminder(now = Date.now()) {
   const { data, error } = await supabaseAdmin.from('notifications').select('id, user_id, title, body, link, metadata')

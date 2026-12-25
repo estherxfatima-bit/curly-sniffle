@@ -39,7 +39,7 @@ export default function AlertPopup() {
   if (panel) return null
   if (!n) return sent ? <p className="alert-sent" role="status">Sent to {sent}</p> : null
 
-  const nudge = n.type === 'nudge', from = n.metadata?.sender_id, name = n.metadata?.sender_name || 'them', replied = n.metadata?.reply
+  const nudge = n.type === 'nudge', from = n.metadata?.sender_id, name = n.metadata?.sender_name || 'them', replied = n.metadata?.reply || n.metadata?.plain
   const typing = writing?.id === n.id
   async function act(work) {
     setBusy(true); setProblem('')
@@ -60,7 +60,7 @@ export default function AlertPopup() {
     <section className="alert-popup" role="alertdialog" aria-label={n.title}>
       {total > 1 && <p className="alert-next">Notification {total - asksHere.length + 1} of {total}{sent && <span role="status">Sent to {sent}</span>}</p>}
       <header><h2>{n.title}</h2><small>{formatDistanceToNow(new Date(n.created_at), { addSuffix: true })}</small></header>
-      {replied && <YouSaid key={n.id} alert={n} />}
+      {n.metadata?.reply && <YouSaid key={n.id} alert={n} />}
       {n.body && <p>{n.body}</p>}
       {!typing && <NudgeTask key={`task-${n.id}`} alert={n} userId={user.id} onSee={see} />}
       {typing ? (

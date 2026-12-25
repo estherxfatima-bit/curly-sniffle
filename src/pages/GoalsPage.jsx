@@ -64,8 +64,11 @@ export default function GoalsPage() {
       supabase.from('milestone_tasks').select('*').eq('user_id', user.id).order('sort_order'),
     ])
     setGoals(goalsRes.data || [])
-    // A link to one goal opens the year and quarter it's in.
-    const wanted = goalsRes.data?.find(g => g.id === new URLSearchParams(window.location.search).get('find'))
+    // A link to a goal, or to a step in one, opens the year and quarter it's in.
+    const id = new URLSearchParams(window.location.search).get('find')
+    const step = milestoneTasksRes.data?.find(t => t.id === id)?.milestone_id || id
+    const wantedId = milestonesRes.data?.find(m => m.id === step)?.goal_id || id
+    const wanted = goalsRes.data?.find(g => g.id === wantedId)
     if (wanted) {
       setExpandedYears(prev => new Set(prev).add(wanted.year))
       setExpandedQuarters(prev => new Set(prev).add(`${wanted.year}-${wanted.quarter}`))

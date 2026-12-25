@@ -9,8 +9,7 @@ export function otherSide(link, me) {
   if (!link) return null
   const url = new URL(link, 'https://x'), id = url.searchParams.get('find'), at = url.searchParams.get('at')
   if (url.pathname.startsWith('/business')) return link
-  if (!id) return url.pathname.startsWith('/partners') ? link : '/partners'
+  if (!id) return `/partners/${me}`
   if (OWN_PAGE.includes(at)) return findLink(at, id)
-  const page = ['/goals', '/habits'].includes(url.pathname) ? `/partners/${me}/compare` : '/partners'
-  return `${page}?find=${id}&at=${encodeURIComponent(url.pathname)}`
+  return `/partners/${me}?find=${id}&at=${encodeURIComponent(url.pathname.startsWith('/partners') ? '/partners' : url.pathname)}`
 }

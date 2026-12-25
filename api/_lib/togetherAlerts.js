@@ -45,7 +45,7 @@ export async function runPartnerDay(today = londonDay()) {
         if ((!theirs.total && !mine.total) || (await switchedOff(pair[me])).includes('partner_day')) continue
         sent += await send(pair[me], 'partner_day', `${today}:${pair[them]}`, {
           title: theirs.total ? `${names[them]} did ${theirs.done} of ${theirs.total} today` : `${names[them]} had nothing planned today`,
-          body: mine.total ? `You did ${mine.done} of ${mine.total}.` : 'You had nothing planned today.', link: `/partners/${pair[them]}/compare`,
+          body: mine.total ? `You did ${mine.done} of ${mine.total}.` : 'You had nothing planned today.', link: `/partners/${pair[them]}`,
         })
       }
     } catch (e) { console.error('[partner_day]', e.message) }

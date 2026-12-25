@@ -6,6 +6,7 @@ import { useAuth } from '../../hooks/useAuth'
 import { useBusinessSpaces } from '../../hooks/useBusinessSpaces'
 import { paths } from '../../lib/business'
 import { pullBusinessItem } from '../../lib/businessPull'
+import { acceptGiven, declineGiven } from '../../lib/partners'
 import DueLabel from '../business/DueLabel'
 
 const EVERY = 60 * 1000
@@ -49,11 +50,10 @@ export default function Requests({ businessOnly, onChanged }) {
       ...given.map(a => {
         const p = (people.data || []).find(x => x.id === a.from_user_id)
         return {
-          id: a.id, title: a.text, note: a.note, due: { due_date: a.due_date, kind: 'task' }, from: p?.display_name || p?.email?.split('@')[0] || 'your partner', about: null, link: '/partners', me: user.user_metadata?.full_name?.split(' ')[0] || user.email?.split('@')[0],
-          today: async () => await update('partner_assignments', a.id, { status: 'accepted' })
-            || (await supabase.from('daily_todos').insert({ user_id: user.id, text: a.text, date: today(), complete: false, category: 'Personal', ...(a.note ? { notes: a.note } : {}) })).error,
-          giveBack: why => update('partner_assignments', a.id, { status: 'declined', decline_reason: why || null }),
-          answer: { to_user_id: a.from_user_id, type: 'task_assigned', link: `/partners?find=${a.id}` },
+          id: a.id, title: a.text, note: a.note, due: { due_date: a.due_date, kind: 'task' }, from: p?.display_name || p?.email?.split('@')[0] || 'your partner', about: null, link: `/partners/${a.from_user_id}?find=${a.id}`, me: user.user_metadata?.full_name?.split(' ')[0] || user.email?.split('@')[0],
+          today: () => acceptGiven(a, user.id),
+          giveBack: why => declineGiven(a, why),
+          answer: { to_user_id: a.from_user_id, type: 'task_assigned', link: `/partners/${user.id}?find=${a.id}` },
         }
       }),
     ])
