@@ -3,6 +3,7 @@ import { useParams, Link } from 'react-router-dom'
 import { format, startOfWeek, addWeeks, addDays, startOfMonth } from 'date-fns'
 import Nudge from '../components/shared/Nudge'
 import { ArrowLeft, Flame, Target, CheckSquare, ListTodo, ChevronLeft, ChevronRight, BarChart2, Layers } from 'lucide-react'
+import { findLink } from '../lib/find'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../hooks/useAuth'
 import ArcRing from '../components/ui/ArcRing'
@@ -188,14 +189,14 @@ function CompareColumn({
         {weekTasks.length > 0 && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 280, overflowY: 'auto' }}>
             {weekTasks.map(t => (
-              <div key={t.id}>
+              <div key={t.id} data-find={isSelf ? undefined : t.id}>
                 <div className="flex items-center gap-2">
                   <span style={{ fontSize: 11, flex: 1, color: t.complete ? 'var(--text-3)' : 'var(--text-2)', textDecoration: t.complete ? 'line-through' : 'none' }}>
                     {t.specific_task}
                   </span>
                   {t.complete && <span className="badge badge-success" style={{ fontSize: 9 }}>✓</span>}
                 </div>
-                {!isSelf && !t.complete && <Nudge to={partnerId} name={name} about={t.specific_task} taskId={t.id} link="/weekly" />}
+                {!isSelf && !t.complete && <Nudge to={partnerId} name={name} about={t.specific_task} taskId={t.id} link={findLink('/weekly', t.id)} />}
               </div>
             ))}
           </div>
@@ -216,14 +217,14 @@ function CompareColumn({
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 280, overflowY: 'auto' }}>
             {todos.map(t => (
-              <div key={t.id}>
+              <div key={t.id} data-find={isSelf ? undefined : t.id}>
                 <div className="flex items-center gap-2">
                   <span style={{ fontSize: 13 }}>{t.complete ? '✅' : '⬜'}</span>
                   <span style={{ fontSize: 11, flex: 1, color: t.complete ? 'var(--text-3)' : 'var(--text-2)', textDecoration: t.complete ? 'line-through' : 'none' }}>
                     {t.text}
                   </span>
                 </div>
-                {!isSelf && !t.complete && <Nudge to={partnerId} name={name} about={t.text} link="/" />}
+                {!isSelf && !t.complete && <Nudge to={partnerId} name={name} about={t.text} link={findLink('/', t.id)} />}
               </div>
             ))}
           </div>
@@ -246,7 +247,7 @@ function CompareColumn({
             {periodGoals.map(g => {
               const color = AREA_COLORS[g.category] || 'var(--career)'
               return (
-                <div key={g.id}>
+                <div key={g.id} data-find={isSelf ? undefined : g.id}>
                   <GoalCard
                     goal={g}
                     color={color}
@@ -256,7 +257,7 @@ function CompareColumn({
                     parentGoal={goals.find(p => p.id === g.parent_goal_id)}
                     readOnly
                   />
-                  {!isSelf && <Nudge to={partnerId} name={name} about={g.primary_goal} link="/goals" />}
+                  {!isSelf && <Nudge to={partnerId} name={name} about={g.primary_goal} link={findLink('/goals', g.id)} />}
                 </div>
               )
             })}
@@ -278,7 +279,7 @@ function CompareColumn({
               const logSet = logSetMap.get(h.id) || new Set()
               const { streak } = simulateHabit(h, logSet, new Date())
               return (
-                <div key={h.id}>
+                <div key={h.id} data-find={isSelf ? undefined : h.id}>
                   <div className="flex items-center gap-2">
                     <span style={{ fontSize: 18 }}>{streak > 0 ? '🔥' : '○'}</span>
                     <div style={{ flex: 1 }}>
@@ -286,7 +287,7 @@ function CompareColumn({
                       <p style={{ fontSize: 10, color: 'var(--text-3)', fontFamily: 'var(--font-mono)' }}>{streak} day streak</p>
                     </div>
                   </div>
-                  {!isSelf && <Nudge to={partnerId} name={name} about={h.name} link="/habits" />}
+                  {!isSelf && <Nudge to={partnerId} name={name} about={h.name} link={findLink('/habits', h.id)} />}
                 </div>
               )
             })}
@@ -403,7 +404,7 @@ export default function ComparePage() {
   const [partnerData, setPartnerData] = useState(null)
   const [partnerName, setPartnerName] = useState('Partner')
   const [loading, setLoading] = useState(true)
-  const [view, setView] = useState('simple') // 'simple' | 'deep'
+  const [view, setView] = useState(() => (window.location.search.includes('find=') ? 'deep' : 'simple')) // 'simple' | 'deep'
   const [mobileTab, setMobileTab] = useState('partner') // 'self' | 'partner'
   const [taskDetailModal, setTaskDetailModal] = useState(null) // { tasks, goals, name }
 

@@ -56,7 +56,7 @@ export default function GoalCard({
   }
 
   return (
-    <div style={{
+    <div data-find={readOnly ? undefined : goal.id} style={{
       background: 'var(--bg-2)',
       borderRadius: 'var(--radius)',
       border: '1px solid var(--border)',

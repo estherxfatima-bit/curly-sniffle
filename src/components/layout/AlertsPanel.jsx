@@ -7,6 +7,8 @@ import { useAuth } from '../../hooks/useAuth'
 import useLockBodyScroll from '../../hooks/useLockBodyScroll'
 import { useNotifications } from '../../hooks/useNotifications'
 import { REMINDERS, sendNudge } from '../../lib/alerts'
+import { otherSide } from '../../lib/find'
+import YouSaid from './YouSaid'
 import PhoneAlerts from './PhoneAlerts'
 
 // People first, then today's reminders, which clear themselves overnight.
@@ -23,10 +25,10 @@ function Panel({ people, reminders, count, muted, canChoose, read, mute, onClose
   const [choosing, setChoosing] = useState(false)
   const [problem, setProblem] = useState('')
   const tryTo = async work => { try { await work(); setProblem('') } catch (e) { setProblem(e.message) } }
-  const open = n => tryTo(async () => { if (!n.read) await read([n.id]); if (n.link) { onClose(); navigate(n.link) } })
+  const open = n => tryTo(async () => { if (!n.read) await read([n.id]); if (n.link) { onClose(); navigate(n.link) } else if (n.metadata?.sender_id) setWriting({ id: n.id, text: '' }) })
   const reply = n => tryTo(async () => {
     if (!writing.text.trim()) return
-    await sendNudge({ from: user.id, to: n.metadata.sender_id, message: writing.text.trim(), about: n.metadata.about, link: n.link?.startsWith('/business') ? n.link : null, reply: true })
+    await sendNudge({ from: user.id, to: n.metadata.sender_id, message: writing.text.trim(), about: n.metadata.about, link: otherSide(n.link, user.id), reply: true, replyTo: n.source_id })
     await read([n.id]); setWriting(null)
   })
   return (
@@ -40,7 +42,7 @@ function Panel({ people, reminders, count, muted, canChoose, read, mute, onClose
           {!people.length && <p>Nudges, task requests and comments show here.</p>}
           {people.slice(0, 20).map(n => (
             <article key={n.id} className={n.read ? '' : 'new'}>
-              <button onClick={() => open(n)}><b>{n.title}</b>{n.body && <span>{n.body}</span>}<small>{formatDistanceToNow(new Date(n.created_at), { addSuffix: true })}</small></button>
+              <button onClick={() => open(n)}><b>{n.title}</b>{n.metadata?.reply && <YouSaid alert={n} />}{n.body && <span>{n.body}</span>}<small>{formatDistanceToNow(new Date(n.created_at), { addSuffix: true })}</small></button>
               {n.type === 'nudge' && n.metadata?.sender_id && writing?.id !== n.id && <button className="alerts-reply" onClick={() => setWriting({ id: n.id, text: '' })}>Reply</button>}
               {writing?.id === n.id && <form onSubmit={e => { e.preventDefault(); reply(n) }}><input autoFocus aria-label="Your reply" maxLength={300} value={writing.text} onChange={e => setWriting({ id: n.id, text: e.target.value })} placeholder="Write a reply" /><button className="btn btn-sm btn-career" disabled={!writing.text.trim()}>Send</button></form>}
             </article>

@@ -24,7 +24,7 @@ export async function sendTest(userId) {
 }
 
 // Saves the nudge, then sends it to their phone. phone says whether it got there.
-export async function sendNudge({ from, to, message, about, taskId, link, reply }) {
+export async function sendNudge({ from, to, message, about, taskId, link, reply, replyTo }) {
   const { data, error } = await supabase.from('comments').insert({ user_id: from, partner_id: to, task_id: taskId || null, content: message }).select('id').single()
   if (error) throw new Error("That didn't send. Check your connection and try again.")
   try {
@@ -32,8 +32,17 @@ export async function sendNudge({ from, to, message, about, taskId, link, reply 
     const res = await fetch('/api/notify', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token || ''}` },
-      body: JSON.stringify({ to_user_id: to, type: 'nudge', title: 'Nudge', body: message, about, reply, link: link || null, source_id: data.id }),
+      body: JSON.stringify({ to_user_id: to, type: 'nudge', title: 'Nudge', body: message, about, reply, reply_to: replyTo, link: link || null, source_id: data.id }),
     })
     return { phone: res.ok && (await res.json()).pushSent > 0 }
   } catch { return { phone: false } } // it's saved, and shows when they open the app
+}
+
+// What you said that a reply is answering. New replies carry it. For older ones
+// it's the last thing you sent that person before they wrote back.
+export async function whatYouSaid(n) {
+  const { sender_id, reply, quote } = n.metadata || {}
+  if (!reply || quote || !sender_id) return quote || null
+  const { data } = await supabase.from('comments').select('content').eq('user_id', n.user_id).eq('partner_id', sender_id).lt('created_at', n.created_at).order('created_at', { ascending: false }).limit(1)
+  return data?.[0]?.content || null
 }

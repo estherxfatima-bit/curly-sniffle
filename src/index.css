@@ -1424,3 +1424,9 @@ button.business-give:hover { border-color: var(--border-light); background: var(
 .nudge-box > div:first-child button { padding: 7px 13px; border-radius: 16px; background: var(--bg-2); font-size: 14px; color: var(--text); }
 .nudge-box input { flex: 1 1 150px; min-width: 0; width: auto; }
 .nudge-cancel { background: none; font-size: 14px; color: var(--text-2); }
+
+/* The thing an alert was about, outlined for a moment when you land on it. */
+.found { outline: 3px solid var(--career); outline-offset: 4px; border-radius: var(--radius); }
+.find-gone { position: fixed; bottom: 96px; left: 50%; z-index: 1080; width: max-content; max-width: calc(100vw - 32px); padding: 14px 20px; transform: translateX(-50%); border-radius: var(--radius); background: var(--text); color: var(--bg); font-size: 16px; }
+.you-said { display: block; margin-top: 12px; padding-left: 12px; border-left: 3px solid var(--border-2, var(--border)); font-size: 15px; line-height: 1.4; color: var(--text-2); overflow-wrap: anywhere; }
+.you-said b { font-weight: 600; }
