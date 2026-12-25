@@ -18,6 +18,7 @@ import PeriodNav from '../components/ui/PeriodNav'
 import { getTrailingBounds } from '../lib/periodNav'
 import { VARIABLE_CATS, toMonthly } from '../lib/financeUtils'
 import { getQuarterFromDate } from '../lib/constants'
+import { HabitName } from '../components/shared/Drawn'
 
 const ROSE    = 'var(--personal)'
 const COBALT  = 'var(--career)'
@@ -230,7 +231,7 @@ export default function InsightsPage() {
   const habitCompletionData = habits.map(h => {
     const logs = habitLogs.filter(l => l.habit_id === h.id)
     const rate = calculateGoalCompletion(h, logs, rangeStart, rangeEnd) ?? 0
-    return { name: `${h.emoji || ''} ${h.name}`.trim(), rate }
+    return { name: h.name, rate }
   })
 
   const habitBestDayData = habits.map(h => ({
@@ -251,7 +252,7 @@ export default function InsightsPage() {
   const habitMomData = habits.map(h => {
     const logs = habitLogs.filter(l => l.habit_id === h.id)
     return {
-      name: `${h.emoji || ''} ${h.name}`.trim(),
+      name: h.name,
       'This month': calculateGoalCompletion(h, logs, thisMonthStart, thisMonthEnd) ?? 0,
       'Last month': calculateGoalCompletion(h, logs, lastMonthStart, lastMonthEnd) ?? 0,
     }
@@ -452,7 +453,7 @@ export default function InsightsPage() {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {habitBestDayData.map(h => (
               <div key={h.name} className="flex items-center justify-between" style={{ fontSize: 13 }}>
-                <span>{h.emoji} {h.name}</span>
+                <HabitName habit={h} />
                 <span className="mono" style={{ color: h.best ? ROSE : 'var(--text-3)' }}>{h.best || '—'}</span>
               </div>
             ))}
@@ -468,7 +469,7 @@ export default function InsightsPage() {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {habitStreakData.map(h => (
               <div key={h.name} className="flex items-center justify-between" style={{ fontSize: 13 }}>
-                <span>{h.emoji} {h.name}</span>
+                <HabitName habit={h} />
                 <span className="mono" style={{ color: ROSE, fontWeight: 600 }}>{h.streak} day{h.streak === 1 ? '' : 's'}</span>
               </div>
             ))}

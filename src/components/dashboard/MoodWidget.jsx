@@ -2,13 +2,14 @@ import { useState, useEffect } from 'react'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../hooks/useAuth'
 import { format, subDays } from 'date-fns'
+import { MoodPicture } from '../shared/Drawn'
 
 const MOODS = [
-  { value: 1, emoji: '😞', label: 'Low' },
-  { value: 2, emoji: '😕', label: 'Meh' },
-  { value: 3, emoji: '😐', label: 'Okay' },
-  { value: 4, emoji: '🙂', label: 'Good' },
-  { value: 5, emoji: '😊', label: 'Great' },
+  { value: 1, label: 'Low' },
+  { value: 2, label: 'Meh' },
+  { value: 3, label: 'Okay' },
+  { value: 4, label: 'Good' },
+  { value: 5, label: 'Great' },
 ]
 
 const DAYS = 7
@@ -78,33 +79,9 @@ export default function MoodWidget({ date }) {
           </p>
         )}
       </div>
-      <div style={{ display: 'flex', gap: 6 }}>
-        {MOODS.map(m => (
-          <button
-            key={m.value}
-            onClick={() => logMood(m.value)}
-            title={m.label}
-            style={{
-              fontSize: 24,
-              background: todayMood === m.value ? 'var(--personal-tint)' : 'transparent',
-              padding: '5px 7px',
-              borderRadius: 'var(--radius)',
-              border: todayMood === m.value ? '2px solid var(--personal)' : '2px solid transparent',
-              opacity: 1,
-              cursor: 'pointer',
-              transition: 'all 0.15s',
-              transform: todayMood === m.value ? 'scale(1.1)' : 'scale(1)',
-            }}
-          >
-            {m.emoji}
-          </button>
-        ))}
+      <div className="mood-row" role="group" aria-label="How are you feeling?">
+        {MOODS.map(m => <button key={m.value} aria-pressed={todayMood === m.value} onClick={() => logMood(m.value)}><MoodPicture score={m.value} width="100%" /><span>{m.label}</span></button>)}
       </div>
-      {todayMood && (
-        <p style={{ fontSize: 11, color: 'var(--personal)', marginTop: 8, fontFamily: 'var(--font-mono)', letterSpacing: '0.06em', textTransform: 'uppercase' }}>
-          Logged — {MOODS.find(m => m.value === todayMood)?.label}
-        </p>
-      )}
       {filledDays > 1 && (
         <div style={{ marginTop: 12, opacity: 0.85 }}>
           <MoodSparkline history={moodHistory} />

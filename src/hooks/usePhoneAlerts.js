@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
+import { isInstalled, isIPhone } from '../lib/install'
 import { isSubscribed, subscribeToPush, unsubscribeFromPush } from '../lib/pushNotifications'
 
-const iPhone = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
-const installed = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true
 
 // Whether alerts reach this phone or computer when Life OS is closed.
 // install: an iPhone that needs Life OS on its Home Screen first.
@@ -13,7 +12,9 @@ export function usePhoneAlerts(userId) {
   useEffect(() => {
     let live = true
     const check = async () => {
-      if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return iPhone() && !installed() ? 'install' : 'none'
+      // Safari on an iPhone can't do alerts until Life OS has its own icon.
+      if (isIPhone() && !isInstalled()) return 'install'
+      if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return 'none'
       if (Notification.permission === 'denied') return 'blocked'
       return Notification.permission === 'granted' && await isSubscribed() ? 'on' : 'off'
     }

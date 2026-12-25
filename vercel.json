@@ -63,6 +63,10 @@
       "schedule": "0 8 * * *"
     },
     {
+      "path": "/api/cron?job=evening",
+      "schedule": "0 19 * * *"
+    },
+    {
       "path": "/api/cron?job=daily-reflection",
       "schedule": "0 22 * * *"
     },

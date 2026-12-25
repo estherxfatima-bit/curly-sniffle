@@ -9,6 +9,7 @@ import TodayView from '../components/habits/TodayView'
 import WeekView from '../components/habits/WeekView'
 import MonthView from '../components/habits/MonthView'
 import { simulateHabit } from '../lib/habitUtils'
+import { HabitPicture } from '../components/shared/Drawn'
 
 function HabitsDecoration() {
   return (
@@ -167,11 +168,11 @@ export default function HabitsPage() {
 
     let message
     if (type === 'fresh') {
-      message = <>{h.emoji} <strong>{h.name}</strong> — fresh start. Log it today and begin again.</>
+      message = <><HabitPicture emoji={h.emoji} size={24} /> <strong>{h.name}</strong> — fresh start. Log it today and begin again.</>
     } else if (type === 'frozen') {
-      message = <>{h.emoji} <strong>{h.name}</strong> — yesterday got away from you, but your streak's safe (❄️ used). Back on it today?</>
+      message = <><HabitPicture emoji={h.emoji} size={24} /> <strong>{h.name}</strong> — yesterday got away from you, but your streak's safe (a freeze was used). Back on it today?</>
     } else {
-      message = <>{h.emoji} <strong>{h.name}</strong> — don't break the chain. Log it today.</>
+      message = <><HabitPicture emoji={h.emoji} size={24} /> <strong>{h.name}</strong> — don't break the chain. Log it today.</>
     }
 
     allBanners.push({ key, habitId: h.id, type, message })

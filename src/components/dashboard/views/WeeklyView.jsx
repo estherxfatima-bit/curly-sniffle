@@ -5,6 +5,7 @@ import WeeklyQuote from '../WeeklyQuote'
 import WeeklyAgenda from '../../calendar/WeeklyAgenda'
 import { SortableCard, DraggableCardList } from '../DraggableCard'
 import AddWidgetMenu from '../AddWidgetMenu'
+import { StreakFlame, HabitName } from '../../shared/Drawn'
 
 export const CARD_LABELS = {
   quote: 'Weekly quote',
@@ -87,7 +88,7 @@ export default function WeeklyView({
       <div className="card">
         <div className="flex items-center justify-between mb-4">
           <h3>Momentum</h3>
-          {momentum >= 80 && <span style={{ fontSize: 13 }}>🔥 On fire</span>}
+          {momentum >= 80 && <span style={{ fontSize: 13 }}><StreakFlame /> On fire</span>}
         </div>
         <div style={{ display: 'flex', justifyContent: 'center', gap: 24, flexWrap: 'wrap', alignItems: 'center' }}>
           <ArcRing
@@ -174,7 +175,7 @@ export default function WeeklyView({
                 {habits.map(h => (
                   <tr key={h.id}>
                     <td style={{ padding: '4px 8px 4px 0', fontSize: 12, color: 'var(--text-2)', whiteSpace: 'nowrap', maxWidth: 120, overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                      {h.emoji} {h.name}
+                      <HabitName habit={h} size={22} />
                     </td>
                     {weekDays.map((date, i) => {
                       const logged = h.weekLogs?.has(date)

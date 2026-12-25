@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { format } from 'date-fns'
 import ArcRing from '../ui/ArcRing'
 import useLockBodyScroll from '../../hooks/useLockBodyScroll'
+import { StreakFlame, HabitName, MoodPicture } from '../shared/Drawn'
 
 const TITLES = {
   habits:          'Today\'s habits',
@@ -79,9 +80,9 @@ function PanelContent({ type, data }) {
               {h.done && <Check size={11} color="white" strokeWidth={3} />}
             </div>
             <span style={{ fontSize: 14, flex: 1, textDecoration: h.done ? 'line-through' : 'none', color: h.done ? 'var(--text-3)' : 'var(--text)' }}>
-              {h.emoji} {h.name}
+              <HabitName habit={h} />
             </span>
-            {h.streak >= 3 && <span style={{ fontSize: 13 }}>🔥 {h.streak}</span>}
+            {h.streak >= 3 && <span style={{ fontSize: 13 }}><StreakFlame /> {h.streak}</span>}
             {h.streak > 0 && <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10, color: 'var(--text-3)' }}>{h.streak}d</span>}
           </div>
         ))}
@@ -179,7 +180,6 @@ function PanelContent({ type, data }) {
   if (type === 'mood') {
     const { moodWeek } = data
     const avg = moodWeek.length ? (moodWeek.reduce((s,m) => s + m.mood_score, 0) / moodWeek.length).toFixed(1) : null
-    const EMOJIS = { 1: '😔', 2: '😐', 3: '🙂', 4: '😊', 5: '🤩' }
     return (
       <div>
         {avg && <p style={{ fontSize: '2rem', fontFamily: 'var(--font-serif)', fontWeight: 700, color: 'var(--wellness)', marginBottom: 4 }}>{avg}<span style={{ fontSize: '1rem', color: 'var(--text-3)' }}>/5</span></p>}
@@ -187,7 +187,7 @@ function PanelContent({ type, data }) {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           {moodWeek.map((m, i) => (
             <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '8px 12px', background: 'var(--bg-2)', borderRadius: 'var(--radius)' }}>
-              <span style={{ fontSize: 20 }}>{EMOJIS[m.mood_score]}</span>
+              <MoodPicture score={m.mood_score} width={30} />
               <div style={{ flex: 1 }}>
                 <p style={{ fontSize: 12, color: 'var(--text-3)', fontFamily: 'var(--font-mono)' }}>{m.log_date}</p>
               </div>

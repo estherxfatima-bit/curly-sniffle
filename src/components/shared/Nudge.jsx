@@ -23,9 +23,9 @@ export default function Nudge({ to, name = 'them', about, taskId, link, label = 
     } catch (e) { setSaid(e.message) }
     setBusy(false)
   }
-  if (!open) return <span className="nudge"><button type="button" className="nudge-open" onClick={() => { setOpen(true); setSaid('') }}><Hand size={14} /> {label}</button>{said && <small role="status">{said}</small>}</span>
+  if (!open) return <span className="nudge" onClick={e => e.stopPropagation()}><button type="button" className="nudge-open" onClick={() => { setOpen(true); setSaid('') }}><Hand size={14} /> {label}</button>{said && <small role="status">{said}</small>}</span>
   return (
-    <div className="nudge-box" role="group" aria-label={`Nudge ${name}`}>
+    <div className="nudge-box" onClick={e => e.stopPropagation()} role="group" aria-label={`Nudge ${name}`}>
       <div>{QUICK.map(q => <button type="button" key={q} disabled={busy} onClick={() => send(q)}>{q}</button>)}</div>
       <div>
         <input aria-label="Your own message" value={text} maxLength={300} onChange={e => setText(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); send(text) } if (e.key === 'Escape') { e.stopPropagation(); setOpen(false) } }} placeholder="Or write your own" />

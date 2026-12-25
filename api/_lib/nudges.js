@@ -20,7 +20,7 @@ export async function runNudgeReminder(now = Date.now()) {
     await sendPushToSubscriptions(supabaseAdmin, userId, {
       title: one ? `Still waiting: ${list[0].title}` : `${list.length} nudges are waiting for you`,
       body: one ? list[0].body || '' : list.map(n => n.body).filter(Boolean).slice(0, 3).join('\n'),
-      url: '/', tag: 'nudges',
+      url: (one && list[0].link) || '/', tag: 'nudges',
     })
     sent++
   }

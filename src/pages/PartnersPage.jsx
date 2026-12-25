@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
+import { findLink } from '../lib/find'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../hooks/useAuth'
 import { Users, Copy, UserPlus, BarChart2, ChevronDown, ChevronRight, ClipboardList, Check, Trash2, Plus } from 'lucide-react'
@@ -16,7 +17,7 @@ function AssignmentRow({ a, isMine, onToggle, onDelete, onAccept, onDecline }) {
   const status = a.status || 'accepted' // old rows without status field default to accepted
 
   return (
-    <div style={{ padding: '7px 0', borderBottom: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: 4 }}>
+    <div data-find={a.id} style={{ padding: '7px 0', borderBottom: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: 4 }}>
       <div className="flex items-center gap-2">
         {/* Completion tick — only shown once accepted */}
         {status === 'accepted' && onToggle ? (
@@ -119,6 +120,13 @@ export default function PartnersPage() {
   const [partnerTodos, setPartnerTodos] = useState({}) // userId -> today's daily todos
   const [partnerGoals, setPartnerGoals] = useState({}) // userId -> goals[]
   const [expandedTask, setExpandedTask] = useState(null) // task id
+  // A link to one task shows it opened, even if it's further down than the first ten.
+  const { search } = useLocation()
+  const [wanted, setWanted] = useState(null)
+  useEffect(() => {
+    const id = new URLSearchParams(search).get('find')
+    if (id) { setWanted(id); setExpandedTask(id) } // eslint-disable-line react-hooks/set-state-in-effect
+  }, [search])
 const [assignments, setAssignments] = useState([]) // all partner_assignments involving me
   const [showAssignForm, setShowAssignForm] = useState(null) // partnerId or null
   const [assignText, setAssignText] = useState('')
@@ -224,7 +232,7 @@ const [assignments, setAssignments] = useState([]) // all partner_assignments in
           type: 'task_assigned',
           title: `${fromName} assigned you a task`,
           body: assignText.trim(),
-          link: '/partners',
+          link: '/?find=requests',
           source_id: `task_assigned:${data.id}`,
         }),
       }).catch(() => {}) // non-fatal
@@ -379,10 +387,10 @@ const [assignments, setAssignments] = useState([]) // all partner_assignments in
                   {tasks.length === 0 ? (
                     <p style={{ fontSize: 12, color: 'var(--text-3)', fontStyle: 'italic' }}>Nothing planned this week.</p>
                   ) : (
-                    tasks.slice(0, 10).map(task => {
+                    tasks.filter((t, i) => i < 10 || t.id === wanted).map(task => {
                       const isExpanded = expandedTask === task.id
                       return (
-                      <div key={task.id} style={{ borderBottom: '1px solid var(--border)' }}>
+                      <div key={task.id} data-find={task.id} style={{ borderBottom: '1px solid var(--border)' }}>
                         <div
                           className="flex items-center gap-2"
                           style={{ padding: '8px 0', cursor: 'pointer' }}
@@ -393,7 +401,7 @@ const [assignments, setAssignments] = useState([]) // all partner_assignments in
                           </span>
                           {task.complete
                             ? <span className="badge badge-success" style={{ fontSize: 9 }}>Done</span>
-                            : <Nudge to={p.partner_id} name={partnerName} about={task.specific_task} taskId={task.id} link="/weekly" />
+                            : <Nudge to={p.partner_id} name={partnerName} about={task.specific_task} taskId={task.id} link={findLink('/weekly', task.id)} />
                           }
                           {isExpanded ? <ChevronDown size={13} color="var(--text-3)" /> : <ChevronRight size={13} color="var(--text-3)" />}
                         </div>
@@ -440,13 +448,13 @@ const [assignments, setAssignments] = useState([]) // all partner_assignments in
                     <p style={{ fontSize: 12, color: 'var(--text-3)', fontStyle: 'italic' }}>Nothing planned for today.</p>
                   ) : (
                     todos.map(todo => (
-                      <div key={todo.id} style={{ padding: '6px 0', borderBottom: '1px solid var(--border)' }}>
+                      <div key={todo.id} data-find={todo.id} style={{ padding: '6px 0', borderBottom: '1px solid var(--border)' }}>
                         <div className="flex items-center gap-2">
                           <span style={{ fontSize: 13 }}>{todo.complete ? '✅' : '⬜'}</span>
                           <span style={{ fontSize: 13, textDecoration: todo.complete ? 'line-through' : 'none', color: todo.complete ? 'var(--text-3)' : 'var(--text)', flex: 1 }}>
                             {todo.text}
                           </span>
-                          {!todo.complete && <Nudge to={p.partner_id} name={partnerName} about={todo.text} link="/" />}
+                          {!todo.complete && <Nudge to={p.partner_id} name={partnerName} about={todo.text} link={findLink('/', todo.id)} />}
                         </div>
                       </div>
                     ))

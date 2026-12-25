@@ -143,7 +143,8 @@ function BusinessView({ chosen, spaces, onSwitch, onNewSpace }) {
     load() // eslint-disable-line react-hooks/set-state-in-effect
     const onVisible = () => { if (document.visibilityState === 'visible') load() }
     document.addEventListener('visibilitychange', onVisible)
-    return () => document.removeEventListener('visibilitychange', onVisible)
+    window.addEventListener('tasks:refresh', load)
+    return () => { document.removeEventListener('visibilitychange', onVisible); window.removeEventListener('tasks:refresh', load) }
   }, [load])
 
   // Keep linked sheets fresh without anyone pressing a button. A failure shows
@@ -222,7 +223,7 @@ function BusinessView({ chosen, spaces, onSwitch, onNewSpace }) {
       drop.length && supabase.from('business_blockers').delete().eq('item_id', saved.id).in('blocked_by', drop),
     ])
     if (saved.owner_id && saved.owner_id !== before.owner_id) {
-      notify(saved, [saved.owner_id], 'business_task', `${nameOf(user.id)} asked you to do a task`, saved.title, `business_task:${saved.id}:${saved.owner_id}:${Date.now()}`, '/')
+      notify(saved, [saved.owner_id], 'business_task', `${nameOf(user.id)} asked you to do a task`, saved.title, `business_task:${saved.id}:${saved.owner_id}:${Date.now()}`, '/?find=requests')
     }
     setModal(null)
     await load()
@@ -255,7 +256,7 @@ function BusinessView({ chosen, spaces, onSwitch, onNewSpace }) {
     }
     if (patch.owner_id && patch.owner_id !== user.id) {
       const given = before.filter(i => i.owner_id !== patch.owner_id)
-      if (given.length) notify(given[0], [patch.owner_id], 'business_task', `${nameOf(user.id)} asked you to do ${given.length === 1 ? 'a task' : `${given.length} tasks`}`, given.map(i => i.title).join(', ').slice(0, 140), `business_task:${given[0].id}:${patch.owner_id}:${Date.now()}`, '/')
+      if (given.length) notify(given[0], [patch.owner_id], 'business_task', `${nameOf(user.id)} asked you to do ${given.length === 1 ? 'a task' : `${given.length} tasks`}`, given.map(i => i.title).join(', ').slice(0, 140), `business_task:${given[0].id}:${patch.owner_id}:${Date.now()}`, '/?find=requests')
     }
     // Taking something off someone's plate needs no answer, but they should know.
     const taken = patch.owner_id === user.id ? before.filter(i => i.owner_id && i.owner_id !== user.id) : []

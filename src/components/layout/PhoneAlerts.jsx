@@ -1,12 +1,16 @@
-import { useState } from 'react'
-import { Share, Smartphone } from 'lucide-react'
+import { useState, useSyncExternalStore } from 'react'
+import { Smartphone } from 'lucide-react'
 import { sendTest } from '../../lib/alerts'
+import { canInstall, install, watchInstall } from '../../lib/install'
+import InstallGuide from './InstallGuide'
 import { usePhoneAlerts } from '../../hooks/usePhoneAlerts'
 
 // Turning on alerts for this device, and testing them. always adds the off switch.
 export default function PhoneAlerts({ userId, always }) {
   const { state, busy, problem, turnOn, turnOff } = usePhoneAlerts(userId)
   const [sent, setSent] = useState('')
+  const [guide, setGuide] = useState(false)
+  const installable = useSyncExternalStore(watchInstall, canInstall)
   async function test() {
     setSent('Sending…')
     try {
@@ -23,12 +27,15 @@ export default function PhoneAlerts({ userId, always }) {
         {state === 'off' && <><b>Get nudges when Life OS is closed</b><p>Without this, you only see them when you open the app.</p></>}
         {state === 'blocked' && <><b>Alerts are blocked on this device</b><p>Allow notifications for Life OS in your browser or phone settings, then come back.</p></>}
         {state === 'none' && <><b>This browser can't show alerts</b><p>Try Chrome or Safari, or turn them on from your phone.</p></>}
-        {state === 'install' && <><b>Get nudges on your iPhone</b><ol><li>In Safari, press Share <Share size={14} aria-hidden="true" /></li><li>Press Add to Home Screen</li><li>Open Life OS from its new icon and sign in</li><li>Come back here and press Turn on</li></ol></>}
+        {state === 'install' && <><b>Get nudges on your iPhone</b><p>iPhones only allow alerts from an app on your Home Screen, so add Life OS there first.</p></>}
         {sent && <p role="status">{sent}</p>}
         {problem && <p role="alert" className="look-problem">{problem}</p>}
       </div>
+      {state === 'install' && <button className="btn btn-sm btn-career" onClick={() => setGuide(true)}>Show me how</button>}
+      {guide && <InstallGuide onClose={() => setGuide(false)} />}
       {state === 'off' && <button className="btn btn-sm btn-career" disabled={busy} onClick={turnOn}>{busy ? 'One moment…' : 'Turn on'}</button>}
       {state === 'on' && <span className="phone-buttons"><button className="btn btn-sm btn-career" disabled={sent === 'Sending…'} onClick={test}>Send a test</button>{always && <button className="btn btn-sm btn-ghost" disabled={busy} onClick={turnOff}>Turn off</button>}</span>}
+      {always && installable && <button className="btn btn-sm btn-ghost" onClick={install}>Add Life OS to this device</button>}
     </div>
   )
 }

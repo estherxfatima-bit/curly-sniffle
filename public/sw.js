@@ -22,11 +22,15 @@ self.addEventListener('push', event => {
 
 self.addEventListener('notificationclick', event => {
   event.notification.close()
-  const url = new URL(event.notification.data?.url || '/', self.location.origin).href
+  const asked = new URL(event.notification.data?.url || '/', self.location.origin)
+  const url = asked.origin === self.location.origin ? asked.href : self.location.origin + '/'
   event.waitUntil(windows().then(async list => {
-    const open = list.find(w => new URL(w.url).origin === self.location.origin)
+    // Kept as well as sent: iPhones can open the app without passing on where to go.
+    const path = url.slice(self.location.origin.length)
+    await caches.open('life-os-alerts').then(box => box.put('/__alert-tapped', new Response(JSON.stringify({ url: path, at: Date.now() })))).catch(() => {})
+    const open = list.find(w => w.visibilityState === 'visible') || list[0]
     if (!open) return self.clients.openWindow(url)
-    await open.focus().catch(() => {})
-    return open.navigate(url).catch(() => self.clients.openWindow(url))
+    open.postMessage({ type: 'open' })
+    return open.focus().catch(() => self.clients.openWindow(url))
   }))
 })

@@ -4,6 +4,7 @@ import { BarChart, Bar, LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContai
 import { Plus, Trash2, Check, Pencil, X as XIcon, Calendar } from 'lucide-react'
 import ArcRing from '../ui/ArcRing'
 import AddWidgetMenu from '../dashboard/AddWidgetMenu'
+import { StreakFlame } from '../shared/Drawn'
 
 const WORKOUT_TYPES = ['Gym', 'Run', 'Yoga', 'Swim', 'Cycle', 'Walk', 'HIIT', 'Other']
 const HYDRATION_GOAL = 2500
@@ -114,7 +115,7 @@ export default function WellnessDashboard({
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 10 }}>
               <div className="card" style={{ background: 'var(--bg-2)', padding: '12px 14px' }}>
                 <p style={{ fontSize: 11, color: 'var(--text-3)', marginBottom: 4 }}>Workout streak</p>
-                <p style={{ fontSize: 18, fontWeight: 600, fontFamily: 'var(--font-mono)' }}>{streak}{streak >= 3 ? ' 🔥' : ''}</p>
+                <p style={{ fontSize: 18, fontWeight: 600, fontFamily: 'var(--font-mono)' }}>{streak}{streak >= 3 && <> <StreakFlame size={20} /></>}</p>
               </div>
               <div className="card" style={{ background: 'var(--bg-2)', padding: '12px 14px' }}>
                 <p style={{ fontSize: 11, color: 'var(--text-3)', marginBottom: 4 }}>Sessions this week</p>

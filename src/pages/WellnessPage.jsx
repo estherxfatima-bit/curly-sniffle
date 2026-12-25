@@ -9,6 +9,7 @@ import ArcRing from '../components/ui/ArcRing'
 import GoalModal from '../components/goals/GoalModal'
 import SavedMealModal from '../components/wellness/SavedMealModal'
 import WellnessDashboard from '../components/wellness/WellnessDashboard'
+import { StreakFlame } from '../components/shared/Drawn'
 
 const WORKOUT_TYPES = ['Gym', 'Run', 'Yoga', 'Swim', 'Cycle', 'Walk', 'HIIT', 'Other']
 const HYDRATION_GOAL = 2500
@@ -500,7 +501,7 @@ export default function WellnessPage() {
             <div className="card" style={{ display: 'inline-flex', alignItems: 'center', gap: 10, padding: '10px 16px' }}>
               <Dumbbell size={16} color="var(--wellness)" />
               <span style={{ fontFamily: 'var(--font-mono)', fontSize: 13 }}>
-                {streak > 0 ? `${streak} day streak ${streak >= 3 ? '🔥' : ''}` : 'No current streak'}
+                {streak > 0 ? <>{streak} day streak {streak >= 3 && <StreakFlame />}</> : 'No current streak'}
               </span>
             </div>
             <div className="card" style={{ display: 'inline-flex', alignItems: 'center', gap: 10, padding: '10px 16px' }}>

@@ -5,6 +5,7 @@ import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../hooks/useAuth'
 import useLockBodyScroll from '../../hooks/useLockBodyScroll'
 import { RefreshCw, Moon } from 'lucide-react'
+import { MoodPicture } from '../shared/Drawn'
 
 const REFLECTION_PROMPTS = [
   "How did today go?",
@@ -19,7 +20,6 @@ const REFLECTION_PROMPTS = [
   "Where did your time actually go today vs where you planned?",
 ]
 
-const DAY_EMOJIS = ['', '😞', '😕', '😐', '🙂', '✨']
 
 function dailyPromptIndex(dateStr) {
   const n = parseInt(dateStr.replace(/-/g, ''), 10)
@@ -85,61 +85,45 @@ export default function ReflectionModal({ onClose }) {
     <div style={{
       position: 'fixed', inset: 0, width: '100vw', height: '100vh',
       zIndex: 400,
-      background: 'linear-gradient(160deg, #0f0c29 0%, #1a1040 40%, #24243e 100%)',
+      background: 'var(--bg)',
       display: 'flex', flexDirection: 'column',
       overflowY: 'auto',
     }}>
-      {/* Stars background decoration */}
-      <div aria-hidden style={{ position: 'absolute', inset: 0, pointerEvents: 'none', overflow: 'hidden' }}>
-        {[...Array(28)].map((_, i) => (
-          <div key={i} style={{
-            position: 'absolute',
-            width: i % 5 === 0 ? 3 : i % 3 === 0 ? 2 : 1.5,
-            height: i % 5 === 0 ? 3 : i % 3 === 0 ? 2 : 1.5,
-            borderRadius: '50%',
-            background: '#fff',
-            opacity: 0.15 + (i % 4) * 0.1,
-            top: `${(i * 37 + 11) % 90}%`,
-            left: `${(i * 53 + 7) % 95}%`,
-          }} />
-        ))}
-      </div>
-
       {/* Content */}
       <div style={{ position: 'relative', zIndex: 1, flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-start', padding: '40px 20px 32px', maxWidth: 520, margin: '0 auto', width: '100%' }}>
 
         {/* Header */}
         <div style={{ textAlign: 'center', marginBottom: 32 }}>
           <div style={{ marginBottom: 12 }}>
-            <Moon size={28} color="rgba(180,160,255,0.9)" />
+            <Moon size={28} color="var(--text-2)" />
           </div>
-          <p style={{ fontFamily: 'var(--font-mono)', fontSize: 11, color: 'rgba(180,160,255,0.6)', letterSpacing: '0.12em', textTransform: 'uppercase', marginBottom: 6 }}>{dateLabel}</p>
-          <h2 style={{ fontSize: 'clamp(1.4rem, 6vw, 2rem)', fontFamily: 'var(--font-serif)', fontWeight: 700, color: '#fff', letterSpacing: '-0.01em', lineHeight: 1.2 }}>
+          <p style={{ fontFamily: 'var(--font-mono)', fontSize: 11, color: 'var(--text-2)', letterSpacing: '0.12em', textTransform: 'uppercase', marginBottom: 6 }}>{dateLabel}</p>
+          <h2 style={{ fontSize: 'clamp(1.4rem, 6vw, 2rem)', fontFamily: 'var(--font-serif)', fontWeight: 700, color: 'var(--text)', letterSpacing: '-0.01em', lineHeight: 1.2 }}>
             End of day reflection
           </h2>
-          <p style={{ fontSize: 13, color: 'rgba(200,185,255,0.6)', marginTop: 8 }}>Take a few minutes to close out today.</p>
+          <p style={{ fontSize: 13, color: 'var(--text-2)', marginTop: 8 }}>Take a few minutes to close out today.</p>
         </div>
 
         {/* Rate your day — prominent, first */}
         <div style={{ width: '100%', marginBottom: 24 }}>
-          <p style={{ fontSize: 11, fontFamily: 'var(--font-mono)', color: 'rgba(180,160,255,0.6)', letterSpacing: '0.08em', textTransform: 'uppercase', marginBottom: 12, textAlign: 'center' }}>How was your day?</p>
+          <p style={{ fontSize: 11, fontFamily: 'var(--font-mono)', color: 'var(--text-2)', letterSpacing: '0.08em', textTransform: 'uppercase', marginBottom: 12, textAlign: 'center' }}>How was your day?</p>
           <div style={{ display: 'flex', justifyContent: 'center', gap: 8 }}>
             {[1, 2, 3, 4, 5].map(n => (
               <button
                 key={n}
                 onClick={() => setDayRating(n)}
+                aria-pressed={dayRating === n}
                 style={{
-                  width: 52, height: 52, borderRadius: 12,
-                  fontSize: 24,
-                  background: dayRating === n ? 'rgba(140,120,255,0.35)' : 'rgba(255,255,255,0.07)',
-                  border: `2px solid ${dayRating === n ? 'rgba(160,140,255,0.8)' : 'rgba(255,255,255,0.1)'}`,
+                  width: 60, height: 80, borderRadius: 12, padding: 0,
+                  background: 'var(--card-bg)',
+                  border: `2px solid ${dayRating === n ? 'var(--text)' : 'transparent'}`,
                   transform: dayRating === n ? 'scale(1.15)' : 'scale(1)',
                   transition: 'all 0.15s',
                   cursor: 'pointer',
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
                 }}
               >
-                {DAY_EMOJIS[n]}
+                <MoodPicture score={n} width={46} />
               </button>
             ))}
           </div>
@@ -148,8 +132,8 @@ export default function ReflectionModal({ onClose }) {
         {/* Reflection prompt */}
         <div style={{ width: '100%', marginBottom: 20 }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-            <p style={{ fontSize: 13, color: 'rgba(220,210,255,0.85)', fontStyle: 'italic', flex: 1, lineHeight: 1.5 }}>"{prompt}"</p>
-            <button onClick={cyclePrompt} title="Different prompt" style={{ background: 'none', color: 'rgba(180,160,255,0.5)', padding: 4, marginLeft: 8, flexShrink: 0 }}>
+            <p style={{ fontSize: 13, color: 'var(--text-2)', fontStyle: 'italic', flex: 1, lineHeight: 1.5 }}>"{prompt}"</p>
+            <button onClick={cyclePrompt} title="Different prompt" style={{ background: 'none', color: 'var(--text-2)', padding: 4, marginLeft: 8, flexShrink: 0 }}>
               <RefreshCw size={12} />
             </button>
           </div>
@@ -161,17 +145,17 @@ export default function ReflectionModal({ onClose }) {
             autoFocus
             style={{
               width: '100%', fontSize: 14, resize: 'vertical',
-              background: 'rgba(255,255,255,0.07)',
-              border: '1px solid rgba(255,255,255,0.12)',
+              background: 'var(--card-bg)',
+              border: '1px solid var(--border)',
               borderRadius: 10, padding: '10px 12px',
-              color: '#fff', lineHeight: 1.6,
+              color: 'var(--text)', lineHeight: 1.6,
             }}
           />
         </div>
 
         {/* Tomorrow's priorities */}
         <div style={{ width: '100%', marginBottom: 28 }}>
-          <p style={{ fontSize: 11, fontFamily: 'var(--font-mono)', color: 'rgba(180,160,255,0.6)', letterSpacing: '0.08em', textTransform: 'uppercase', marginBottom: 10 }}>Top priorities for tomorrow</p>
+          <p style={{ fontSize: 11, fontFamily: 'var(--font-mono)', color: 'var(--text-2)', letterSpacing: '0.08em', textTransform: 'uppercase', marginBottom: 10 }}>Top priorities for tomorrow</p>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {priorities.map((p, i) => (
               <input
@@ -181,10 +165,10 @@ export default function ReflectionModal({ onClose }) {
                 placeholder={`Priority ${i + 1}`}
                 style={{
                   fontSize: 13, width: '100%',
-                  background: 'rgba(255,255,255,0.07)',
-                  border: '1px solid rgba(255,255,255,0.12)',
+                  background: 'var(--card-bg)',
+                  border: '1px solid var(--border)',
                   borderRadius: 8, padding: '9px 12px',
-                  color: '#fff',
+                  color: 'var(--text)',
                 }}
               />
             ))}
@@ -199,9 +183,9 @@ export default function ReflectionModal({ onClose }) {
             width: '100%', padding: '14px 0', borderRadius: 12,
             fontSize: 15, fontWeight: 700, cursor: saving ? 'not-allowed' : 'pointer',
             background: dayRating > 0 || reflectionText.trim()
-              ? 'linear-gradient(135deg, #7c5cfc 0%, #a78bfa 100%)'
-              : 'rgba(255,255,255,0.12)',
-            color: '#fff',
+              ? 'var(--text)'
+              : 'var(--text-3)',
+            color: 'var(--bg)',
             border: 'none',
             transition: 'all 0.2s',
             opacity: saving ? 0.7 : 1,
@@ -211,7 +195,7 @@ export default function ReflectionModal({ onClose }) {
         </button>
 
         {/* Skip — a real, easy exit. No guilt-trip, no second confirmation. */}
-        <button onClick={handleSkip} style={{ marginTop: 16, fontSize: 13, color: 'rgba(220,210,255,0.6)', background: 'none', padding: '6px 10px' }}>
+        <button onClick={handleSkip} style={{ marginTop: 16, fontSize: 13, color: 'var(--text-2)', background: 'none', padding: '6px 10px' }}>
           Not tonight — skip
         </button>
       </div>

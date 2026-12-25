@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, Fragment } from 'react'
-import { Link } from 'react-router-dom'
-import { format, startOfWeek, endOfWeek, addWeeks, subWeeks } from 'date-fns'
+import { Link, useSearchParams } from 'react-router-dom'
+import { format, startOfWeek, endOfWeek, parseISO, addWeeks, subWeeks } from 'date-fns'
 import { supabase } from '../lib/supabase'
 import { withNetworkRetry, friendlyErrorMessage } from '../lib/network'
 import { useAuth } from '../hooks/useAuth'
@@ -102,6 +102,27 @@ export default function WeeklyPage() {
     latestWeekRef.current = weekStartStr
     if (user) { loadTasks(); loadGoals(); loadQuote(); loadPrefs() }
   }, [user, currentWeek])
+  // A priority changed from a nudge shows here straight away.
+  useEffect(() => {
+    const again = () => loadTasks()
+    window.addEventListener('tasks:refresh', again)
+    return () => window.removeEventListener('tasks:refresh', again)
+  }, [currentWeek]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // A link to one task goes to its week and opens it.
+  const [params, setParams] = useSearchParams()
+  const wanted = params.get('find')
+  useEffect(() => {
+    if (!wanted) return
+    let here = true
+    supabase.from('weekly_tasks').select('*').eq('id', wanted).eq('user_id', user.id).maybeSingle().then(({ data }) => {
+      if (!here || !data) return // Spotlight says so if it can't be found
+      setCurrentWeek(parseISO(data.week_start))
+      setDetailTask(data)
+      setParams(p => { p.delete('find'); return p }, { replace: true })
+    })
+    return () => { here = false }
+  }, [wanted, user.id, setParams])
   useEffect(() => { if (window.location.search.includes('review=1')) setShowReview(true) }, [])
 
   async function loadPrefs() {
