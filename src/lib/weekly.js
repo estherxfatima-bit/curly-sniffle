@@ -12,10 +12,10 @@ export const STATES = [['done', 'Done'], ['partly', 'Partly'], ['not_done', 'Not
 
 // ── Categories. The id is what's saved on a task; the name and colour are each person's own. ──
 const START = [
-  ['Career', '#2f4c9c'], ['Business', '#66681c'], ['Creative', '#b5521a'], ['Personal', '#ad2f5c'], ['Financial', '#1f6b66', 'Money'],
+  ['Career', '#2f4c9c'], ['Business', '#66681c'], ['Creative', '#b5521a'], ['Personal', '#ad2f5c'], ['Lifestyle', '#0f6c86'], ['Financial', '#1f6b66', 'Money'],
   ['Health/Wellness', '#74478a', 'Health'], ['Work (9–5)', '#5b5047', 'Work'], ['Other', '#7a5a3c'],
 ].map(([id, colour, name]) => ({ id, colour, name: name || id }))
-const SPARE = ['#0f6c86', '#8a5a00', '#87322a', '#3f6b34']
+const SPARE = ['#3b5f8a', '#8a5a00', '#87322a', '#3f6b34']
 export function categories(mine, tasks = []) {
   const list = START.map(c => ({ ...c, ...(mine || []).find(m => m.id === c.id) }))
   for (const m of mine || []) if (!list.some(c => c.id === m.id)) list.push(m)
