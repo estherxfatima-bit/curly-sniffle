@@ -3,7 +3,7 @@ import { format } from 'date-fns'
 import { Edit2, Trash2, Lock, Unlock, Check, Circle, ChevronRight, ChevronDown, Plus, Link2, Star, AlertTriangle, BatteryLow } from 'lucide-react'
 import ArcRing from '../ui/ArcRing'
 import PriorityDot from '../shared/PriorityDot'
-import { PRIORITY_COLORS, TRACKING_TYPE_LABELS } from '../../lib/constants'
+import { PRIORITY_COLORS, TRACKING_TYPE_LABELS, followsMoney } from '../../lib/constants'
 
 const STATUS_BADGE = {
   'Not started': 'badge-muted',
@@ -311,7 +311,7 @@ function MetricBody({ goal, progress, color, readOnly, onUpdateMetric }) {
   return (
     <div>
       <p style={{ fontFamily: 'var(--font-serif)', fontSize: 20, fontWeight: 700 }}>
-        {unit}{fmtNum(current)} <span style={{ fontSize: 13, fontWeight: 400, color: 'var(--text-3)' }}>/ {unit}{fmtNum(target)} target</span>
+        {followsMoney(goal) ? `${fmtNum(current)}% there` : <>{unit}{fmtNum(current)} <span style={{ fontSize: 13, fontWeight: 400, color: 'var(--text-3)' }}>/ {unit}{fmtNum(target)} target</span></>}
       </p>
       <div style={{ height: 8, borderRadius: 4, background: 'var(--bg-3)', overflow: 'hidden', marginTop: 8, display: 'flex' }}>
         <div style={{ height: '100%', width: `${overshoot ? barTargetPct : Math.min(pct, 100)}%`, background: color }} />
@@ -323,8 +323,9 @@ function MetricBody({ goal, progress, color, readOnly, onUpdateMetric }) {
           <span style={{ fontFamily: 'var(--font-mono)', fontSize: 9, color: 'var(--text-3)' }}>+{unit}{fmtNum(current - target)} over</span>
         </div>
       )}
-      {!readOnly && (
-        <button className="btn btn-xs btn-ghost mt-2" onClick={() => onUpdateMetric(goal)}>Update current amount</button>
+      {!readOnly && (followsMoney(goal)
+        ? <p style={{ marginTop: 8, fontSize: 13, color: 'var(--text-2)' }}>Moves by itself when you update <a href={`/finance?tab=${goal.debt_id ? 'debts' : 'savings'}`}>Finance</a>.</p>
+        : <button className="btn btn-xs btn-ghost mt-2" onClick={() => onUpdateMetric(goal)}>Update current amount</button>
       )}
     </div>
   )

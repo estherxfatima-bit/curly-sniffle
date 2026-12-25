@@ -85,16 +85,31 @@ async function spending(id, today) {
 export const runGoalsAndSpending = (today = londonDay()) => each('goals-spending', async (id, off) =>
   (weekday(today) === 3 && !off.includes('goal_stalled') ? await goals(id, today) : 0) + (off.includes('money_log') ? 0 : await spending(id, today)))
 
-// Payments with a due day set in Finance: three days before, and on the day.
-// The amount stays off the lock screen.
+// Bills and debts with a day set in Finance: three days before, and on the day.
+// On the first of the month, a minute to check balances. And anything whose 48
+// hours are up. Amounts stay off the lock screen.
 export const runPaymentsDue = (today = londonDay()) => each('money_due', async (id, off) => {
-  if (off.includes('money_due')) return 0
-  const debts = ok(await supabaseAdmin.from('debts').select('name, due_day').eq('user_id', id)).filter(d => d.due_day)
-  const on = day => debts.filter(d => {
-    const at = noon(day), end = new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth() + 1, 0)).getUTCDate()
-    return Math.min(d.due_day, end) === at.getUTCDate()
-  }).map(d => d.name)
-  const now = on(today), soon = on(plus(today, 3))
-  if (!now.length && !soon.length) return 0
-  return send(id, 'money_due', today, { title: now.length ? `Payment due today: ${now.join(', ')}` : `Payment due in 3 days: ${soon.join(', ')}`, body: now.length && soon.length ? `In 3 days: ${soon.join(', ')}` : 'Check the money is there.', link: '/finance' })
+  let sent = 0
+  if (!off.includes('money_due')) {
+    const [debts, bills] = (await Promise.all([
+      supabaseAdmin.from('debts').select('name, due_day, current_balance').eq('user_id', id).is('settled_at', null).not('due_day', 'is', null),
+      supabaseAdmin.from('fixed_expenses').select('name, due_day').eq('user_id', id).not('due_day', 'is', null),
+    ])).map(ok)
+    const all = [...bills, ...debts.filter(d => Number(d.current_balance) > 0)]
+    const on = day => all.filter(d => {
+      const at = noon(day), end = new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth() + 1, 0)).getUTCDate()
+      return Math.min(d.due_day, end) === at.getUTCDate()
+    })
+    const now = on(today), soon = on(plus(today, 3)), names = list => some(list, d => d.name)
+    if (now.length || soon.length) sent += await send(id, 'money_due', today, { title: now.length ? `Due today: ${names(now)}` : `Due in 3 days: ${names(soon)}`, body: now.length && soon.length ? `In 3 days: ${names(soon)}` : 'Check the money is there.', link: '/finance?tab=bills' })
+  }
+  if (!off.includes('money_wait')) {
+    const waits = ok(await supabaseAdmin.from('money_waits').select('id, name').eq('user_id', id).is('outcome', null).lte('decide_at', new Date().toISOString()))
+    for (const w of waits) sent += await send(id, 'money_wait', w.id, { title: `Still want it? ${w.name}`, body: 'Your 48 hours are up.', link: '/finance?wait=1' })
+  }
+  if (!off.includes('money_check') && today.endsWith('-01')) {
+    const have = await Promise.all(['debts', 'savings_accounts', 'investments'].map(async t => ok(await supabaseAdmin.from(t).select('id').eq('user_id', id).limit(1)).length))
+    if (have.some(Boolean)) sent += await send(id, 'money_check', today, { title: 'New month: are your balances still right?', body: 'It takes a minute.', link: '/finance?tab=debts&check=1' })
+  }
+  return sent
 })

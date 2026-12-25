@@ -7,7 +7,7 @@ export const isPerson = n => PEOPLE.includes(n.type)
 
 export const REMINDERS = {
   todo_morning: 'Morning: your to-dos', habits_morning: 'Morning: your habits', evening_check: "Evening: what's still to do", week_list: 'Weekly list, Wednesdays and Fridays', week_plan: 'Plan your week, Sundays', business_morning: 'Business due today', reflection: 'Daily reflection', plan_tomorrow: 'Plan tomorrow', hydration_reminder: 'Hydration',
-  streak_warning: 'Habit streaks', routine_reminder: 'Routines', goal_stalled: 'Stuck goals', money_log: 'Spending not logged', money_due: 'Payments due', partner_day: "How each other's day went", review_reminder: 'Weekly review',
+  streak_warning: 'Habit streaks', routine_reminder: 'Routines', goal_stalled: 'Stuck goals', money_log: 'Spending not logged', money_due: 'Bills and payments due', money_wait: 'When your 48 hours are up', money_check: 'Monthly balance check', partner_day: "How each other's day went", review_reminder: 'Weekly review',
 }
 export const isReminder = n => n.type in REMINDERS
 

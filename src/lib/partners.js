@@ -61,7 +61,7 @@ export const level = d => (d.future || !d.planned ? 0 : !d.done ? 1 : d.done >= 
 export function goalProgress(goal, person) {
   if (goal.tracking_type === 'metric') {
     const target = Number(goal.metric_target ?? 0), at = Number(goal.metric_current ?? 0), unit = goal.metric_unit ? ` ${goal.metric_unit}` : ''
-    return { pct: target > 0 ? Math.round((at / target) * 100) : 0, says: `${at.toLocaleString()} of ${target.toLocaleString()}${unit}`, met: 0, total: 0 }
+    return { pct: target > 0 ? Math.round((at / target) * 100) : 0, says: goal.metric_unit === '%' ? `${at}% there` : `${at.toLocaleString()} of ${target.toLocaleString()}${unit}`, met: 0, total: 0 }
   }
   if (goal.tracking_type === 'theme') {
     const under = person.goals.filter(g => g.parent_goal_id === goal.id), met = under.filter(g => goalProgress(g, person).pct >= 100).length

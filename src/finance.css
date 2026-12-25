@@ -1,0 +1,139 @@
+/* ── Finance ── sits on top of the wk- pieces in weekly.css */
+.mo { --mo-fill: var(--finance); }
+[data-look] .mo { --mo-fill: var(--wellness); }
+.mo a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.mo section { margin-bottom: 40px; }
+.mo section > h2 { margin-bottom: 10px; font-size: 27px; font-weight: 700; line-height: 1.2; letter-spacing: -.03em; }
+.mo h3 { margin: 0 0 8px !important; font-size: 17.5px; font-weight: 600; }
+.mo small { display: block; font-size: 15px; font-weight: 400; line-height: 1.45; color: var(--text-2); }
+.mo .mo-danger { color: var(--danger); }
+.mo .mo-danger b, .mo b.mo-danger { font-weight: 600; }
+
+.mo-head { grid-template-columns: 1fr 1fr; }
+.mo-head .mo-top { margin: 6px 0 0; }
+.mo-head nav button:disabled { opacity: .35; }
+.wk-head > .mo-more { justify-content: flex-end; gap: 12px; }
+.mo-more p { margin: 0; font-size: 16.5px; font-weight: 500; line-height: 1.5; }
+.mo-tabs button i { font-style: normal; }
+.mo-two { display: flex; flex-wrap: wrap; gap: 6px 34px; }
+.mo-two b { display: block; font-size: 27px; line-height: 1.2; letter-spacing: -.03em; }
+.mo-bar { position: relative; width: 100%; height: 8px; border-radius: 9px; background: var(--bg-3); }
+.mo-bar i { display: block; height: 100%; border-radius: 9px; }
+.mo-bar em { position: absolute; top: -6px; bottom: -6px; width: 3px; margin-left: -1.5px; border-radius: 3px; background: var(--text); }
+.mo-more .mo-bar { height: 11px; background: color-mix(in srgb, var(--look-on, var(--text)) 26%, transparent); }
+.mo-more .mo-bar i { background: var(--look-on, var(--text)); }
+.mo-more .mo-bar em { background: var(--look-on, var(--text)); outline: 2px solid var(--look-panel, var(--bg-2)); }
+
+.wk .mo-usual > button { padding: 8px 15px; border: 0; border-radius: 99px; background: var(--bg-2); font-size: 15.5px; font-weight: 500; color: var(--text); }
+.wk .mo-usual p { padding: 8px 0; font-size: 15.5px; }
+.mo-add .wk-fields { align-items: center; gap: 8px 14px; }
+.mo-add .mo-usual { gap: 8px; }
+.wk.mo .mo-add { margin-bottom: 34px; }
+
+.mo-split { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 0 64px; align-items: start; }
+.mo-switch { display: flex; gap: 24px; margin-bottom: 14px; }
+.wk .mo-switch button { padding: 0; border: 0; background: none; font-size: 27px; font-weight: 700; line-height: 1.2; letter-spacing: -.03em; color: var(--text-3); }
+.wk .mo-switch button[aria-pressed="true"] { color: var(--text); }
+.wk .mo-tip { padding: 20px 24px 22px; border-radius: 18px; background: var(--card-bg); font-size: 16.5px; line-height: 1.5; }
+.mo-tip > h2 { font-size: 22px !important; }
+.mo-tip p + p, .mo-tip .btn + p { margin-top: 10px; }
+.mo-links { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 22px; margin-top: 12px !important; }
+
+.wk .mo-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; width: 100%; padding: 12px 0; border: 0; border-bottom: 1px solid var(--border); background: none; text-align: left; font-size: 17px; font-weight: 500; color: var(--text); }
+.mo-row > b { flex: none; font-weight: 500; }
+.mo-row p, .mo-row > button:first-child { min-width: 0; overflow-wrap: anywhere; }
+.wk .mo-row > button:first-child { flex: 1; padding: 0; border: 0; background: none; text-align: left; font: inherit; font-weight: 500; color: var(--text); }
+.mo-row > span { flex: none; display: flex; gap: 16px; font-size: 15.5px; font-weight: 400; }
+button.mo-row:hover b, .mo-cat > button:hover span, .mo-debt > button:hover span { text-decoration: underline; text-underline-offset: 4px; }
+.wk .mo-cat > button, .wk .mo-debt > button { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; width: 100%; padding: 13px 0 8px; border: 0; background: none; text-align: left; font-size: 17px; font-weight: 500; color: var(--text); }
+.mo-cat b { flex: none; font-weight: 400; }
+.mo-debt { padding-bottom: 18px; border-bottom: 1px solid var(--border); }
+.wk .mo-debt > button { padding: 15px 0 2px; font-size: 20px; font-weight: 600; letter-spacing: -.015em; }
+.mo-debt > button span { min-width: 0; overflow-wrap: anywhere; }
+.mo-debt em { display: inline-block; margin-left: 10px; padding: 3px 12px; border-radius: 99px; background: var(--text); font-size: 14px; font-style: normal; font-weight: 500; letter-spacing: 0; vertical-align: 2px; color: var(--bg); }
+.mo-debt > .wk-quiet { line-height: 1.5; }
+.mo-debt > .mo-bar { margin-top: 10px; }
+.mo-in { margin: 12px 0 4px; padding: 14px 18px; border-radius: 16px; background: var(--card-bg); font-size: 16px; line-height: 1.5; }
+.mo-in > .mo-links { margin: 0 0 10px !important; }
+.wk .mo-item { display: flex; align-items: center; justify-content: space-between; gap: 14px; width: 100%; padding: 9px 0; border: 0; background: none; text-align: left; font-size: 16px; color: var(--text); }
+.mo-item span { min-width: 0; overflow-wrap: anywhere; }
+.mo-item b { flex: none; font-weight: 500; }
+.mo-item .wk-link { margin-left: 10px; padding: 0; font-size: 15px; font-weight: 400; }
+.mo-ask { margin-top: 10px !important; font-size: 15.5px !important; }
+.mo-ask span { display: inline-flex; gap: 16px; margin-left: 6px; }
+
+.mo-three { display: flex; flex-wrap: wrap; gap: 8px 48px; margin-bottom: 20px; font-size: 15.5px; color: var(--text-2); }
+.mo-three b { display: block; font-size: 27px; font-weight: 700; line-height: 1.25; letter-spacing: -.03em; color: var(--text); }
+.mo-weeks { display: grid; gap: 14px; margin-bottom: 14px; }
+.mo-weeks > div { min-width: 0; }
+.mo-weeks > div > div { display: flex; align-items: flex-end; gap: 4px; height: 130px; border-bottom: 1px solid var(--border); }
+.wk .mo-weeks button { flex: 1; display: flex; align-items: flex-end; min-width: 0; height: 100%; padding: 0; border: 0; border-radius: 6px; background: none; opacity: 1; }
+.mo-weeks button i { display: block; width: 100%; min-height: 3px; border-radius: 4px 4px 0 0; background: var(--mo-fill); }
+.mo-weeks button i.over { background: var(--danger); }
+.mo-weeks button:disabled i { background: var(--border); }
+.wk .mo-weeks button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--text); }
+.mo-weeks p b { display: block; margin-top: 8px; font-size: 16px; font-weight: 600; line-height: 1.4; min-height: 1.4em; }
+.mo-weeks small { white-space: nowrap; }
+
+.mo-tuck section { margin: 0; border-top: 1px solid var(--border); }
+.mo-tuck section:last-child { border-bottom: 1px solid var(--border); }
+.wk .mo-tuck section > button { display: flex; justify-content: space-between; gap: 14px; width: 100%; padding: 16px 0; border: 0; background: none; font-size: 17.5px; font-weight: 600; text-align: left; color: var(--text); }
+.mo-tuck section > button b { font-weight: 400; color: var(--text-2); }
+.mo-tuck section > .wk-quiet { padding-bottom: 14px; }
+.mo-tuck .mo-row:last-of-type { border-bottom: 0; }
+
+.mo-form { margin: 12px 0; padding: 20px; border-radius: 16px; background: var(--card-bg); }
+.mo-in .mo-form { margin: 0; padding: 4px 0; }
+.mo-form > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 16px 20px; }
+.mo-form > .mo-one { grid-template-columns: minmax(0, 1fr); }
+.mo-field label { display: block; margin-bottom: 6px; font-family: inherit; font-size: 15px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--text); }
+.wk .mo-field :is(input, select) { width: 100%; min-height: 46px; padding: 9px 13px; font-size: 16.5px; }
+.mo-field small { margin-top: 5px; font-size: 14.5px; }
+.mo-unit { display: flex; align-items: center; gap: 7px; }
+.mo-unit i { font-style: normal; color: var(--text-2); }
+.mo-check { display: flex; align-items: center; gap: 10px; margin: 0; font-family: inherit; font-size: 15.5px; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--text); }
+.mo-form > .mo-check { margin-top: 16px; }
+.mo-form footer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin-top: 18px; font-size: 15.5px; }
+.mo-form .mo-last { margin-left: auto; }
+.mo-tip input[type="range"] { width: 100%; margin: 18px 0 6px; padding: 0; accent-color: var(--text); }
+.mo-tip input[type="range"] { height: 26px; appearance: none; border: 0; background: linear-gradient(var(--text-3), var(--text-3)) center / 100% 6px no-repeat; border-radius: 9px; box-shadow: none; }
+.mo-tip input[type="range"]::-webkit-slider-thumb { appearance: none; width: 26px; height: 26px; border: 0; border-radius: 50%; background: var(--text); cursor: grab; }
+.mo-tip input[type="range"]::-moz-range-thumb { width: 26px; height: 26px; border: 0; border-radius: 50%; background: var(--text); cursor: grab; }
+.mo-row + .wk-quiet { margin-top: 12px; }
+.mo-ends { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 14px; font-size: 15px; color: var(--text-2); }
+.mo-ends b { font-size: 17px; font-weight: 600; color: var(--text); }
+.mo-done { margin-top: 14px; }
+.mo-done summary { padding: 6px 0; font-size: 15.5px; cursor: pointer; }
+.wk .mo-help { line-height: 1.55; }
+.mo-now { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin: 0; padding: 9px 0; font-family: inherit; font-size: 16.5px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--text); }
+.wk .mo-now input { width: 130px; min-height: 44px; font-size: 16.5px; }
+.wk-side .mo { min-height: 100%; }
+.wk-side form > section { margin: 22px 0; }
+
+@media (max-width: 1000px) { .mo-split { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 768px) {
+  .mo-head { grid-template-columns: minmax(0, 1fr); }
+  .mo-head > div:first-child { padding-bottom: 0; }
+  .mo-more p { font-size: 15.5px; }
+  .mo-two { gap: 6px 26px; }
+  .mo-two b { font-size: 22px; }
+  .mo-tabs { margin-bottom: 20px; }
+  .wk .mo-tabs > div:first-child { flex-wrap: nowrap; margin: 0 -16px 0 0; padding-right: 16px; overflow-x: auto; scrollbar-width: none; }
+  .mo-tabs button { flex: none; }
+  .mo-tabs button i { display: none; }
+  .mo section > h2, .wk .mo-switch button { font-size: 23px; }
+  .wk .mo-tip { padding: 18px 18px 20px; }
+  .mo-in { padding: 12px 14px; }
+  .mo-form { padding: 16px; }
+  .mo-weeks { gap: 8px; }
+  .mo-weeks > div > div { gap: 2px; height: 110px; }
+  .mo-weeks small { font-size: 12.5px; }
+  .mo-weeks p b { font-size: 14px; }
+  .mo-three { justify-content: space-between; gap: 8px 16px; }
+}
+
+.im-pill { padding: 9px 17px; border: 0; border-radius: 99px; background: var(--bg-2); font-size: 15.5px; font-weight: 500; color: var(--text); }
+.im-pill[aria-pressed="true"] { background: var(--text); color: var(--bg); }
+.im-new { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.im-new :is(input, select) { flex: 1 1 150px; min-height: 44px; font-size: 16px; }
+.im-past { margin-top: 18px; padding: 6px 0; border: 0; background: none; font-size: 15.5px; text-decoration: underline; text-underline-offset: 3px; color: var(--text); }

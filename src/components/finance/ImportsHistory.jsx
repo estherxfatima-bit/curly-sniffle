@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { format, parseISO } from 'date-fns'
 import { Undo2, FileText, Camera } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 
@@ -29,7 +30,7 @@ export default function ImportsHistory({ userId, onUndone }) {
   }, [userId])
 
   async function undoImport(imp) {
-    if (!window.confirm(`Remove all ${imp.transaction_count} transaction${imp.transaction_count === 1 ? '' : 's'} from this import? This can't be undone.`)) return
+    if (!window.confirm(`Remove all ${imp.transaction_count} transaction${imp.transaction_count === 1 ? '' : 's'} from this upload? This can’t be undone.`)) return
     setUndoingId(imp.id)
     await supabase.from('variable_expenses').delete().eq('import_id', imp.id)
     await supabase.from('transaction_imports').update({ status: 'undone', undone_at: new Date().toISOString() }).eq('id', imp.id)
@@ -40,7 +41,7 @@ export default function ImportsHistory({ userId, onUndone }) {
 
   if (loading) return null
   if (imports.length === 0) {
-    return <p style={{ fontSize: 13, color: 'var(--text-3)' }}>No imports yet — use "Import transactions" to bring in a bank statement or photos.</p>
+    return <p style={{ fontSize: 15, color: 'var(--text-3)' }}>Nothing uploaded yet.</p>
   }
 
   return (
@@ -49,16 +50,15 @@ export default function ImportsHistory({ userId, onUndone }) {
         <div key={imp.id} className="card" style={{ padding: '12px 14px', display: 'flex', alignItems: 'center', gap: 10 }}>
           {imp.source === 'screenshot' ? <Camera size={15} color="var(--text-3)" /> : <FileText size={15} color="var(--text-3)" />}
           <div style={{ flex: 1, minWidth: 0 }}>
-            <p style={{ fontSize: 13, fontWeight: 500 }}>
+            <p style={{ fontSize: 15, fontWeight: 500 }}>
               {imp.file_name || (imp.source === 'screenshot' ? 'Photos' : 'Statement')}
-              {imp.account_label ? ` · ${imp.account_label}` : ''}
+              {imp.account_label ? `, ${imp.account_label}` : ''}
             </p>
-            <p className="mono" style={{ fontSize: 10.5, color: 'var(--text-3)' }}>
-              {imp.date_range_start ? `${imp.date_range_start} → ${imp.date_range_end}` : ''}
-              {imp.date_range_start ? ' · ' : ''}
+            <p style={{ fontSize: 15, color: 'var(--text-3)' }}>
+              {imp.date_range_start ? `${format(parseISO(imp.date_range_start), 'd MMM')} to ${format(parseISO(imp.date_range_end || imp.date_range_start), 'd MMM')}, ` : ''}
               {imp.transaction_count} transaction{imp.transaction_count === 1 ? '' : 's'}
-              {imp.status === 'pending_review' ? ' · awaiting review' : ''}
-              {imp.status === 'undone' ? ' · undone' : ''}
+              {imp.status === 'pending_review' ? ', not finished' : ''}
+              {imp.status === 'undone' ? ', undone' : ''}
             </p>
           </div>
           {imp.status === 'committed' && (
