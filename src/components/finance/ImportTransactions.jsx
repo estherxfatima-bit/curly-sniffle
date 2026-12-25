@@ -10,7 +10,7 @@ import {
   parseStatementCSV, statementTxnHash, merchantKeyword,
   findDuplicateMatch, splitTotalMatches,
 } from '../../lib/financeUtils'
-import { guessCategory, isOwnMove } from '../../lib/money'
+import { billFor, guessCategory, isOwnMove } from '../../lib/money'
 
 const LAST = 'financeImportLastAccountLabel'
 const KINDS = ['Current account', 'Credit card', 'Savings']
@@ -28,7 +28,7 @@ function fileToBase64(file) {
 // review flow: parse/extract -> confirm account + date range -> review each
 // row (category, exclude, transfer, shared cost, split, duplicate check) ->
 // explicit confirm. Nothing reaches variable_expenses before that confirm.
-export default function ImportTransactions({ userId, categoryRules, existingExpenses, accounts = [], onAccounts, onPast, onCommitted, onClose }) {
+export default function ImportTransactions({ userId, categoryRules, existingExpenses, bills = [], accounts = [], onAccounts, onPast, onCommitted, onClose }) {
   useLockBodyScroll()
   const csvFileRef = useRef(null)
   const imageFileRef = useRef(null)
@@ -104,7 +104,7 @@ export default function ImportTransactions({ userId, categoryRules, existingExpe
         import_id: importRow.id, user_id: userId,
         date: c.date, description: c.description, amount: c.amount,
         category: suggested,
-        excluded: c.isExpense === false || dup.confidence === 'exact' || dup.confidence === 'likely',
+        excluded: c.isExpense === false || !!billFor(c.description, c.amount, bills) || dup.confidence === 'exact' || dup.confidence === 'likely',
         is_transfer: c.isExpense !== false && isOwnMove(c.description, accounts, accountLabel),
         duplicate_of: matchFromExisting ? dup.match.id : null,
         duplicate_of_pending: dup.match && !matchFromExisting ? dup.match.id : null,
@@ -130,6 +130,7 @@ export default function ImportTransactions({ userId, categoryRules, existingExpe
       ...r,
       included: !r.excluded,
       guessed: r.category,
+      bill: billFor(r.description, Number(r.amount), bills)?.name,
       showSplit: false,
       splits: r.splits || [],
       matchDescription: matchLabels?.[i] ?? (r.duplicate_of ? (existingExpenses.find(e => e.id === r.duplicate_of)?.name || null) : null),
@@ -437,6 +438,7 @@ function ReviewRow({ row: r, idx, updateRow, toggleSplit, updateSplitPart, addSp
           <p style={{ fontSize: 14, color: 'var(--text-3)' }}>
             {r.date ? format(parseISO(r.date), 'EEE d MMM') : 'No date'}
             {uncertain?.length ? `, unclear: ${uncertain.join(', ')}` : ''}
+            {r.bill ? `, already in your Bills as ${r.bill}` : ''}
             {r.is_transfer ? ', your own money moving, not counted' : ''}
           </p>
         </div>

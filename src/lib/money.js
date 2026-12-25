@@ -191,3 +191,29 @@ export function isOwnMove(text, accounts = [], from = '') {
   if (/\b(credit card (payment|bill)|card repayment|payment received|payment,? thank you|to (a |your |my )?(savings|pot)|pot transfer|round ?up|top[- ]?up (to|from) pot|internal transfer|own account)\b/.test(t)) return true
   return accounts.some(a => a.name && a.name !== from && a.name.trim().length >= 4 && t.includes(a.name.trim().toLowerCase()))
 }
+
+// A line in a bank file that's already covered by one of your bills, at your
+// share or the whole amount, so it isn't counted a second time.
+const PLAIN = ['insurance', 'subscription', 'electricity', 'water', 'phone', 'mobile', 'lessons', 'driving', 'monthly', 'contribution', 'payment', 'broadband', 'internet']
+export function billFor(text, amount, bills = []) {
+  const t = text.toLowerCase()
+  return bills.find(b => {
+    const near = [1, 2].some(n => Math.abs(amount - Number(b.amount) * n) <= Number(b.amount) * n * 0.1)
+    return near && b.name.toLowerCase().split(/[^a-z0-9]+/).some(w => w.length >= 5 && !PLAIN.includes(w) && t.includes(w))
+  }) || null
+}
+
+// What you had at the end of each day it changed, ending with today.
+export function history(entries, key, now) {
+  const days = {}
+  for (const e of [...entries].sort((a, b) => (a.date + a.created_at < b.date + b.created_at ? -1 : 1))) days[e.date] = Number(e[key])
+  return Object.entries({ ...days, [day(new Date())]: now }).sort(([a], [b]) => (a < b ? -1 : 1)).map(([date, value]) => ({ date, value }))
+}
+
+// Where a month's income goes. rest is what's left, or less than nothing.
+export function monthPlan({ income, bills, debts, savings, taxRate, monthly, spend }) {
+  const comes = sum(income, i => toMonthly(Number(i.amount), i.frequency))
+  const tax = sum(income.filter(i => i.is_self_employed), i => toMonthly(Number(i.amount), i.frequency)) * taxRate
+  const parts = [['bills', 'Bills', sum(bills)], ['spend', 'Spending', spend || 0], ['save', 'Savings', sum(savings, s => toMonthly(Number(s.amount), s.frequency)) + tax], ['debt', 'Debts', openDebts(debts).length ? monthly : 0]].filter(p => p[2] > 0).map(([id, name, amount]) => ({ id, name, amount }))
+  return { comes, parts, tax, rest: comes - sum(parts) }
+}
