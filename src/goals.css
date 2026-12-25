@@ -1,0 +1,78 @@
+/* ── Goals ── uses the wk- and mo- pieces */
+.gl-head { display: flex; gap: 4px; height: 13px; }
+.gl-head i { flex: 1; border-radius: 4px; background: color-mix(in srgb, var(--look-on, var(--text)) 26%, transparent); }
+.gl-head i.on { background: var(--look-on, var(--text)); }
+.gl .wk-bar-top > .wk-link { margin-left: auto; }
+.gl-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.gl-card { display: flex; flex-direction: column; min-width: 0; padding: 19px 22px 21px; border-radius: 18px; background: var(--card-bg); }
+.gl-card header { display: flex; justify-content: space-between; gap: 14px; margin-bottom: 7px; font-size: 15px; color: var(--text-2); }
+.gl-tag { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; color: var(--text); }
+.gl-tag::before { content: ''; width: 12px; height: 12px; border-radius: 4px; background: var(--fill); }
+.gl :is(.gl-tag, .gl-blocks) { --fill: var(--k); }
+[data-theme="dark"] .gl :is(.gl-tag, .gl-blocks) { --fill: color-mix(in srgb, var(--k) 58%, #fff); }
+.wk .gl-name { padding: 0; border: 0; background: none; text-align: left; font-size: 22.5px; font-weight: 700; line-height: 1.22; letter-spacing: -.025em; color: var(--text); overflow-wrap: anywhere; }
+.gl-name:hover { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1.5px; }
+.gl-blocks { display: flex; gap: 4px; height: 12px; margin: 15px 0 13px; }
+.gl-cards .gl-name + .gl-blocks { margin-top: auto; transform: translateY(0); }
+.gl-cards .gl-name { margin-bottom: 15px; }
+.gl-blocks i { flex: 1; min-width: 0; border-radius: 4px; background: var(--bg-3); overflow: hidden; }
+.gl-blocks i.on, .gl-blocks i b { background: var(--fill); }
+.gl-blocks i b { display: block; height: 100%; }
+.gl-blocks.plain { --fill: var(--mo-fill); height: 8px; margin: 0 0 16px; }
+.gl-step { display: flex; align-items: flex-start; gap: 13px; padding: 7px 0; font-size: 16.5px; line-height: 1.4; }
+.gl-step > :last-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.gl .gone { color: var(--text-2); text-decoration: line-through; }
+.gl-card footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; margin-top: 12px; font-size: 15px; color: var(--text-2); }
+.gl .gl-done { padding: 6px 0; font-size: 16.5px; font-weight: 500; }
+
+.gl-year { display: grid; gap: 14px; }
+.gl-year .gl-card { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 34px; align-items: center; }
+.gl-year .gl-card .wk-quiet { margin-top: 8px; line-height: 1.45; }
+.gl-sub .gl-blocks { margin: 15px 0 7px; }
+.gl-sub p, .wk .gl-sub button { padding: 0; border: 0; background: none; text-align: left; font-size: 15px; color: var(--text-2); }
+.gl-quarters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; align-self: stretch; }
+.gl-quarters > div { display: flex; flex-direction: column; gap: 6px; min-height: 120px; padding: 12px; border: 1.5px dashed var(--border-light, var(--border)); border-radius: 12px; font-size: 14.5px; line-height: 1.38; color: var(--text-2); }
+.gl-quarters > .set { border-color: transparent; background: var(--bg-3); }
+.gl-quarters b { font-weight: 600; color: var(--text); }
+.wk .gl-quarters button { padding: 0; border: 0; background: none; text-align: left; font-size: 14.5px; line-height: 1.38; color: var(--text); overflow-wrap: anywhere; }
+.gl-quarters small { margin-top: 3px; font-size: 14px; }
+.wk .gl-quarters .add { width: fit-content; text-decoration: underline; text-underline-offset: 3px; color: var(--text-2); }
+.gl-year > section { margin-top: 22px; }
+
+.gl-past section { margin-bottom: 34px; }
+.gl-past section > header { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; margin-bottom: 4px; }
+.gl-past article { border-bottom: 1px solid var(--border); }
+.wk .gl-past article > button { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 14px; width: 100%; padding: 16px 0 10px; border: 0; background: none; text-align: left; font-size: 17.5px; color: var(--text); }
+.gl-past article > button b { font-weight: 600; }
+.gl-past article > button span { font-size: 15.5px; color: var(--text-2); }
+.gl-in { padding: 0 0 16px; }
+.gl-win { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; font-size: 16.5px; line-height: 1.4; }
+.gl-win p { min-width: 0; overflow-wrap: anywhere; }
+
+.gl-open { font-size: 16.5px; line-height: 1.5; }
+.gl-open section { margin: 26px 0 0; }
+.gl-open ul { margin: 0; padding-left: 20px; }
+.gl-open .gl-text { white-space: pre-line; overflow-wrap: anywhere; }
+.gl-open .gl-about { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-bottom: 8px; font-size: 15px; color: var(--text-2); }
+.gl-open .gl-text, .gl-open .wk-quiet { margin-bottom: 8px; }
+.gl-open .wk-quiet .wk-link { text-align: left; }
+.gl-ms { border-bottom: 1px solid var(--border); }
+.wk .gl-ms-name { padding: 0; border: 0; background: none; text-align: left; font-size: 16.5px; line-height: 1.4; color: var(--text); }
+.gl-ms-in { padding: 0 0 12px 39px; }
+.gl-ms-in form input { width: 100%; padding: 8px 0 !important; border: 0 !important; background: none !important; box-shadow: none; font-size: 16px; }
+.gl-ms-in .wk-link { padding: 2px 0; font-size: 15px; }
+.gl-ms-in .mo-links { margin-top: 4px !important; }
+.gl-open > footer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin-top: 32px; }
+.gl-left { padding: 15px 0; border-bottom: 1px solid var(--border); font-size: 16.5px; }
+.gl-left > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin-top: 10px; }
+
+@media (max-width: 1000px) { .gl-year .gl-card { grid-template-columns: minmax(0, 1fr); gap: 16px; } }
+@media (max-width: 768px) {
+  .gl-cards { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .wk.gl .mo-tabs > div:first-child button { padding: 9px 12px; font-size: 15px; }
+  .gl-card { padding: 16px 18px 18px; }
+  .wk .gl-name { font-size: 20px; }
+  .gl-quarters { grid-template-columns: 1fr 1fr; }
+  .gl-quarters > div { min-height: 78px; }
+  .gl .wk-ask { flex-direction: column; align-items: flex-start; }
+}

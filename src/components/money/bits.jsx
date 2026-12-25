@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { X } from 'lucide-react'
 import { num, useSave } from '../../hooks/useSave'
 import { sanitizeAmountInput } from '../../lib/financeUtils'
@@ -53,5 +53,10 @@ export function Form({ fields, start = {}, say = 'Save', onSave, onDelete, onClo
 export const Bar = ({ pct, colour, mark, label }) => <div className="mo-bar" role="img" aria-label={label}><i style={{ width: `${Math.max(0, Math.min(100, pct || 0))}%`, background: colour }} />{mark != null && <em style={{ left: `${mark}%` }} />}</div>
 
 export function Side({ title, onClose, children }) {
-  return <div className="wk-side" onClick={e => e.target === e.currentTarget && onClose()} onKeyDown={e => e.key === 'Escape' && onClose()}><aside className="wk mo" role="dialog" aria-modal="true" aria-label={title}><header><h2>{title}</h2><button aria-label="Close" autoFocus onClick={onClose}><X size={22} /></button></header>{children}</aside></div>
+  useEffect(() => { // wherever the cursor is
+    const key = e => { if (e.key === 'Escape') onClose() }
+    document.addEventListener('keydown', key)
+    return () => document.removeEventListener('keydown', key)
+  })
+  return <div className="wk-side" onClick={e => e.target === e.currentTarget && onClose()}><aside className="wk mo" role="dialog" aria-modal="true" aria-label={title}><header><h2>{title}</h2><button aria-label="Close" autoFocus onClick={onClose}><X size={22} /></button></header>{children}</aside></div>
 }

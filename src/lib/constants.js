@@ -39,7 +39,7 @@ export const DEFAULT_TODO_CATEGORIES = [
   { name: 'Health',   colour: '#3d8a62' },
 ]
 
-export const GOAL_CATEGORIES = ['Career', 'Business', 'Creative', 'Financial', 'Personal', 'Wellness']
+export const GOAL_CATEGORIES = ['Career', 'Business', 'Creative', 'Financial', 'Personal', 'Lifestyle', 'Wellness']
 
 // Quarterly goals track progress as a manual metric or via milestones.
 // Yearly goals track progress as a manual metric or as a theme (a count of

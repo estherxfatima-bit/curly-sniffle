@@ -1,0 +1,20 @@
+import { Mark } from '../weekly/bits'
+import { dated, milestonesOf, progressOf, amount } from '../../lib/goals'
+import { colourVars } from '../../lib/weekly'
+
+export const Tag = ({ cat }) => <span className="gl-tag" style={colourVars(cat.colour)}>{cat.name}</span>
+
+// One block for each milestone, filled in as it's met.
+export function Blocks({ goal, all, cat }) {
+  const p = progressOf(goal, all)
+  if (goal.tracking_type === 'metric') return <div className="gl-blocks" style={colourVars(cat.colour)} role="img" aria-label={amount(goal)}><i><b style={{ width: `${Math.min(100, p.pct)}%` }} /></i></div>
+  const own = milestonesOf(goal, all.milestones)
+  return <div className="gl-blocks" style={colourVars(cat.colour)} role="img" aria-label={`${p.done} of ${p.total} milestones met`}>{own.length ? [...own].sort((a, b) => b.complete - a.complete).map(m => <i key={m.id} className={m.complete ? 'on' : ''} />) : <i />}</div>
+}
+
+export const Step = ({ m, onTick, children, busy }) => (
+  <div className="gl-step" data-find={m.id}>
+    <button type="button" className="wk-tick" disabled={busy} aria-pressed={m.complete} aria-label={`${m.complete ? 'Not finished after all' : 'Done'}: ${m.title}`} onClick={() => onTick(m)}><Mark state={m.complete ? 'done' : ''} /></button>
+    {children || <p>{m.title}{m.target_date && <small className={!m.complete && m.target_date < new Date().toLocaleDateString('en-CA') ? 'mo-danger' : ''}>{dated(m.target_date)}</small>}</p>}
+  </div>
+)
