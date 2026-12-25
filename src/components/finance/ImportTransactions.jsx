@@ -38,7 +38,6 @@ export default function ImportTransactions({ userId, categoryRules, existingExpe
   const [otherPending, setOtherPending] = useState([]) // other imports awaiting review
 
   const [importId, setImportId] = useState(null)
-  const [source, setSource] = useState(null)
   const [fileLabel, setFileLabel] = useState('')
   const [accountLabel, setAccountLabel] = useState(() => {
     try { const last = localStorage.getItem(LAST); return accounts.some(a => a.name === last) ? last : accounts[0]?.name || '' } catch { return accounts[0]?.name || '' }
@@ -124,7 +123,6 @@ export default function ImportTransactions({ userId, categoryRules, existingExpe
 
   function openReview(importRow, pendingRows, matchLabels) {
     setImportId(importRow.id)
-    setSource(importRow.source)
     setFileLabel(importRow.file_name || '')
     setDateStart(importRow.date_range_start || '')
     setDateEnd(importRow.date_range_end || '')
