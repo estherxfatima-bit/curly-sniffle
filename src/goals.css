@@ -1,20 +1,23 @@
 /* ── Goals ── uses the wk- and mo- pieces */
-.gl-head { display: flex; gap: 4px; height: 13px; }
-.gl-head i { flex: 1; border-radius: 4px; background: color-mix(in srgb, var(--look-on, var(--text)) 26%, transparent); }
-.gl-head i.on { background: var(--look-on, var(--text)); }
 .gl .wk-bar-top > .wk-link { margin-left: auto; }
 .gl-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .gl-card { display: flex; flex-direction: column; min-width: 0; padding: 19px 22px 21px; border-radius: 18px; background: var(--card-bg); }
 .gl-card header { display: flex; justify-content: space-between; gap: 14px; margin-bottom: 7px; font-size: 15px; color: var(--text-2); }
+.gl-fig { display: inline-flex; align-items: baseline; gap: 10px; white-space: nowrap; font-size: 15px; color: var(--text-2); }
+.gl-fig b, .gl-past article > button span b { font-size: 20px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; color: var(--text); }
+.gl-card header { align-items: baseline; }
+.gl-quarters .gl-fig, .gl-sub .gl-fig { flex-direction: row-reverse; gap: 7px; }
+.gl-quarters .gl-fig { flex-wrap: wrap; justify-content: flex-end; white-space: normal; }
+.gl-quarters .gl-fig b, .gl-sub .gl-fig b { font-size: 16px; }
+.gl-sub button .gl-fig { display: flex; justify-content: flex-end; }
+.gl-past article > button span b { margin-left: 14px; font-size: 18px; }
 .gl-tag { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; color: var(--text); }
 .gl-tag::before { content: ''; width: 12px; height: 12px; border-radius: 4px; background: var(--fill); }
 .gl :is(.gl-tag, .gl-blocks) { --fill: var(--k); }
-[data-theme="dark"] .gl :is(.gl-tag, .gl-blocks) { --fill: color-mix(in srgb, var(--k) 58%, #fff); }
+[data-theme="dark"] .gl :is(.gl-tag, .gl-blocks:not(.plain)) { --fill: color-mix(in srgb, var(--k) 58%, #fff); }
 .wk .gl-name { padding: 0; border: 0; background: none; text-align: left; font-size: 22.5px; font-weight: 700; line-height: 1.22; letter-spacing: -.025em; color: var(--text); overflow-wrap: anywhere; }
 .gl-name:hover { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1.5px; }
 .gl-blocks { display: flex; gap: 4px; height: 12px; margin: 15px 0 13px; }
-.gl-cards .gl-name + .gl-blocks { margin-top: auto; transform: translateY(0); }
-.gl-cards .gl-name { margin-bottom: 15px; }
 .gl-blocks i { flex: 1; min-width: 0; border-radius: 4px; background: var(--bg-3); overflow: hidden; }
 .gl-blocks i.on, .gl-blocks i b { background: var(--fill); }
 .gl-blocks i b { display: block; height: 100%; }
@@ -75,4 +78,33 @@
   .gl-quarters { grid-template-columns: 1fr 1fr; }
   .gl-quarters > div { min-height: 78px; }
   .gl .wk-ask { flex-direction: column; align-items: flex-start; }
+}
+
+.wk .gl-quarter > button { display: flex; align-items: baseline; gap: 12px; width: 100%; padding: 9px 0; border: 0; background: none; text-align: left; font-size: 16.5px; line-height: 1.4; color: var(--text); }
+.gl-quarter > button:hover span { text-decoration: underline; text-underline-offset: 3px; }
+.gl-quarter > button i { flex: none; width: 12px; height: 12px; border-radius: 4px; background: var(--k); }
+[data-theme="dark"] .gl-quarter > button i { background: color-mix(in srgb, var(--k) 58%, #fff); }
+.gl-quarter > button span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.gl-quarter > button b { font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.gl-ring { flex: none; overflow: visible; }
+.gl-ring circle { fill: none; stroke: var(--bg-3); }
+.gl-ring .on { stroke: var(--k, var(--mo-fill)); }
+[data-theme="dark"] .gl-ring[style*="--k"] .on { stroke: color-mix(in srgb, var(--k) 58%, #fff); }
+.gl-ring text { fill: var(--text); font-weight: 700; letter-spacing: -.03em; }
+.mo-head .gl-ring circle { stroke: color-mix(in srgb, var(--look-on, var(--text)) 24%, transparent); }
+.mo-head .gl-ring .on { stroke: var(--look-on, var(--text)); }
+.mo-head .gl-ring text { fill: var(--look-on, var(--text)); }
+.gl .mo-head .mo-more:has(.gl-ring) { display: flex; flex-direction: row-reverse; align-items: center; justify-content: flex-start; gap: 28px; }
+.gl-lead { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; margin-bottom: 10px; }
+.gl-lead > div { display: grid; gap: 6px; min-width: 0; justify-items: start; }
+.gl-lead small { font-size: 15px; color: var(--text-2); }
+.gl-open-ring { display: flex; align-items: center; gap: 22px; margin: 20px 0 4px; }
+.gl-open-ring p { font-size: 16.5px; color: var(--text-2); }
+.gl-open-ring b { display: block; font-size: 26px; line-height: 1.15; letter-spacing: -.03em; color: var(--text); }
+@media (max-width: 768px) {
+  .gl .mo-head:has(.gl-ring) { position: relative; }
+  .gl .mo-head .mo-more:has(.gl-ring) { display: block; min-height: 0; padding-top: 0; }
+  .gl .mo-head .gl-ring { position: absolute; right: 18px; top: 58px; width: 96px !important; height: 96px !important; }
+  .gl .mo-head:has(.gl-ring) h1 ~ p { max-width: calc(100% - 112px); }
 }

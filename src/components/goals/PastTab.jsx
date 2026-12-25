@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { format } from 'date-fns'
-import { QS, inQuarter, order, progressOf, quarterNow, spanOf } from '../../lib/goals'
+import { QS, inQuarter, order, quarterNow, spanOf, together } from '../../lib/goals'
 import { useSave } from '../../hooks/useSave'
 
 // Every quarter so far, newest first, each with its goals and wins.
@@ -16,11 +16,11 @@ export default function PastTab({ all, go, goYear, add, remove }) {
       {years.map(y => <section key={y}>
         <header><h2>{y}</h2><button className="wk-link" onClick={() => goYear(y)}>See the whole year</button></header>
         {list.filter(x => x.year === y).map(x => {
-          const goals = inQuarter(all.goals, x), p = goals.map(g => progressOf(g, all)), done = p.reduce((s, a) => s + a.done, 0), total = p.reduce((s, a) => s + a.total, 0), wins = all.wins.filter(w => w.quarter === x.k).reverse(), on = open === x.k
+          const goals = inQuarter(all.goals, x), { done, total, pct } = together(goals, all), wins = all.wins.filter(w => w.quarter === x.k).reverse(), on = open === x.k
           return (
             <article key={x.k}>
-              <button type="button" aria-expanded={on} onClick={() => setOpen(on ? null : x.k)}><b>{spanOf(x.q)}</b><span>{[goals.length && `${goals.length} goal${goals.length === 1 ? '' : 's'}`, total && `${done} of ${total} milestones`, wins.length && `${wins.length} win${wins.length === 1 ? '' : 's'}`].filter(Boolean).join(', ') || 'Nothing here'}</span></button>
-              {total > 0 && <div className="gl-blocks plain" aria-hidden="true"><i><b style={{ width: `${(done / total) * 100}%` }} /></i></div>}
+              <button type="button" aria-expanded={on} onClick={() => setOpen(on ? null : x.k)}><b>{spanOf(x.q)}</b><span>{[goals.length && `${goals.length} goal${goals.length === 1 ? '' : 's'}`, total && `${done} of ${total} milestones`, wins.length && `${wins.length} win${wins.length === 1 ? '' : 's'}`].filter(Boolean).join(', ') || 'Nothing here'}{total > 0 && <b>{pct}%</b>}</span></button>
+              {total > 0 && <div className="gl-blocks plain" aria-hidden="true"><i><b style={{ width: `${pct}%` }} /></i></div>}
               {on && <div className="gl-in">
                 {goals.length > 0 && <p><button className="wk-link" onClick={() => go(x)}>Open these goals</button></p>}
                 {wins.map(w => <div className="gl-win" key={w.id}><p>{w.text}<small>{format(new Date(w.created_at), 'd MMMM')}</small></p><button className="wk-link" aria-label={`Delete the win: ${w.text}`} disabled={busy} onClick={() => window.confirm('Delete this win?') && run(() => remove('quarterly_wins', w.id))}>Delete</button></div>)}

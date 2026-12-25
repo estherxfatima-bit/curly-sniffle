@@ -5,7 +5,7 @@ import { MUST_DO_LIMIT, PRIORITY_LABELS, followsMoney } from '../../lib/constant
 import { amount, dated, inQuarter, milestonesOf, progressOf, spanOf } from '../../lib/goals'
 import { useSave } from '../../hooks/useSave'
 import { Form, Side } from '../money/bits'
-import { Blocks, Step, Tag } from './bits'
+import { Figures, Ring, Step, Tag } from './bits'
 
 const FIELDS = [{ key: 'title', label: 'Milestone', need: true }, { key: 'target_date', label: 'By', type: 'date' }]
 
@@ -38,13 +38,13 @@ export default function GoalOpen({ goal, all, cat, userId, api, wanted, onEdit, 
         <p className="gl-about"><Tag cat={cat} /><span>{goal.quarter === 'Year' ? `All of ${goal.year}` : `${spanOf(goal.quarter)} ${goal.year}`}</span>{goal.priority_level && <span>{PRIORITY_LABELS[goal.priority_level]} priority</span>}</p>
         {year && <p className="wk-quiet">For your year: <button className="wk-link" onClick={() => onOpen(year.id)}>{year.primary_goal}</button></p>}
         {goal.description && <p className="gl-text">{goal.description}</p>}
-        {goal.tracking_type !== 'theme' && <Blocks goal={goal} all={all} cat={cat} />}
+        {goal.tracking_type !== 'theme' && (p.total > 0 || goal.tracking_type === 'metric') && <div className="gl-open-ring"><Ring pct={p.pct} cat={cat} size={112} />{goal.tracking_type !== 'metric' && <p><b>{p.done} of {p.total}</b>milestones met</p>}</div>}
         {goal.tracking_type === 'metric' && (updating ? <Form fields={[{ key: 'v', label: 'Where it is now', type: 'money', need: true, zero: true }]} start={{ v: String(goal.metric_current ?? '') }} onSave={r => api.change('goals', goal.id, { metric_current: r.v, updated_at: new Date().toISOString(), last_progress_at: new Date().toISOString() })} onClose={() => setUpdating(false)} />
           : <p>{amount(goal)}. {followsMoney(goal) ? 'It moves by itself when you update Finance.' : <button className="wk-link" onClick={() => setUpdating(true)}>Update it</button>}</p>)}
-        {goal.tracking_type !== 'metric' && goal.tracking_type !== 'theme' && <section><h3>{p.total ? `${p.done} of ${p.total} milestones` : 'Milestones'}</h3>
+        {goal.tracking_type !== 'metric' && goal.tracking_type !== 'theme' && <section><h3>Milestones</h3>
           {own.map(m => <Milestone key={m.id} m={m} goal={goal} all={all} userId={userId} api={api} wanted={wanted} />)}
           {adding ? <Form fields={FIELDS} say="Add milestone" onSave={r => api.add('milestones', { ...r, goal_id: goal.id, sort_order: own.length })} onClose={() => setAdding(false)} /> : <p className="mo-links"><button className="wk-link" onClick={() => setAdding(true)}>Add a milestone</button></p>}</section>}
-        {subs.length > 0 && <section><h3>Working towards it</h3>{subs.map(g => <button type="button" className="mo-row" key={g.id} onClick={() => onOpen(g.id)}><p>{g.primary_goal}<small>{g.quarter === 'Year' ? 'All year' : spanOf(g.quarter)}</small></p><b>{g.tracking_type === 'metric' ? amount(g) : (x => `${x.done} of ${x.total}`)(progressOf(g, all))}</b></button>)}</section>}
+        {subs.length > 0 && <section><h3>Working towards it</h3>{subs.map(g => <button type="button" className="mo-row" key={g.id} onClick={() => onOpen(g.id)}><p>{g.primary_goal}<small>{g.quarter === 'Year' ? 'All year' : spanOf(g.quarter)}</small></p><Figures goal={g} all={all} /></button>)}</section>}
         {goal.success_metrics && <section><h3>Done when</h3><p className="gl-text">{goal.success_metrics}</p></section>}
         {actions.length > 0 && <section><h3>Keep doing</h3><ul>{actions.map(a => <li key={a}>{a}</li>)}</ul></section>}
         {goal.minimum_action && <section><h3>On a hard week</h3><p className="gl-text">{goal.minimum_action}</p></section>}
