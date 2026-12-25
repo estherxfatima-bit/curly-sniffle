@@ -524,7 +524,7 @@ function BusinessView({ chosen, spaces, onSwitch, onNewSpace }) {
 
       {modal && (
         <ItemModal
-          key={modal.id || 'new'} item={modal} {...only({ areas: all.areas, items: all.items, blockers: all.blockers, sections: all.sections, projects: all.projects }, spaceOf(modal))} members={spaceOf(modal).members}
+          key={modal.id || 'new'} item={modal} userId={user.id} {...only({ areas: all.areas, items: all.items, blockers: all.blockers, sections: all.sections, projects: all.projects }, spaceOf(modal))} members={spaceOf(modal).members}
           labels={[...new Set(all.items.filter(i => i.space_id === spaceOf(modal).id).flatMap(i => i.labels || []))].sort()} onNewSection={addSection}
           onSave={saveItem} onDelete={deleteItem} onClose={() => setModal(null)}
           onCommented={(item, c) => notify(item, spaceOf(item).members.map(m => m.user_id), 'business_comment', `${nameOf(user.id)} commented on ${item.title}`, c.body.slice(0, 140), `business_comment:${c.id}`, paths.task(item))}

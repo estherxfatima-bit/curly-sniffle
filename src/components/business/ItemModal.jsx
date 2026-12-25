@@ -2,14 +2,15 @@ import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { X, Trash2, Plus, Check, ExternalLink } from 'lucide-react'
 import useLockBodyScroll from '../../hooks/useLockBodyScroll'
-import { EFFORT, STAGES, REPEATS, roomVars, wouldLoop, sortTasks } from '../../lib/business'
+import { EFFORT, STAGES, REPEATS, paths, roomVars, wouldLoop, sortTasks } from '../../lib/business'
 import { PRIORITY_LEVELS, PRIORITY_LABELS } from '../../lib/constants'
 import { guessRole, roleOn, rolesOf, withRole } from '../../lib/businessRoles'
+import Nudge from '../shared/Nudge'
 import { ItemComments, ItemFiles } from './ItemExtras'
 
 const KINDS = [['task', 'To do'], ['note', 'Keep in mind'], ['link', 'Link']]
 
-export default function ItemModal({ item, areas, members, items, blockers, sections, projects, labels, onNewSection, onSave, onDelete, onClose, onCommented }) {
+export default function ItemModal({ item, areas, members, items, blockers, sections, projects, labels, onNewSection, onSave, onDelete, onClose, onCommented, userId }) {
   useLockBodyScroll()
   const [start] = useState(() => ({
     area_id: item.area_id, kind: item.kind || 'task', title: item.title || '', detail: item.detail || '',
@@ -107,6 +108,7 @@ export default function ItemModal({ item, areas, members, items, blockers, secti
               : <Field id="bi-title" label={isTask ? 'What needs doing' : form.kind === 'note' ? 'What to remember' : 'Link name'}><input id="bi-title" autoFocus value={form.title} onChange={e => setTitle(e.target.value)} /></Field>}
             {form.kind === 'link' && <Field id="bi-url" label="Link address"><input id="bi-url" value={form.url} onChange={e => set('url', e.target.value)} placeholder="https://" /><p style={{ fontSize: 13 }}>Google Docs, Sheets, Slides, Forms and Drive links open inside the app. Only people the file is shared with can see it.</p></Field>}
             {item.asked_by && item.stage !== 'done' && <p className="business-asked">{members.find(m => m.user_id === item.asked_by)?.display_name || 'Someone'} asked {members.find(m => m.user_id === item.owner_id)?.display_name} to do this. No answer yet.</p>}
+            {panel && item.owner_id && item.owner_id !== userId && item.stage !== 'done' && <Nudge to={item.owner_id} name={members.find(m => m.user_id === item.owner_id)?.display_name} about={item.title} link={paths.task(item)} label={`Nudge ${members.find(m => m.user_id === item.owner_id)?.display_name || 'them'}`} />}
             <div className="business-fields">
               {isTask && roles.length > 0 && <Field id="bi-role" label="Kind of work"><select id="bi-role" value={role?.name || ''} onChange={e => pickRole(e.target.value)}><option value="">Not set</option>{roles.map(r => <option key={r.name} value={r.name}>{r.name}</option>)}</select></Field>}
               {isTask && <>

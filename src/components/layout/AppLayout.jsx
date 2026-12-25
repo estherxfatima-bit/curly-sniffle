@@ -2,6 +2,9 @@ import { useState, useEffect } from 'react'
 import Sidebar from './Sidebar'
 import MobileNav from './MobileNav'
 import AIPlanningPanel from './AIPlanningPanel'
+import AlertPopup from './AlertPopup'
+import AlertsPanel from './AlertsPanel'
+import { NotificationsProvider } from '../../hooks/useNotifications'
 import GlobalSearch from './GlobalSearch'
 import QuickCaptureFab from './QuickCaptureFab'
 import ActiveTimerBar from '../timer/ActiveTimerBar'
@@ -30,6 +33,7 @@ export default function AppLayout({ children }) {
   }, [])
 
   return (
+    <NotificationsProvider>
     <div className="app-layout">
       {!isMobile && <Sidebar onOpenSearch={() => setShowSearch(true)} />}
       <main className="main-content fade-in">
@@ -67,6 +71,9 @@ export default function AppLayout({ children }) {
       >
         <Sparkles size={20} />
       </button>
+      <AlertPopup />
+      <AlertsPanel />
     </div>
+    </NotificationsProvider>
   )
 }

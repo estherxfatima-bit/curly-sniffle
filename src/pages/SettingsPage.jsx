@@ -3,8 +3,8 @@ import { useAuth } from '../hooks/useAuth'
 import { useTheme } from '../hooks/useTheme'
 import LookPicker from '../components/settings/LookPicker'
 import { supabase } from '../lib/supabase'
-import { registerServiceWorker, subscribeToPush, unsubscribeFromPush, isSubscribed } from '../lib/pushNotifications'
-import { Bell, BellOff, Sun, Moon, LogOut, Calendar, Unlink, MessageSquare, Clock4, Check, Plus, Trash2, Download, Wand2 } from 'lucide-react'
+import PhoneAlerts from '../components/layout/PhoneAlerts'
+import { Sun, Moon, LogOut, Calendar, Unlink, MessageSquare, Clock4, Check, Plus, Trash2, Download, Wand2 } from 'lucide-react'
 import ContextWizard from '../components/learning/ContextWizard'
 import { DAY_LABELS } from '../lib/constants'
 import AiUsageSection from '../components/settings/AiUsageSection'
@@ -28,9 +28,6 @@ function SettingsDecoration() {
 export default function SettingsPage() {
   const { user, session, signOut } = useAuth()
   const { theme, toggle } = useTheme()
-  const [pushEnabled, setPushEnabled] = useState(false)
-  const [pushLoading, setPushLoading] = useState(false)
-  const [pushSupported, setPushSupported] = useState(true)
   const [googleStatus, setGoogleStatus] = useState({ loading: true, connected: false, email: null })
   const [smsStatus, setSmsStatus] = useState({ loading: true, configured: false, smsNumber: null, examples: [] })
   const [claudeStatus, setClaudeStatus] = useState({ loading: true, configured: false })
@@ -90,12 +87,6 @@ export default function SettingsPage() {
   function toggleExportKey(key) {
     setExportKeys(prev => prev.includes(key) ? prev.filter(k => k !== key) : [...prev, key])
   }
-
-  useEffect(() => {
-    registerServiceWorker()
-    if (!('PushManager' in window)) { setPushSupported(false); return }
-    isSubscribed().then(setPushEnabled)
-  }, [])
 
   useEffect(() => {
     if (!user) return
@@ -410,26 +401,6 @@ export default function SettingsPage() {
     }
   }
 
-  async function togglePush() {
-    setPushLoading(true)
-    try {
-      if (pushEnabled) {
-        await unsubscribeFromPush(user.id)
-        setPushEnabled(false)
-      } else {
-        const permission = await Notification.requestPermission()
-        if (permission !== 'granted') { alert('Notification permission denied.'); return }
-        await subscribeToPush(user.id)
-        setPushEnabled(true)
-      }
-    } catch (e) {
-      console.error('[push] togglePush failed', e)
-      alert(`Push setup failed: ${e.message}`)
-    } finally {
-      setPushLoading(false)
-    }
-  }
-
   return (
     <div>
       <div className="page-header header-career mb-6">
@@ -456,30 +427,9 @@ export default function SettingsPage() {
         </div>
       </div>
 
-      {/* Push notifications */}
       <div className="card mb-4">
-        <h3 style={{ fontSize: '0.9rem', marginBottom: 16 }}>Push notifications</h3>
-        {!pushSupported ? (
-          <p style={{ fontSize: 12, color: 'var(--text-3)' }}>Push notifications are not supported in this browser.</p>
-        ) : (
-          <div className="flex items-center justify-between">
-            <div>
-              <p style={{ fontSize: 14, fontWeight: 500 }}>Browser notifications</p>
-              <p style={{ fontSize: 12, color: 'var(--text-3)' }}>
-                {pushEnabled ? 'Enabled — habit reminders and weekly prompts will be delivered.' : 'Disabled — enable to receive habit and planning reminders.'}
-              </p>
-            </div>
-            <button
-              className={`btn ${pushEnabled ? 'btn-ghost' : 'btn-accent'} flex items-center gap-2`}
-              onClick={togglePush}
-              disabled={pushLoading}
-              style={!pushEnabled ? { color: '#fff' } : {}}
-            >
-              {pushEnabled ? <BellOff size={14} /> : <Bell size={14} />}
-              {pushLoading ? 'Working…' : pushEnabled ? 'Disable' : 'Enable'}
-            </button>
-          </div>
-        )}
+        <h3 style={{ fontSize: '0.9rem', marginBottom: 16 }}>Phone and computer alerts</h3>
+        <PhoneAlerts userId={user.id} always />
       </div>
 
       {/* Google Calendar */}

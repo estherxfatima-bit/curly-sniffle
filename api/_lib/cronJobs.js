@@ -10,6 +10,7 @@ import { sendPushToSubscriptions, isWebPushConfigured } from './webpush.js'
 import { buildMorningBriefing } from './morningBriefing.js'
 import { VARIABLE_CATS } from './smsRouter.js'
 import { runBusinessMorning } from './businessMorning.js'
+import { runNudgeReminder } from './nudges.js'
 
 const RETENTION_DAYS = 30
 const REFLECTION_MESSAGE = 'How did today go? Take 2 mins to reflect.'
@@ -224,11 +225,12 @@ async function buildWeeklyBudgetMessage(userId, { monthYear, weekStart, today })
 }
 
 export const CRON_JOBS = {
-  // The business alert shares this slot and must never stop the text briefing.
+  // The business and nudge alerts share this slot and must never stop the text briefing.
   'morning-briefing': async () => {
     const business = await runBusinessMorning().catch(e => ({ sent: 0, error: e.message }))
+    const nudges = await runNudgeReminder().catch(e => ({ sent: 0, error: e.message }))
     const { status, body } = await runMorningBriefing()
-    return { status, body: { ...body, business } }
+    return { status, body: { ...body, business, nudges } }
   },
   'cleanup-ai-log': runCleanupAiLog,
   'daily-reflection': runDailyReflection,
