@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { howItWent, live, stateOf, unanswered } from '../../lib/weekly'
 import Answer from './Answer'
+import WeekNotes from './WeekNotes'
 
 const SAID = { partly: 'Partly', not_done: 'Not done' }
 
 // One unanswered task at a time, then what's going into the week after.
-export default function LookBack({ tasks, inNext, nextName, onAnswer, onBring, onReview, onClose }) {
+export default function LookBack({ week, tasks, inNext, nextName, onAnswer, onBring, onClose }) {
   const [queue] = useState(() => unanswered(tasks).map(t => t.id))
   const [at, setAt] = useState(0)
   const [busy, setBusy] = useState(null)
@@ -31,7 +32,7 @@ export default function LookBack({ tasks, inNext, nextName, onAnswer, onBring, o
         <p className="wk-step">Look back on the week</p>
         <h1>{done} of {live(tasks).length} done</h1>
         <p>{left.length ? 'Every task has an answer. Choose what goes into the next week.' : 'Every task has an answer.'}</p>
-        <p className="wk-turn"><button type="button" className="btn btn-career" onClick={onClose}>Done</button><button type="button" className="wk-link" onClick={onReview}>Write a weekly review</button></p>
+        <WeekNotes week={week} tasks={tasks} onDone={onClose} />
       </>}
       {left.length > 0 && <div className="wk-next">
         <header><h2>For {nextName}</h2>{waiting.length > 1 && <button type="button" className="wk-link" disabled={!!busy} onClick={() => bring(waiting)}>Bring in all {waiting.length}</button>}</header>

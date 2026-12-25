@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { useState, useEffect } from 'react'
 import { useAuth } from '../hooks/useAuth'
 import { useTheme } from '../hooks/useTheme'
@@ -795,6 +796,12 @@ export default function SettingsPage() {
       )}
 
       <AiUsageSection user={user} />
+
+      <div className="card mb-4">
+        <h3 style={{ fontSize: '0.9rem', marginBottom: 8 }}>AI history</h3>
+        <p style={{ fontSize: 13, color: 'var(--text-2)', marginBottom: 12 }}>Every plan and summary the assistant has written for you.</p>
+        <Link to="/ai-log" className="btn btn-ghost btn-sm">Open AI history</Link>
+      </div>
 
       {/* Data export */}
       <div className="card mb-4">

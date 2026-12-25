@@ -85,22 +85,22 @@ async function generateReviewReminder(user) {
 
   // Check if they have any weekly tasks this week — if none, that counts as not planned
   const [reviewRes, taskRes] = await Promise.all([
-    supabase.from('weekly_reviews').select('id, shipped, ai_summary').eq('user_id', user.id).eq('week_start', weekStartStr).maybeSingle(),
+    supabase.from('weekly_reviews').select('id, shipped, didnt_ship, ai_summary').eq('user_id', user.id).eq('week_start', weekStartStr).maybeSingle(),
     supabase.from('weekly_tasks').select('id').eq('user_id', user.id).eq('week_start', weekStartStr).limit(1),
   ])
   // A row with only an energy score (from the Goals page pulse) isn't a full review.
-  const hasReview = !!(reviewRes.data && (reviewRes.data.shipped || reviewRes.data.ai_summary))
+  const hasReview = !!(reviewRes.data && (reviewRes.data.shipped || reviewRes.data.didnt_ship || reviewRes.data.ai_summary))
   const hasTasks = !!(taskRes.data?.length)
   if (hasReview && hasTasks) return
 
   await supabase.from('notifications').upsert([{
     user_id: user.id,
     type: 'review_reminder',
-    title: "Weekly plan not done — it's 9 pm Sunday",
+    title: hasTasks ? 'Look back on your week' : 'Your week has no plan yet',
     body: hasTasks
-      ? "You've got tasks but haven't done your weekly review yet."
+      ? "You haven't looked back on this week yet."
       : "You haven't added any tasks to this week's plan.",
-    link: '/weekly',
+    link: hasTasks ? '/weekly?review=1' : '/weekly',
     source_id: `${weekStartStr}:sunday21`,
   }], { onConflict: 'user_id,type,source_id', ignoreDuplicates: true })
 }

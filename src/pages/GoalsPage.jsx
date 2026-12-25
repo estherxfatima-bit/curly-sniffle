@@ -6,7 +6,6 @@ import { Plus, ChevronDown, ChevronRight, Star } from 'lucide-react'
 import QuarterlyWins from '../components/goals/QuarterlyWins'
 import GoalCard from '../components/goals/GoalCard'
 import GoalModal from '../components/goals/GoalModal'
-import WeeklyPulse from '../components/goals/WeeklyPulse'
 
 const CATEGORY_COLORS = {
   Career:    'var(--career)',
@@ -309,7 +308,6 @@ export default function GoalsPage() {
         ))}
       </div>
 
-      <WeeklyPulse />
 
       {loading ? (
         <p style={{ textAlign: 'center', padding: 40, color: 'var(--text-3)' }}>Loading…</p>

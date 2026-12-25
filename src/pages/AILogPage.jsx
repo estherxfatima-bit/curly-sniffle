@@ -108,7 +108,7 @@ export default function AILogPage() {
       <div className="page-header header-career mb-6">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h1>AI Log</h1>
+            <h1>AI history</h1>
             <p>Every AI response saved — nothing disappears unless you dismiss it</p>
           </div>
         </div>

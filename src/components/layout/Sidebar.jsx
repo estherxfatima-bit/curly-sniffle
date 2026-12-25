@@ -1,7 +1,7 @@
 import { NavLink } from 'react-router-dom'
 import {
   LayoutDashboard, CalendarDays, Target, CheckSquare, Film,
-  TrendingUp, Users, LogOut, Sun, Moon, Sparkles, PiggyBank, Heart, Settings,
+  TrendingUp, Users, LogOut, Sun, Moon, PiggyBank, Heart, Settings,
   BookOpen, ListChecks, Search, Calendar, GraduationCap, Building2,
 } from 'lucide-react'
 import { useAuth } from '../../hooks/useAuth'
@@ -23,7 +23,6 @@ const navItems = [
   { to: '/bucket-list', label: 'Bucket List', icon: ListChecks,    section: 'personal' },
   { to: '/insights',  label: 'Insights',    icon: TrendingUp,      section: 'career'   },
   { to: '/partners',  label: 'Partners',    icon: Users,           section: 'personal' },
-  { to: '/ai-log',    label: 'AI Log',      icon: Sparkles,        section: 'career'   },
   { to: '/settings',  label: 'Settings',    icon: Settings,        section: 'career'   },
 ]
 

@@ -266,3 +266,18 @@
 .wk-dash .wk-high { font-size: 14.5px; line-height: 27px; white-space: nowrap; }
 .wk-dash + a { display: inline-block; margin-top: 8px; font-size: 15px; color: var(--text); text-underline-offset: 3px; }
 .wk-dash-none { margin: 0; font-size: 15px; color: var(--text-2); }
+
+/* The end of looking back */
+.wk-notes { margin-top: 30px; }
+.wk .wk-notes h2, .wk-notes label { display: block; margin: 0 0 10px; font-size: 18px; font-weight: 600; letter-spacing: -.01em; color: var(--text); }
+.wk-energy { margin-bottom: 28px; }
+.wk-energy > div[role="group"] { display: flex; flex-wrap: wrap; gap: 8px; }
+.wk-energy button { padding: 10px 17px; border: 0; border-radius: 99px; background: var(--bg-2); font-size: 16px; font-weight: 500; color: var(--text); }
+.wk-energy button[aria-pressed="true"] { background: var(--text); color: var(--bg); }
+.wk-energy-past { display: flex; align-items: flex-end; gap: 6px; height: 48px; margin-top: 18px; }
+.wk-energy-past i { width: 18px; border-radius: 5px; background: var(--text); }
+.wk-energy-past i.none { background: var(--bg-4, var(--border)); }
+.wk .wk-energy p { margin-top: 12px; font-size: 16px; color: var(--text-2); }
+.wk-notes label { margin-bottom: 20px; }
+.wk .wk-notes input { display: block; width: 100%; margin-top: 8px; padding: 12px 15px; font-size: 17px; font-weight: 400; }
+.wk .wk-summary { padding: 16px 18px; border-radius: 14px; background: var(--card-bg); font-size: 17px; line-height: 1.5; }

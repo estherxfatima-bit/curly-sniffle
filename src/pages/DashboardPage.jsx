@@ -439,10 +439,10 @@ export default function DashboardPage() {
             display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
           }}>
             <div>
-              <p style={{ color: 'var(--career)', fontWeight: 600, fontSize: 14 }}>Week ending — time for your end-of-week review</p>
-              <p style={{ color: 'var(--text-3)', fontSize: 12, marginTop: 3 }}>Reflect, carry forward, set intentions for next week.</p>
+              <p style={{ color: 'var(--career)', fontWeight: 600, fontSize: 14 }}>The week’s nearly over</p>
+              <p style={{ color: 'var(--text-3)', fontSize: 12, marginTop: 3 }}>Say how each task went, then choose what goes into next week.</p>
             </div>
-            <Link to="/weekly?review=1" className="btn btn-career btn-sm" style={{ flexShrink: 0, color: '#fff' }}>Start →</Link>
+            <Link to="/weekly?review=1" className="btn btn-career btn-sm" style={{ flexShrink: 0, color: '#fff' }}>Look back</Link>
           </div>
         )}
       </div>

@@ -22,7 +22,6 @@ import GoalDetailPanel from '../components/weekly/GoalDetailPanel'
 import LookBack from '../components/weekly/LookBack'
 import PastReviews from '../components/weekly/PastReviews'
 import TaskOpen from '../components/weekly/TaskOpen'
-import WeeklyReviewModal from '../components/weekly/WeeklyReviewModal'
 import { CardsView, KanbanView, ListView, TableView } from '../components/weekly/Views'
 import WeeklyAgenda from '../components/calendar/WeeklyAgenda'
 import SendToBusiness from '../components/business/SendToBusiness'
@@ -56,7 +55,7 @@ export default function WeeklyPage() {
   const [picked, setPicked] = useState(null) // a view chosen just for now
   const [open, setOpen] = useState({ id: null })
   const [menu, setMenu] = useState(false)
-  const [sheet, setSheet] = useState(null) // reviews | review | cats | off
+  const [sheet, setSheet] = useState(null) // reviews | cats | off
   const [goalOpen, setGoalOpen] = useState(null)
   const [sending, setSending] = useState(null)
   const [blocking, setBlocking] = useState(false)
@@ -236,9 +235,8 @@ export default function WeeklyPage() {
   if (mode === 'back') return (
     <div className="wk">
       {problem && <p className="wk-error" role="alert">{problem}</p>}
-      {ready && <LookBack key={week} tasks={tasks} nextName={shift(week, 1) === current ? 'this week' : 'next week'} inNext={t => after.some(a => a.carried_from === t.id)} onAnswer={answered} onBring={bringNext} onReview={() => setSheet('review')}
+      {ready && <LookBack key={week} week={week} tasks={tasks} nextName={shift(week, 1) === current ? 'this week' : 'next week'} inNext={t => after.some(a => a.carried_from === t.id)} onAnswer={answered} onBring={bringNext}
         onClose={() => { if (returnTo) { go(returnTo); setReturnTo(null) } else setMode('week') }} />}
-      {sheet === 'review' && <WeeklyReviewModal weekStart={week} onClose={() => setSheet(null)} />}
     </div>
   )
 
@@ -282,7 +280,7 @@ export default function WeeklyPage() {
           <div className="wk-menu">
             <button type="button" className="wk-link" aria-expanded={menu} onClick={() => setMenu(!menu)}>{blocking ? 'Time-blocking…' : 'More'}</button>
             {menu && <><div className="wk-shade" onClick={() => setMenu(false)} /><div role="menu">
-              {[['Look back on the week', () => lookBack()], ['Write a weekly review', () => setSheet('review')], ['Past reviews', () => setSheet('reviews')], ['Categories and colours', () => setSheet('cats')], isNow && ['Time-block my day', block], off.length > 0 && [`No longer needed (${off.length})`, () => setSheet(sheet === 'off' ? null : 'off')]].filter(Boolean).map(([label, work]) => <button key={label} role="menuitem" onClick={() => { setMenu(false); work() }}>{label}</button>)}
+              {[['Look back on the week', () => lookBack()], ['Past weeks', () => setSheet('reviews')], ['Categories and colours', () => setSheet('cats')], isNow && ['Time-block my day', block], off.length > 0 && [`No longer needed (${off.length})`, () => setSheet(sheet === 'off' ? null : 'off')]].filter(Boolean).map(([label, work]) => <button key={label} role="menuitem" onClick={() => { setMenu(false); work() }}>{label}</button>)}
             </div></>}
           </div>
         </div>
@@ -299,7 +297,6 @@ export default function WeeklyPage() {
       {panel && <Side title={panel.specific_task} onClose={() => setOpen({ id: null })}>{inside(panel)}</Side>}
       {goalOpen && <GoalDetailPanel goal={goalOpen} milestones={plans.milestones} weekTasks={tasks} onClose={() => setGoalOpen(null)} />}
       {sending && <SendToBusiness from="week" source={sending} onSent={row => merge(row.id, row)} onClose={() => setSending(null)} />}
-      {sheet === 'review' && <WeeklyReviewModal weekStart={week} onClose={() => setSheet(null)} />}
       {sheet === 'reviews' && <PastReviews onClose={() => setSheet(null)} />}
       {sheet === 'cats' && <Categories cats={cats} used={tasks.map(t => t.area)} onClose={() => setSheet(null)} onSave={async areas => { await keep({ areas }); setSheet(null) }} />}
     </div>
