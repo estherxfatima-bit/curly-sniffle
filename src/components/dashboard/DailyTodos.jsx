@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
+import { useLocation } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { withNetworkRetry, friendlyErrorMessage } from '../../lib/network'
 import { useAuth } from '../../hooks/useAuth'
@@ -117,6 +118,16 @@ export default function DailyTodos({ compact = false, date = null, onDateChange 
       await loadTodosForDate(viewDate)
     })()
   }, [user, viewDate])
+
+  // A link to one to-do shows its day, finished or not, so it can be found.
+  const wanted = new URLSearchParams(useLocation().search).get('find')
+  useEffect(() => {
+    if (!wanted || wanted === 'requests') return
+    supabase.from('daily_todos').select('id, date').eq('id', wanted).eq('user_id', user.id).maybeSingle().then(({ data }) => {
+      if (!data) return
+      setStatusFilter('all'); setCategoryFilter(''); setPriorityFilter(''); setViewDate(data.date)
+    })
+  }, [wanted, user.id])
 
   // A request accepted at the top of the dashboard lands here straight away.
   useEffect(() => {
@@ -891,7 +902,7 @@ function TodoItem({ todo, categories, catColor, goals, isTimerRunning, onToggle,
   }
 
   return (
-    <div className="todo-item-row" style={{
+    <div className="todo-item-row" data-find={todo.id} style={{
       background: todo.complete ? 'var(--bg-2)' : 'var(--card-bg)',
       border: '1px solid var(--border)',
       borderLeft: `3px solid ${todo.complete ? 'var(--border)' : (todo.priority_level === 'urgent' ? PRIORITY_COLORS.urgent : cc)}`,

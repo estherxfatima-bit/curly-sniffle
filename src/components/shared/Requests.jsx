@@ -53,7 +53,7 @@ export default function Requests({ businessOnly, onChanged }) {
           today: async () => await update('partner_assignments', a.id, { status: 'accepted' })
             || (await supabase.from('daily_todos').insert({ user_id: user.id, text: a.text, date: today(), complete: false, category: 'Personal', ...(a.note ? { notes: a.note } : {}) })).error,
           giveBack: why => update('partner_assignments', a.id, { status: 'declined', decline_reason: why || null }),
-          answer: { to_user_id: a.from_user_id, type: 'task_assigned', link: '/partners' },
+          answer: { to_user_id: a.from_user_id, type: 'task_assigned', link: `/partners?find=${a.id}` },
         }
       }),
     ])
@@ -92,7 +92,7 @@ export default function Requests({ businessOnly, onChanged }) {
   const no = (ask, why) => reply(ask, () => ask.giveBack(why), `${ask.me} can't take this one`, why ? `${ask.title}: ${why}` : ask.title)
 
   return (
-    <section className={`business-requests ${businessOnly ? '' : 'everywhere'}`} aria-label="Task requests">
+    <section className={`business-requests ${businessOnly ? '' : 'everywhere'}`} aria-label="Task requests" data-find="requests">
       <h2>{asks.length === 1 ? `${asks[0].from[0].toUpperCase()}${asks[0].from.slice(1)} asked you to do this` : `${asks.length} tasks you've been asked to do`}</h2>
       {error && <p role="alert" style={{ color: 'var(--danger)', fontSize: 14 }}>{error}</p>}
       {asks.map(ask => (

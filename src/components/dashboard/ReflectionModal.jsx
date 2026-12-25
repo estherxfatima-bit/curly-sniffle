@@ -123,7 +123,7 @@ export default function ReflectionModal({ onClose }) {
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
                 }}
               >
-                <span className="on-paper"><MoodPicture score={n} width={46} /></span>
+                <MoodPicture score={n} width={46} />
               </button>
             ))}
           </div>

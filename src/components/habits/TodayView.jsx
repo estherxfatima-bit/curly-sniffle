@@ -25,7 +25,7 @@ export default function TodayView({ habits, today, todayStr, logsByHabit, sims, 
               const banked = sims[habit.id]?.banked ?? 0
 
               return (
-                <div key={habit.id} className="card" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px' }}>
+                <div key={habit.id} data-find={habit.id} className="card" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px' }}>
                   <button
                     onClick={() => onToggleLog(habit, todayStr)}
                     style={{

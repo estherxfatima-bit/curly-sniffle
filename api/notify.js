@@ -20,7 +20,7 @@ export default async function handler(req, res) {
   const { data: userData, error: userErr } = await supabase.auth.getUser(token)
   if (userErr || !userData?.user) return res.status(401).json({ error: 'Invalid token' })
 
-  const { to_user_id, type, title, body, link, source_id, space_id, about, reply } = req.body || {}
+  const { to_user_id, type, title, body, link, source_id, space_id, about, reply, reply_to } = req.body || {}
   if (!to_user_id || !type || !title) {
     return res.status(400).json({ error: 'to_user_id, type, and title are required' })
   }
@@ -64,7 +64,10 @@ export default async function handler(req, res) {
     const { data: sender } = await supabase.from('profiles').select('display_name, email').eq('id', me).maybeSingle()
     const name = sender?.display_name || sender?.email?.split('@')[0] || 'Your partner'
     row.title = reply ? `${name} replied${about ? ` about ${String(about).slice(0, 120)}` : ''}` : about ? `${name} nudged you about ${String(about).slice(0, 120)}` : `${name} nudged you`
-    row.metadata = { sender_id: me, sender_name: name, about: about ? String(about).slice(0, 200) : null, reply: !!reply }
+    // What it answers is looked up, and only if they really sent it to this person.
+    const { data: asked } = reply && typeof reply_to === 'string' && /^[0-9a-f-]{36}$/i.test(reply_to)
+      ? await supabase.from('comments').select('content').eq('id', reply_to).eq('user_id', to_user_id).eq('partner_id', me).maybeSingle() : {}
+    row.metadata = { sender_id: me, sender_name: name, about: about ? String(about).slice(0, 200) : null, reply: !!reply, quote: asked?.content?.slice(0, 300) || null }
   }
   // A test is only ever sent to yourself, and isn't kept in the list.
   if (type === 'test' && to_user_id !== me) return res.status(403).json({ error: 'Tests only go to yourself' })
@@ -77,7 +80,7 @@ export default async function handler(req, res) {
   // Best-effort push notification
   const pushResult = await sendPushToSubscriptions(supabase, to_user_id, {
     title: row.title,
-    body: body || '',
+    body: [row.metadata?.quote && `You said: ${row.metadata.quote.slice(0, 80)}`, body].filter(Boolean).join('\n'),
     url: inside || '/',
     tag: row.source_id,
   })

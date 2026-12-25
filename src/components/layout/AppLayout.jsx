@@ -4,6 +4,7 @@ import MobileNav from './MobileNav'
 import AIPlanningPanel from './AIPlanningPanel'
 import AlertPopup from './AlertPopup'
 import AlertsPanel from './AlertsPanel'
+import Spotlight from './Spotlight'
 import { NotificationsProvider } from '../../hooks/useNotifications'
 import GlobalSearch from './GlobalSearch'
 import QuickCaptureFab from './QuickCaptureFab'
@@ -71,6 +72,7 @@ export default function AppLayout({ children }) {
       >
         <Sparkles size={20} />
       </button>
+      <Spotlight />
       <AlertPopup />
       <AlertsPanel />
     </div>
