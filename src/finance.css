@@ -1,6 +1,7 @@
 /* ── Finance ── sits on top of the wk- pieces in weekly.css */
-.mo { --mo-fill: var(--finance); }
+.mo { --mo-fill: var(--finance); --mo-bills: #2f4c9c; --mo-spend: #c2621b; --mo-save: #0b7f63; --mo-debt: #7d3f98; }
 [data-look] .mo { --mo-fill: var(--wellness); }
+[data-theme="dark"] .mo { --mo-bills: #6f8ee8; --mo-spend: #d9823a; --mo-save: #2fa585; --mo-debt: #b57fd6; }
 .mo a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 .mo section { margin-bottom: 40px; }
 .mo section > h2 { margin-bottom: 10px; font-size: 27px; font-weight: 700; line-height: 1.2; letter-spacing: -.03em; }
@@ -110,7 +111,40 @@ button.mo-row:hover b, .mo-cat > button:hover span, .mo-debt > button:hover span
 .wk-side .mo { min-height: 100%; }
 .wk-side form > section { margin: 22px 0; }
 
-@media (max-width: 1000px) { .mo-split { grid-template-columns: minmax(0, 1fr); } }
+.mo-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.mo-card { display: flex; flex-direction: column; min-width: 0; padding: 18px 22px 22px; border-radius: 18px; background: var(--card-bg); }
+.mo-card.wide { grid-column: span 2; }
+.wk .mo-card > button { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; width: 100%; padding: 0; border: 0; background: none; text-align: left; color: var(--text); }
+.mo-card h2 { font-size: 17.5px; font-weight: 600; letter-spacing: -.01em; }
+.mo-card > button span { flex: none; font-size: 15px; text-decoration: underline; text-underline-offset: 3px; color: var(--text-2); }
+.wk .mo-card .mo-big { margin-top: 8px; font-size: 38px; font-weight: 700; line-height: 1.15; letter-spacing: -.04em; }
+.mo-big small { display: inline; font-size: 16px; letter-spacing: 0; }
+.mo-mini { display: grid; gap: 13px; margin-top: 18px; }
+.mo-mini p { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 6px; font-size: 15.5px; }
+.mo-mini p span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mo-mini p b { flex: none; font-weight: 500; }
+.mo-mini small { margin-top: -5px; font-size: 14.5px; }
+.mo-stack { display: flex; gap: 3px; height: 46px; margin: 18px 0 16px; }
+.mo-stack i { flex: 0 1 0; min-width: 4px; }
+.mo-stack i:first-child { border-radius: 10px 0 0 10px; }
+.mo-stack i:last-child { border-radius: 0 10px 10px 0; }
+.mo :is(.mo-stack, .mo-key) i.bills { background: var(--mo-bills); }
+.mo :is(.mo-stack, .mo-key) i.spend { background: var(--mo-spend); }
+.mo :is(.mo-stack, .mo-key) i.save { background: var(--mo-save); }
+.mo :is(.mo-stack, .mo-key) i.debt { background: var(--mo-debt); }
+.mo :is(.mo-stack, .mo-key) i.rest { background: var(--bg-3); }
+.mo-key { display: flex; flex-wrap: wrap; gap: 12px 30px; }
+.wk .mo-key > * { display: grid; grid-template-columns: 12px auto; align-items: center; gap: 1px 8px; padding: 0; border: 0; background: none; text-align: left; font-size: 15.5px; line-height: 1.5; color: var(--text); }
+.mo-key i { width: 12px; height: 12px; border-radius: 4px; }
+.mo-key b { grid-column: 2; font-size: 18px; font-weight: 600; }
+.mo-line { margin: auto 0 0; padding-top: 16px; }
+.mo-line svg { display: block; width: 100%; overflow: visible; }
+.mo-line polyline { fill: none; stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.mo-line .hit { opacity: 0; }
+.mo-line .hit:hover { opacity: .35; }
+.mo-line figcaption { display: flex; justify-content: space-between; margin-top: 6px; font-size: 14.5px; color: var(--text-2); }
+
+@media (max-width: 1000px) { .mo-split { grid-template-columns: minmax(0, 1fr); } .mo-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 768px) {
   .mo-head { grid-template-columns: minmax(0, 1fr); }
   .mo-head > div:first-child { padding-bottom: 0; }
@@ -118,6 +152,15 @@ button.mo-row:hover b, .mo-cat > button:hover span, .mo-debt > button:hover span
   .mo-two { gap: 6px 26px; }
   .mo-two b { font-size: 22px; }
   .mo-tabs { margin-bottom: 20px; }
+  .mo-cards { gap: 10px; }
+  .mo-card { padding: 16px 18px 18px; }
+  .mo-card:not(.half) { grid-column: 1 / -1; }
+  .mo-card.half { padding: 15px 15px 17px; }
+  .half > button span { display: none; }
+  .wk .half .mo-big { font-size: 27px; }
+  .half .wk-quiet, .half .mo-mini p, .half figcaption { font-size: 14px !important; line-height: 1.4; }
+  .half .mo-mini { gap: 10px; margin-top: 14px; }
+  .mo-key { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 16px; }
   .wk .mo-tabs > div:first-child { flex-wrap: nowrap; margin: 0 -16px 0 0; padding-right: 16px; overflow-x: auto; scrollbar-width: none; }
   .mo-tabs button { flex: none; }
   .mo-tabs button i { display: none; }
