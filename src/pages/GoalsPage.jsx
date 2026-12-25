@@ -11,6 +11,7 @@ import { areaOfGoal, categories } from '../lib/weekly'
 import { dated, inQuarter, leftOver, milestonesOf, order, quarterNow, spanOf, starts, step, timeLeft, together } from '../lib/goals'
 import GoalModal from '../components/goals/GoalModal'
 import GoalOpen from '../components/goals/GoalOpen'
+import { Ring } from '../components/goals/bits'
 import PastTab from '../components/goals/PastTab'
 import QuarterTab from '../components/goals/QuarterTab'
 import SortLeft from '../components/goals/SortLeft'
@@ -49,9 +50,9 @@ export default function GoalsPage() {
       <header className="wk-head mo-head">
         <div>
           {showing === 'past' ? <p className="mo-top">Everything so far</p> : <nav aria-label={showing === 'year' ? 'Years' : 'Quarters'}><button aria-label="Earlier" onClick={() => move(-1)}><ChevronLeft size={20} /></button><span>{title}</span><button aria-label="Later" onClick={() => move(1)}><ChevronRight size={20} /></button>{(showing === 'year' ? at.year !== now.year : !isNow) && <button className="wk-today" onClick={() => go(now)}>Go to now</button>}</nav>}
-          <div>{showing === 'past' ? <><h1>{all.wins.length} win{all.wins.length === 1 ? '' : 's'}</h1><p>{all.milestones.filter(m => m.complete).length} milestones met</p></> : showing === 'year' && !yearly && yearSum.total > 0 ? <><h1>{yearSum.pct}%</h1><p>{yearSum.done} of {yearSum.total} milestones met</p></> : showing === 'year' ? <><h1>Your year</h1><p>{yearly ? `${yearly} thing${yearly === 1 ? '' : 's'} you’re working towards` : 'Nothing set yet'}</p></> : <><h1>{total ? `${pct}%` : goals.length || 'No goals'}</h1><p>{total ? `${done} of ${total} milestones met, ` : goals.length ? `goal${goals.length === 1 ? '' : 's'}, ` : ''}{timeLeft(at)}</p></>}</div>
+          <div>{showing === 'past' ? <><h1>{all.wins.length} win{all.wins.length === 1 ? '' : 's'}</h1><p>{all.milestones.filter(m => m.complete).length} milestones met</p></> : showing === 'year' && !yearly && yearSum.total > 0 ? <><h1>{yearSum.done} of {yearSum.total}</h1><p>milestones met, across {planned} goal{planned === 1 ? '' : 's'}</p></> : showing === 'year' ? <><h1>Your year</h1><p>{yearly ? `${yearly} thing${yearly === 1 ? '' : 's'} you’re working towards` : 'Nothing set yet'}</p></> : <><h1>{total ? `${done} of ${total}` : goals.length || 'No goals'}</h1><p>{total ? 'milestones met, ' : goals.length ? `goal${goals.length === 1 ? '' : 's'}, ` : ''}{timeLeft(at)}</p></>}</div>
         </div>
-        <div className="mo-more">{showing === 'quarter' ? <>{total > 0 && <div className="gl-head" role="img" aria-label={`${done} of ${total} milestones met`}>{Array.from({ length: total }, (_, i) => <i key={i} className={i < done ? 'on' : ''} />)}</div>}{next && order(at) >= order(now) && <p>Next is “{next.title}”, by {dated(next.target_date)}.</p>}</> : showing === 'year' ? <p>{planned ? `${planned} goal${planned === 1 ? '' : 's'} across the quarters so far.` : 'No quarters planned yet.'}</p> : null}</div>
+        <div className="mo-more">{showing === 'quarter' ? <>{total > 0 && <Ring pct={pct} size={132} />}{next && order(at) >= order(now) && <p>Next is “{next.title}”, by {dated(next.target_date)}.</p>}</> : showing === 'year' ? !yearly && yearSum.total > 0 ? <Ring pct={yearSum.pct} size={132} /> : <p>{planned ? `${planned} goal${planned === 1 ? '' : 's'} across the quarters so far.` : 'No quarters planned yet.'}</p> : null}</div>
       </header>
       <div className="wk-bar-top mo-tabs"><div role="tablist" aria-label="Goals">{TABS.map(([id, name]) => <button key={id} role="tab" aria-selected={showing === id} aria-pressed={showing === id} onClick={() => { setPicked(id === 'quarter' ? now : at); setTab(id); forget() }}>{id === 'quarter' && showing === 'quarter' && !isNow ? spanOf(at.q, true) : name}</button>)}</div>{showing !== 'past' && <button className="wk-link" onClick={() => add()}>Add a goal</button>}</div>
 

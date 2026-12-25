@@ -2,7 +2,7 @@ import { QS, byRank, figures, inQuarter, order, quarterNow, spanOf, together } f
 import { colourVars } from '../../lib/weekly'
 import { useSave } from '../../hooks/useSave'
 import { Pick } from '../money/bits'
-import { Blocks, Figures, Tag } from './bits'
+import { Blocks, Figures, Ring, Tag } from './bits'
 
 // A year that was only planned quarter by quarter.
 function Quarters({ year, all, catOf, onOpen, onAdd, go }) {
@@ -12,8 +12,7 @@ function Quarters({ year, all, catOf, onOpen, onAdd, go }) {
       const at = { year, q }, own = inQuarter(all.goals, at), sum = together(own, all)
       return (
         <article key={q} className="gl-card gl-quarter">
-          <header><button type="button" className="gl-name" onClick={() => go(at)}>{spanOf(q)}</button>{sum.total > 0 && <span className="gl-fig"><span>{sum.done} of {sum.total}</span><b>{sum.pct}%</b></span>}</header>
-          {sum.total > 0 && <div className="gl-blocks plain" aria-hidden="true"><i><b style={{ width: `${sum.pct}%` }} /></i></div>}
+          <div className="gl-lead"><div><button type="button" className="gl-name" onClick={() => go(at)}>{spanOf(q)}</button>{sum.total > 0 && <small>{sum.done} of {sum.total} milestones</small>}</div>{sum.total > 0 && <Ring pct={sum.pct} size={84} />}</div>
           {own.map(g => <button type="button" key={g.id} data-find={g.id} onClick={() => onOpen(g.id)}><i style={colourVars(catOf(g).colour)} title={catOf(g).name} /><span>{g.primary_goal}</span><b>{figures(g, all)[0]}</b></button>)}
           {!own.length && <p className="wk-quiet">{order(at) < now ? 'Nothing set.' : <button className="wk-link" onClick={() => onAdd({ quarter: q })}>Add a goal</button>}</p>}
         </article>
