@@ -8,7 +8,14 @@ export const COLORS = {
   gold:   { label: 'Gold',   color: 'var(--creative)', swatch: 'var(--creative)', tint: 'var(--creative-tint)' },
   rose:   { label: 'Rose',   color: 'var(--personal)', swatch: 'var(--personal)', tint: 'var(--personal-tint)' },
 }
+// The newer looks turn the first blue into brown, so call it what it is.
+export const colourName = id => (id === 'blue' && document.documentElement.dataset.look ? 'Brown' : COLORS[id].label)
 export const areaStyle = area => COLORS[area?.color] || COLORS.violet
+
+export const PROJECT_COLOURS = [['#b5521a', 'Papaya'], ['#a3342b', 'Brick'], ['#ad2f5c', 'Berry'], ['#d9738f', 'Pink'], ['#74406f', 'Plum'], ['#2f4c9c', 'Cobalt'], ['#0f6c86', 'Teal'], ['#1f6b4c', 'Green'], ['#66681c', 'Olive'], ['#c28a1c', 'Mustard'], ['#5a3a28', 'Brown'],
+  ['#f1937e', 'Coral'], ['#f3bfb3', 'Peach'], ['#f0bd62', 'Amber'], ['#b9d077', 'Lime'], ['#93b6ec', 'Sky'], ['#d3a9ea', 'Lilac']]
+// A project's own colour, or its business's.
+export const projectColour = (project, area) => project?.color || areaStyle(area).color
 
 // Inside one business, everything that is normally violet takes that business's
 // colour. Violet is the default already (and would point at itself).
@@ -168,13 +175,13 @@ export function buildGroups(by, tasks, { sections, projects, areas, members, sho
     const inUse = areas.filter(a => sections.some(s => s.area_id === a.id) || tasks.some(t => t.area_id === a.id))
     return inUse.flatMap(a => [
       ...sections.filter(s => s.area_id === a.id).map(s => ({
-        ...group(s.id, showArea ? `${a.name} · ${s.name}` : s.name, t => t.section_id === s.id, { area_id: a.id, section_id: s.id }, areaStyle(a).color), section: s,
+        ...group(s.id, showArea ? `${a.name} · ${s.label || s.name}` : s.label || s.name, t => t.section_id === s.id, { area_id: a.id, section_id: s.id, ...(s.project_id ? { project_id: s.project_id } : {}) }, areaStyle(a).color), section: s,
       })),
       { ...group(`${a.id}-none`, showArea ? `${a.name} · No section` : 'No section', t => t.area_id === a.id && !t.section_id, { area_id: a.id, section_id: null }, areaStyle(a).color), optional: true },
     ])
   }
   if (by === 'project') {
-    return [...projects.map(p => ({ ...group(p.id, p.name, t => t.project_id === p.id, { project_id: p.id }, areaStyle(areas.find(a => a.id === p.area_id)).color), optional: true })),
+    return [...projects.map(p => ({ ...group(p.id, p.name, t => t.project_id === p.id, { project_id: p.id }, projectColour(p, areas.find(a => a.id === p.area_id))), optional: true })),
       group(NONE, 'No project', t => !t.project_id, { project_id: null })]
   }
   if (by === 'priority') {
