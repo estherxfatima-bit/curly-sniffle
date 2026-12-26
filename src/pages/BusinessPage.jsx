@@ -272,12 +272,12 @@ function BusinessView({ chosen, spaces, onSwitch, onNewSpace }) {
     return true
   }
 
-  async function addSection(inArea, given) {
+  async function addSection(inArea, given, project_id = null) {
     const space_id = all.areas.find(a => a.id === inArea).space_id
     const name = given || window.prompt('Name for the new section')?.trim()
     if (!name) return null
     const order = Math.max(-1, ...all.sections.filter(s => s.area_id === inArea).map(s => s.sort_order)) + 1
-    const { data: made, error: err } = await supabase.from('business_sections').insert({ space_id, area_id: inArea, name, sort_order: order }).select().single()
+    const { data: made, error: err } = await supabase.from('business_sections').insert({ space_id, area_id: inArea, name, sort_order: order, ...(project_id ? { project_id } : {}) }).select().single()
     if (err) { setError(`Couldn't add the section: ${err.message}`); return null }
     patchData('sections', list => [...list, made])
     return made.id
@@ -287,20 +287,26 @@ function BusinessView({ chosen, spaces, onSwitch, onNewSpace }) {
     if (err) { setError(`Couldn't rename it: ${err.message}`); return }
     patchData('sections', list => list.map(x => x.id === s.id ? { ...x, name } : x))
   }
-  async function moveSection(s, dir) {
-    const list = sections.filter(x => x.area_id === s.area_id)
-    const at = list.findIndex(x => x.id === s.id)
-    list.splice(at + dir, 0, list.splice(at, 1)[0])
-    const results = await Promise.all(list.map((x, i) => (x.sort_order === i ? null : supabase.from('business_sections').update({ sort_order: i }).eq('id', x.id))))
-    const failed = results.find(r => r?.error)
-    if (failed) setError(`Couldn't move it: ${failed.error.message}`)
-    await load()
+  // Puts these sections in this order. Any others in the business keep their places.
+  async function arrangeSections(areaId, ids) {
+    const next = [...ids], list = all.sections.filter(x => x.area_id === areaId).map(x => (ids.includes(x.id) ? next.shift() : x.id))
+    const before = all.sections, place = x => (x.area_id === areaId ? { ...x, sort_order: list.indexOf(x.id) } : x)
+    patchData('sections', l => l.map(place).sort((a, b) => a.sort_order - b.sort_order))
+    const results = await Promise.all(before.filter(x => x.area_id === areaId && x.sort_order !== list.indexOf(x.id)).map(x => supabase.from('business_sections').update({ sort_order: list.indexOf(x.id) }).eq('id', x.id)))
+    const failed = results.find(r => r.error)
+    if (failed) { setError(`Couldn't move it: ${failed.error.message}`); await load() }
   }
-  async function removeSection(s) {
-    if (!confirm(`Delete the ${s.name} section? Its tasks stay, without a section.`)) return
+  function moveSection(s, dir) {
+    const ids = sections.filter(x => x.area_id === s.area_id && !x.project_id).map(x => x.id), at = ids.indexOf(s.id)
+    ids.splice(at + dir, 0, ids.splice(at, 1)[0])
+    return arrangeSections(s.area_id, ids)
+  }
+  async function removeSection(s, sure) {
+    if (!sure && !confirm(`Delete the ${s.name} section? Its tasks stay, without a section.`)) return
     const { error: err } = await supabase.from('business_sections').delete().eq('id', s.id)
-    if (err) { setError(`Couldn't delete it: ${err.message}`); return }
+    if (err) { setError(`Couldn't delete it: ${err.message}`); return false }
     await load()
+    return true
   }
 
   async function move(item, stage) {
@@ -463,7 +469,7 @@ function BusinessView({ chosen, spaces, onSwitch, onNewSpace }) {
     <TaskViews
       key={`${area?.id || space.id}${project?.id}${params.get('view')}`} userId={user.id} quick={project ? '' : params.get('view')} project={project} projects={area && !project ? projects.filter(p => p.area_id === area.id) : projects}
       items={items} blockers={blockers} sections={sections} areas={areas} members={members} pulled={pulled} areaId={project ? null : area?.id}
-      onAdd={add} onEdit={setModal} onToggle={toggle} onPull={pull} onPatch={patchTasks} onTemplates={() => setTemplatesFor(area)} onNewProject={newProject} onSections={{ add: addSection }}
+      onAdd={add} onEdit={setModal} onToggle={toggle} onPull={pull} onPatch={patchTasks} onTemplates={() => setTemplatesFor(area)} onNewProject={newProject} onSections={{ add: addSection, rename: renameSection, arrange: arrangeSections, remove: removeSection }}
     />
   )
   const notes = <NotesView key={`notes-${area?.id || space.id}`} space={space} area={area} userId={user.id} data={data} openId={params.get('id')} onAdd={add} onEdit={setModal} onToggle={toggle} onChanged={load} onError={fail} />
@@ -521,14 +527,18 @@ function BusinessView({ chosen, spaces, onSwitch, onNewSpace }) {
         : page === 'enquiries' ? <Enquiries key={`enquiries-${area.id}`} area={area} userId={user.id} />
         : page === 'docs' ? <DocsView base={paths.area(area.id, 'docs')} links={items.filter(i => i.kind === 'link' && i.area_id === area.id)} areas={areas} projects={projects} sources={data.sources} openId={params.get('id')} onAdd={() => add({ kind: 'link' })} onEdit={setModal} onLink={linkSheet} onUnlink={unlinkSheet} onChanged={load} />
         : page === 'numbers' ? <div style={{ display: 'grid', gap: 16 }}>{widget('money')}{widget('results')}{data.sources.some(s => s.area_id === area.id) && widget('sheet')}</div>
-        : <AreaSettings key={`settings-${area.id}`} space={space} area={area} areas={areas} data={data} sections={sections.filter(s => s.area_id === area.id)} onSaveArea={saveArea} onSections={{ add: addSection, rename: renameSection, move: moveSection, remove: removeSection }} onReload={load} onError={fail} onSpace={onSwitch} />}
+        : <AreaSettings key={`settings-${area.id}`} space={space} area={area} areas={areas} data={data} sections={sections.filter(s => s.area_id === area.id && !s.project_id)} onSaveArea={saveArea} onSections={{ add: addSection, rename: renameSection, move: moveSection, remove: removeSection }} onReload={load} onError={fail} onSpace={onSwitch} />}
 
       {modal && (
         <ItemModal
           key={modal.id || 'new'} item={modal} userId={user.id} {...only({ areas: all.areas, items: all.items, blockers: all.blockers, sections: all.sections, projects: all.projects }, spaceOf(modal))} members={spaceOf(modal).members}
           labels={[...new Set(all.items.filter(i => i.space_id === spaceOf(modal).id).flatMap(i => i.labels || []))].sort()} onNewSection={addSection}
           onSave={saveItem} onDelete={deleteItem} onClose={() => setModal(null)}
-          onCommented={(item, c) => notify(item, spaceOf(item).members.map(m => m.user_id), 'business_comment', `${nameOf(user.id)} commented on ${item.title}`, c.body.slice(0, 140), `business_comment:${c.id}`, paths.task(item))}
+          onCommented={(item, c, at) => {
+            const tell = (ids, did) => notify(item, ids, 'business_comment', `${nameOf(user.id)} ${did} ${item.title}`, c.body.slice(0, 140), `business_comment:${c.id}`, paths.task(item))
+            tell(at, 'mentioned you on')
+            tell(spaceOf(item).members.map(m => m.user_id).filter(id => !at.includes(id)), 'commented on')
+          }}
         />
       )}
       {projectModal && <ProjectModal key={projectModal.id || 'new'} project={projectModal} areas={areas} members={members} onSave={saveProject} onDelete={deleteProject} onClose={() => setProjectModal(null)} />}

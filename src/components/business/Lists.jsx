@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { Plus } from 'lucide-react'
+import { AddSection } from './Sections'
 import { EVERYTHING } from '../../lib/businessLists'
 
-export default function Lists({ lists, chosen, total, onChoose, onNew }) {
+export default function Lists({ lists, chosen, total, onChoose, onNew, onAddSection }) {
   const [showDone, setShowDone] = useState(false)
   const quiet = lists.filter(l => l.tasks.length && !l.open && l.key !== chosen)
   const shown = lists.filter(l => showDone || !quiet.includes(l))
@@ -12,8 +13,9 @@ export default function Lists({ lists, chosen, total, onChoose, onNew }) {
     <nav className="business-lists" aria-label="Lists">
       <header><h3>Projects</h3><button className="btn-icon" aria-label="New project" title="New project" onClick={onNew}><Plus size={14} /></button></header>
       {projects.map(l => row(l.key, l.name, l.open))}
-      {rest.length > 0 && <h3>Lists</h3>}
+      <h3>Sections</h3>
       {rest.map(l => row(l.key, l.name, l.open))}
+      <AddSection once onAdd={onAddSection} />
       {quiet.length > 0 && <button className="business-lists-quiet" onClick={() => setShowDone(v => !v)}>{showDone ? 'Hide' : 'Show'} {quiet.length} finished</button>}
       <hr />
       {row(EVERYTHING, 'Everything', total)}

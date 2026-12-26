@@ -1,8 +1,9 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { format, parseISO } from 'date-fns'
 import { Paperclip, X, Send } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../hooks/useAuth'
+import { mentioned, pieces, typing } from '../../lib/mentions'
 
 const BUCKET = 'business-files'
 const MAX_MB = 10
@@ -12,6 +13,9 @@ export function ItemComments({ item, members, onCommented }) {
   const [comments, setComments] = useState([])
   const [text, setText] = useState('')
   const [error, setError] = useState('')
+  const box = useRef(null), others = members.filter(m => m.user_id !== user.id && m.display_name)
+  const part = typing(text), offers = part === null ? [] : others.filter(m => m.display_name.toLowerCase().startsWith(part.toLowerCase()) && part.toLowerCase() !== m.display_name.toLowerCase())
+  const pick = m => { setText(`${text.slice(0, text.length - part.length)}${m.display_name} `); box.current.focus() }
 
   useEffect(() => {
     let live = true
@@ -30,7 +34,7 @@ export function ItemComments({ item, members, onCommented }) {
     setComments(prev => [...prev, data])
     setText('')
     setError('')
-    onCommented(item, data)
+    onCommented(item, data, mentioned(body, others))
   }
 
   async function remove(id) {
@@ -44,14 +48,15 @@ export function ItemComments({ item, members, onCommented }) {
       {comments.map(c => (
         <div key={c.id} className="flex items-start gap-2" style={{ padding: '6px 0' }}>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <p style={{ fontSize: 11, color: 'var(--text-3)' }}><strong style={{ color: 'var(--text-2)' }}>{members.find(m => m.user_id === c.user_id)?.display_name || 'Someone who left'}</strong> · {format(parseISO(c.created_at), 'd MMM, HH:mm')}</p>
-            <p style={{ fontSize: 13, color: 'var(--text)', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{c.body}</p>
+            <p style={{ fontSize: 13, color: 'var(--text-2)' }}><strong style={{ color: 'var(--text-2)' }}>{members.find(m => m.user_id === c.user_id)?.display_name || 'Someone who left'}</strong> · {format(parseISO(c.created_at), 'd MMM, HH:mm')}</p>
+            <p style={{ fontSize: 15, color: 'var(--text)', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{pieces(c.body, members).map((x, i) => (x.person ? <strong key={i} className="mention">{x.text}</strong> : x.text))}</p>
           </div>
           {c.user_id === user.id && <button className="btn-icon" aria-label="Delete comment" onClick={() => remove(c.id)}><X size={12} /></button>}
         </div>
       ))}
+      {offers.length > 0 && <div className="section-menu" role="group" aria-label="Mention" style={{ margin: '8px 0 2px' }}>{offers.map(m => <button type="button" key={m.user_id} onClick={() => pick(m)}>@{m.display_name}</button>)}</div>}
       <form onSubmit={send} className="flex gap-2" style={{ marginTop: 6 }}>
-        <input value={text} onChange={e => setText(e.target.value)} placeholder="Write a comment" aria-label="Write a comment" />
+        <input ref={box} value={text} onChange={e => setText(e.target.value)} onKeyDown={e => { if ((e.key === 'Enter' || e.key === 'Tab') && offers.length) { e.preventDefault(); pick(offers[0]) } }} placeholder={others.length ? 'Write a comment, or @ someone' : 'Write a comment'} aria-label="Write a comment" />
         <button type="submit" className="btn btn-business btn-sm" aria-label="Send comment"><Send size={13} /></button>
       </form>
       {error && <p role="alert" style={{ color: 'var(--danger)', fontSize: 12 }}>{error}</p>}

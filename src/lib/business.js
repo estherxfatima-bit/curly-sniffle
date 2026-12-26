@@ -8,6 +8,8 @@ export const COLORS = {
   gold:   { label: 'Gold',   color: 'var(--creative)', swatch: 'var(--creative)', tint: 'var(--creative-tint)' },
   rose:   { label: 'Rose',   color: 'var(--personal)', swatch: 'var(--personal)', tint: 'var(--personal-tint)' },
 }
+// The newer looks turn the first blue into brown, so call it what it is.
+export const colourName = id => (id === 'blue' && document.documentElement.dataset.look ? 'Brown' : COLORS[id].label)
 export const areaStyle = area => COLORS[area?.color] || COLORS.violet
 
 // Inside one business, everything that is normally violet takes that business's
@@ -168,7 +170,7 @@ export function buildGroups(by, tasks, { sections, projects, areas, members, sho
     const inUse = areas.filter(a => sections.some(s => s.area_id === a.id) || tasks.some(t => t.area_id === a.id))
     return inUse.flatMap(a => [
       ...sections.filter(s => s.area_id === a.id).map(s => ({
-        ...group(s.id, showArea ? `${a.name} · ${s.name}` : s.name, t => t.section_id === s.id, { area_id: a.id, section_id: s.id }, areaStyle(a).color), section: s,
+        ...group(s.id, showArea ? `${a.name} · ${s.label || s.name}` : s.label || s.name, t => t.section_id === s.id, { area_id: a.id, section_id: s.id, ...(s.project_id ? { project_id: s.project_id } : {}) }, areaStyle(a).color), section: s,
       })),
       { ...group(`${a.id}-none`, showArea ? `${a.name} · No section` : 'No section', t => t.area_id === a.id && !t.section_id, { area_id: a.id, section_id: null }, areaStyle(a).color), optional: true },
     ])
