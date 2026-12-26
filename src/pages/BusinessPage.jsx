@@ -431,6 +431,12 @@ function BusinessView({ chosen, spaces, onSwitch, onNewSpace }) {
     if (!before.id) navigate(paths.project(made))
     return null
   }
+  async function lookProject(p, look) { // { color } or { icon }
+    const put = x => patchData('projects', list => list.map(y => (y.id === p.id ? { ...y, ...x } : y))), was = Object.fromEntries(Object.keys(look).map(k => [k, p[k] ?? null]))
+    put(look)
+    const { error: err } = await supabase.from('business_projects').update(look).eq('id', p.id)
+    if (err) { put(was); fail(`That didn't save: ${err.message}`, () => lookProject(p, look)) }
+  }
   async function deleteProject() {
     if (!confirm('Delete this project for everyone? Its tasks and links stay.')) return
     const { error: err } = await supabase.from('business_projects').delete().eq('id', projectModal.id)
@@ -469,7 +475,7 @@ function BusinessView({ chosen, spaces, onSwitch, onNewSpace }) {
     <TaskViews
       key={`${area?.id || space.id}${project?.id}${params.get('view')}`} userId={user.id} quick={project ? '' : params.get('view')} project={project} projects={area && !project ? projects.filter(p => p.area_id === area.id) : projects}
       items={items} blockers={blockers} sections={sections} areas={areas} members={members} pulled={pulled} areaId={project ? null : area?.id}
-      onAdd={add} onEdit={setModal} onToggle={toggle} onPull={pull} onPatch={patchTasks} onTemplates={() => setTemplatesFor(area)} onNewProject={newProject} onSections={{ add: addSection, rename: renameSection, arrange: arrangeSections, remove: removeSection }}
+      onAdd={add} onEdit={setModal} onToggle={toggle} onPull={pull} onPatch={patchTasks} onTemplates={() => setTemplatesFor(area)} onNewProject={newProject} onLook={lookProject} onSections={{ add: addSection, rename: renameSection, arrange: arrangeSections, remove: removeSection }}
     />
   )
   const notes = <NotesView key={`notes-${area?.id || space.id}`} space={space} area={area} userId={user.id} data={data} openId={params.get('id')} onAdd={add} onEdit={setModal} onToggle={toggle} onChanged={load} onError={fail} />
@@ -519,7 +525,7 @@ function BusinessView({ chosen, spaces, onSwitch, onNewSpace }) {
         : page === 'tasks' ? taskViews
         : project ? <>
           <ProjectHeader project={project} items={items.filter(i => i.project_id === project.id)} areas={areas} members={members} onStep={step => stepProject(project, step)}
-            onEdit={() => setProjectModal(project)} onEditItem={setModal} onAdd={kind => add({ area_id: project.area_id, project_id: project.id, kind })} />
+            onLook={lookProject} onEdit={() => setProjectModal(project)} onEditItem={setModal} onAdd={kind => add({ area_id: project.area_id, project_id: project.id, kind })} />
           {taskViews}
         </>
         : page === 'projects' ? <ProjectCards projects={projects.filter(p => p.area_id === area.id)} items={items} area={area} members={members} onNew={newProject} onTemplates={setTemplatesFor} />

@@ -2,13 +2,14 @@ import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { X, Trash2 } from 'lucide-react'
 import useLockBodyScroll from '../../hooks/useLockBodyScroll'
+import { LookPicker } from './ProjectLook'
 import { CREATIVE_STEPS, PROJECT_STATUS } from '../../lib/business'
 
 export default function ProjectModal({ project, areas, members, onSave, onDelete, onClose }) {
   useLockBodyScroll()
   const [form, setForm] = useState({
     name: project.name || '', area_id: project.area_id, brief: project.brief || '', owner_id: project.owner_id || '',
-    status: project.status || 'active', start_date: project.start_date || '', due_date: project.due_date || '', steps: (project.workflow || []).join('\n'),
+    color: project.color || null, icon: project.icon || null, status: project.status || 'active', start_date: project.start_date || '', due_date: project.due_date || '', steps: (project.workflow || []).join('\n'),
   })
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
@@ -35,6 +36,7 @@ export default function ProjectModal({ project, areas, members, onSave, onDelete
           <button type="button" className="btn-icon" onClick={onClose} aria-label="Close"><X size={16} /></button>
         </div>
         <div className="form-group"><label htmlFor="bp-name">Name</label><input {...field('name')} maxLength={120} autoFocus={!project.id} /></div>
+        <div className="form-group"><p className="business-field" style={{ marginTop: 0 }}>Colour and symbol</p><LookPicker value={form} area={areas.find(a => a.id === form.area_id)} onPick={look => setForm(f => ({ ...f, ...look }))} /></div>
         <div className="form-group"><label htmlFor="bp-brief">What it's for, and what finished looks like</label><textarea {...field('brief')} /></div>
         <div className="business-fields">
           <div className="form-group"><label htmlFor="bp-area_id">Business</label><select {...field('area_id')}>{areas.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select></div>

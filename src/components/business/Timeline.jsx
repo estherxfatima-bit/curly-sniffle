@@ -1,13 +1,13 @@
 import { useState, useRef, useEffect } from 'react'
 import { parseISO, addDays, differenceInCalendarDays as diff, format, startOfMonth, addMonths, startOfWeek, addWeeks, startOfDay } from 'date-fns'
-import { areaStyle, dueState } from '../../lib/business'
+import { dueState } from '../../lib/business'
 
 const ROW = 38, HEAD = 30
 const ZOOM = { weeks: 26, months: 7 } // pixels per day
 
 // Bars run from start date to due date. A line joins a task to whatever it's
 // waiting for, and turns red when the dates don't work.
-export default function Timeline({ tasks, allItems, blockers, areaOf, onEdit }) {
+export default function Timeline({ tasks, allItems, blockers, colourOf, onEdit }) {
   const [zoom, setZoom] = useState('weeks')
   const scroller = useRef(null)
   const px = ZOOM[zoom]
@@ -63,7 +63,7 @@ export default function Timeline({ tasks, allItems, blockers, areaOf, onEdit }) 
                 })}
               </svg>
               {dated.map((t, i) => {
-                const { color } = areaStyle(areaOf(t))
+                const color = colourOf(t)
                 const late = dueState(t) === 'overdue'
                 const label = `${t.title}, ${format(t.from, 'd MMM')}${+t.from !== +t.to ? ` to ${format(t.to, 'd MMM')}` : ''}${late ? ', overdue' : ''}`
                 return t.is_milestone && !t.start_date ? (

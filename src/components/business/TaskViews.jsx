@@ -3,9 +3,10 @@ import { List, Columns3, GanttChart, Plus, ChartNoAxesColumn, ChevronDown, Chevr
 import { Link } from 'react-router-dom'
 import Glossary from './Glossary'
 import Lists from './Lists'
+import ProjectLook from './ProjectLook'
 import { AddSection, MoreButton, SectionMenu, SectionName } from './Sections'
 import { EVERYTHING, listsIn } from '../../lib/businessLists'
-import { involves, isPressing, dueState, SORTS, GROUP_OPTIONS, STAGES, buildGroups, openBlockers, paths } from '../../lib/business'
+import { involves, isPressing, dueState, SORTS, GROUP_OPTIONS, STAGES, buildGroups, openBlockers, paths, projectColour } from '../../lib/business'
 import { PRIORITY_LEVELS, PRIORITY_LABELS } from '../../lib/constants'
 import TaskRow from './TaskRow'
 import Board from './Board'
@@ -29,7 +30,7 @@ function saved(one) {
 }
 
 // Give it a project to show only that project's tasks.
-export default function TaskViews({ items, blockers, sections, projects, project, areas, members, userId, quick, pulled, areaId, onAdd, onEdit, onToggle, onPull, onPatch, onSections, onTemplates, onNewProject }) {
+export default function TaskViews({ items, blockers, sections, projects, project, areas, members, userId, quick, pulled, areaId, onAdd, onEdit, onToggle, onPull, onPatch, onSections, onTemplates, onNewProject, onLook }) {
   const [prefs, setPrefs] = useState(() => saved(areaId || project))
   const [filters, setFilters] = useState(() => (members.some(m => m.user_id === quick) ? { ...NO_FILTERS, owner: quick } : { ...NO_FILTERS, quick: quick || '' }))
   const [views, setViews] = useState(loadViews)
@@ -91,6 +92,8 @@ export default function TaskViews({ items, blockers, sections, projects, project
     : sections.map(s => (s.project_id ? { ...s, label: `${s.name} (${projects.find(p => p.id === s.project_id)?.name || 'a project'})` } : s))
   const ctx = { sections: here, projects, areas: shownAreas, members, showArea: !areaId && !project }
   const areaOf = i => areas.find(a => a.id === i.area_id)
+  // A task takes its project's colour. The project is named only where tasks from others are mixed in.
+  const itsProject = t => projects.find(p => p.id === t.project_id), colourOf = t => projectColour(itsProject(t), areaOf(t)), projectOf = t => (inProject || by === 'project' ? null : itsProject(t))
   const waitingOn = i => openBlockers(i, blockers, items)
   const compare = SORTS[prefs.sort][1]
   const doneLast = (a, b) => a.done - b.done || (a.done ? ((a.done_at || '') < (b.done_at || '') ? 1 : -1) : compare(a, b))
@@ -128,7 +131,7 @@ export default function TaskViews({ items, blockers, sections, projects, project
 
   const page = (
     <section className="card" aria-label="Tasks" style={{ minWidth: 0 }}>
-      {list && <div className="business-list-name">{(list.section && naming(list.section)) || <h2>{list.name}</h2>}{list.section && more(list.section)}{list.project && <Link to={paths.project(list.project)} className="business-more">Project page <ChevronRight size={13} /></Link>}</div>}
+      {list && <div className="business-list-name">{(list.section && naming(list.section)) || <>{list.project && <ProjectLook key={list.key} project={list.project} area={areaOf(list.project)} onPick={onLook} />}<h2>{list.name}</h2></>}{list.section && more(list.section)}{list.project && <Link to={paths.project(list.project)} className="business-more">Project page <ChevronRight size={13} /></Link>}</div>}
       {list?.section && menuFor(list.section, lists.filter(l => l.section).map(l => l.section))}
       <div className="flex items-center gap-2 wrap mb-3">
         <div className="business-views" role="group" aria-label="View">
@@ -184,13 +187,13 @@ export default function TaskViews({ items, blockers, sections, projects, project
         <p style={{ fontSize: 13, fontStyle: 'italic', padding: '10px 0' }}>{filtering ? 'Nothing matches those filters.' : 'No tasks yet.'}</p>
         {!filtering && view === 'list' && by === 'section' && home && <AddSection onAdd={addSection} />}
       </> : view === 'board' ? (
-        <Board groups={groups} areaOf={areaOf} members={members} waitingOn={waitingOn} showArea={!areaId && !project} byStage={by === 'stage'} onEdit={onEdit} onAdd={patch => onAdd({ ...newTask, ...patch })}
+        <Board groups={groups} areaOf={areaOf} colourOf={colourOf} projectOf={projectOf} members={members} waitingOn={waitingOn} showArea={!areaId && !project} byStage={by === 'stage'} onEdit={onEdit} onAdd={patch => onAdd({ ...newTask, ...patch })}
           onMove={(task, patch) => onPatch([task.id], patch)} onSections={by === 'section' && home ? { ...onSections, remove: removeSection } : null} onAddSection={by === 'section' && home ? addSection : null} />
       ) : view === 'calendar' ? (
-        <TaskCalendar tasks={tasks} areaOf={areaOf} onAdd={patch => onAdd({ ...newTask, ...patch })} onPatch={onPatch}
-          row={i => <TaskRow key={i.id} item={i} area={areaOf(i)} members={members} pulled={pulled} showArea={!areaId && !project} waitingOn={waitingOn(i)} onToggle={onToggle} onEdit={onEdit} onPull={onPull} onGive={give} />} />
+        <TaskCalendar tasks={tasks} colourOf={colourOf} onAdd={patch => onAdd({ ...newTask, ...patch })} onPatch={onPatch}
+          row={i => <TaskRow key={i.id} item={i} project={projectOf(i)} colour={colourOf(i)} area={areaOf(i)} members={members} pulled={pulled} showArea={!areaId && !project} waitingOn={waitingOn(i)} onToggle={onToggle} onEdit={onEdit} onPull={onPull} onGive={give} />} />
       ) : view === 'timeline' ? (
-        <Timeline tasks={tasks} allItems={items} blockers={blockers} areaOf={areaOf} onEdit={onEdit} />
+        <Timeline tasks={tasks} allItems={items} blockers={blockers} colourOf={colourOf} onEdit={onEdit} />
       ) : <div className="business-table">
         <div className="business-thead" aria-hidden="true"><span /><span>Task</span><span>Who</span><span>Due</span><span>Priority</span><span>Labels</span><span /></div>
         {groups.map(g => {
@@ -208,7 +211,7 @@ export default function TaskViews({ items, blockers, sections, projects, project
             )}
             {canChange(g.section) && menuFor(g.section, groups.filter(x => x.section).map(x => x.section))}
             {!isClosed && g.tasks.slice(0, showDone ? undefined : DONE_SHOWN).map(i => (
-              <TaskRow key={i.id} item={i} area={areaOf(i)} members={members} pulled={pulled} showArea={!areaId && !project && !['section', 'area'].includes(by)} waitingOn={waitingOn(i)}
+              <TaskRow key={i.id} item={i} project={projectOf(i)} colour={colourOf(i)} area={areaOf(i)} members={members} pulled={pulled} showArea={!areaId && !project && !['section', 'area'].includes(by)} waitingOn={waitingOn(i)}
                 onToggle={onToggle} onEdit={onEdit} onPull={onPull} onGive={give} onPriority={(t, p) => onPatch([t.id], { priority_level: p })}
                 selected={picked.includes(i.id)} onSelect={selecting ? pick : undefined} />
             ))}
@@ -221,7 +224,7 @@ export default function TaskViews({ items, blockers, sections, projects, project
     </section>
   )
   if (!lists.length) return page
-  return <div className="business-with-lists"><Lists lists={lists} chosen={list?.key || EVERYTHING} total={inPlace.filter(t => !t.done).length} onChoose={openList} onNew={onNewProject} onAddSection={async name => { const id = await onSections.add(areaId, name); if (id) openList(`s-${id}`); return id }} />{page}</div>
+  return <div className="business-with-lists"><Lists lists={lists} chosen={list?.key || EVERYTHING} total={inPlace.filter(t => !t.done).length} onChoose={openList} onNew={onNewProject} area={areas.find(a => a.id === areaId)} onAddSection={async name => { const id = await onSections.add(areaId, name); if (id) openList(`s-${id}`); return id }} />{page}</div>
 }
 
 function Pick({ label, value, onChange, options }) {

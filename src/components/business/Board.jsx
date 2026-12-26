@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { DndContext, PointerSensor, TouchSensor, KeyboardSensor, useSensor, useSensors, useDraggable, useDroppable, pointerWithin, rectIntersection } from '@dnd-kit/core'
 import { Lock, Flag, GripVertical, Plus } from 'lucide-react'
-import { areaStyle } from '../../lib/business'
 import { PRIORITY_COLORS, PRIORITY_LABELS } from '../../lib/constants'
 import DueLabel from './DueLabel'
 import { AddSection, MoreButton, SectionMenu, SectionName } from './Sections'
@@ -12,7 +11,7 @@ const collide = args => { const hit = pointerWithin(args); return hit.length ? h
 
 // Columns are whatever the tasks are grouped by; dropping a card changes that field.
 // When they're sections, the columns themselves can be added, renamed and moved.
-export default function Board({ groups, areaOf, members, waitingOn, showArea, byStage, onEdit, onAdd, onMove, onSections, onAddSection }) {
+export default function Board({ groups, areaOf, colourOf, projectOf, members, waitingOn, showArea, byStage, onEdit, onAdd, onMove, onSections, onAddSection }) {
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 150, tolerance: 8 } }),
@@ -48,7 +47,7 @@ export default function Board({ groups, areaOf, members, waitingOn, showArea, by
           return (
             <Column key={g.key} group={g} open={menu.key === g.key ? menu.what : ''} setOpen={what => setMenu({ key: g.key, what })} onSections={g.section && onSections} at={columns.indexOf(g)} last={columns.length - 1} onPlace={to => place(g, to)} count={byStage && g.key === 'done' ? done.length : open.length} onAdd={() => onAdd(g.patch)}>
               {(byStage || shown.includes(g.key) ? [...open, ...done.slice(0, DONE_SHOWN)] : open).map(t => (
-                <Card key={t.id} item={t} area={areaOf(t)} waiting={waitingOn(t)} showArea={showArea} groups={groups} groupKey={g.key}
+                <Card key={t.id} item={t} colour={colourOf(t)} project={projectOf(t)} area={areaOf(t)} waiting={waitingOn(t)} showArea={showArea} groups={groups} groupKey={g.key}
                   owner={members.find(m => m.user_id === t.owner_id)?.display_name || 'No owner'} onEdit={onEdit} onMove={moveTo} />
               ))}
               {!byStage && done.length > 0 && <button type="button" className="kanban-done" onClick={() => setShown(shown.includes(g.key) ? shown.filter(k => k !== g.key) : [...shown, g.key])}>{shown.includes(g.key) ? 'Hide' : 'Show'} {done.length} done</button>}
@@ -82,17 +81,17 @@ function Column({ group, count, onAdd, onSections, at, last, onPlace, open, setO
   )
 }
 
-function Card({ item, area, owner, waiting, showArea, groups, groupKey, onEdit, onMove }) {
+function Card({ item, colour, project, area, owner, waiting, showArea, groups, groupKey, onEdit, onMove }) {
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({ id: item.id })
   return (
     <div ref={setNodeRef} className="kanban-card" style={{
-      borderLeft: `3px solid ${areaStyle(area).color}`, cursor: 'default',
+      borderLeft: `4px solid ${colour}`, cursor: 'default',
       transform: transform ? `translate(${transform.x}px, ${transform.y}px)` : undefined,
       zIndex: isDragging ? 20 : undefined, position: 'relative', opacity: isDragging ? 0.85 : 1,
     }}>
       <div className="flex items-start gap-1">
         <button onClick={() => onEdit(item)} style={{ flex: 1, minWidth: 0, background: 'none', textAlign: 'left', padding: 0, fontSize: 14.5, lineHeight: 1.4, color: item.done ? 'var(--text-3)' : 'var(--text)', textDecoration: item.done ? 'line-through' : 'none' }}>
-          {item.is_milestone && <Flag size={11} aria-label="Milestone" color={areaStyle(area).color} style={{ display: 'inline', marginRight: 4 }} />}
+          {item.is_milestone && <Flag size={11} aria-label="Milestone" color={colour} style={{ display: 'inline', marginRight: 4 }} />}
           {item.title}
         </button>
         <span {...listeners} {...attributes} aria-label={`Drag ${item.title}`} style={{ cursor: 'grab', color: 'var(--text-3)', touchAction: 'none', padding: 2 }}><GripVertical size={13} /></span>
@@ -103,6 +102,7 @@ function Card({ item, area, owner, waiting, showArea, groups, groupKey, onEdit, 
         {showArea && `${area?.name} · `}{owner} {!item.done && <DueLabel item={item} />}
         {(item.labels || []).map(l => <span key={l} className="business-label">{l}</span>)}
       </p>
+      {project && <p className="business-place" style={{ marginTop: 6 }}><i style={{ background: colour }} />{project.name}</p>}
       <select className="kanban-move" value={groupKey} onChange={e => onMove(item, e.target.value)} aria-label={`Move ${item.title}`} style={{ fontSize: 13, padding: '4px 8px', width: 'auto', maxWidth: '100%', marginTop: 8 }}>
         {groups.map(g => <option key={g.key} value={g.key}>{g.name}</option>)}
       </select>
