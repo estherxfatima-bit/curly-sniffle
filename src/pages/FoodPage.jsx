@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { addDays, format, parseISO, startOfWeek } from 'date-fns'
 import { ChevronLeft, ChevronRight, Users } from 'lucide-react'
 import '../weekly.css'
 import '../finance.css'
 import '../food.css'
+import '../wellness.css'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../hooks/useAuth'
 import { useFood } from '../hooks/useFood'
@@ -57,6 +58,7 @@ export default function FoodPage() {
 
   return (
     <div className="wk mo fd">
+      <Link className="fd-home" to="/wellness"><ChevronLeft size={17} />Wellness</Link>
       <header className="wk-head fd-head">
         <div>
           <nav aria-label="Weeks"><button aria-label="The week before" onClick={() => move(-1)}><ChevronLeft size={20} /></button><span>{range}</span><button aria-label="The week after" onClick={() => move(1)}><ChevronRight size={20} /></button>{!isNow && <button className="wk-today" onClick={() => { setDraft(null); setMonday(thisWeek) }}>This week</button>}</nav>

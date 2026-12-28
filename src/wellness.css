@@ -1,0 +1,75 @@
+/* ── Wellness ── sits on the wk-, mo- and fd- pieces */
+.we .we-check { grid-column: 1 / -1; display: grid !important; grid-template-columns: 1.1fr .95fr 1.5fr; gap: 26px 36px; }
+.wk .we-check h2 { margin-bottom: 14px; font-size: 18px; font-weight: 600; letter-spacing: -.01em; }
+.we-water { display: flex; align-items: center; gap: 15px; }
+.we-water p { white-space: nowrap; }
+.we-water p b { display: block; font-size: 22px; font-weight: 700; letter-spacing: -.03em; line-height: 1.2; }
+.we-water > span { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.we-water .btn { padding: 10px 13px !important; font-size: 15px !important; }
+.we-less { display: grid; place-items: center; width: 38px; height: 38px; border: 0; border-radius: 50%; background: none; color: var(--text-2); }
+.we .we-cards { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+.we .we-two { grid-column: span 6; }
+.we .we-three { grid-column: span 3; }
+.we-three > .btn { align-self: flex-start; margin-top: 16px; }
+.wk .mo-card > .btn { width: auto; padding: 12px 20px; color: #fff; background: var(--career); }
+.we-three .mo-row { padding: 9px 0; }
+.we-routine { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 0; border-bottom: 1px solid var(--border); }
+.we-routine > span { display: flex; flex: none; align-items: center; gap: 14px; }
+.we-routine .btn { padding: 10px 16px !important; font-size: 15px !important; }
+.we-routine > input { flex: none; width: 170px; min-height: 44px; font-size: 16px; }
+.we-name { display: flex; flex: 1; align-items: center; gap: 13px; min-width: 0; padding: 0; border: 0; background: none; text-align: left; color: var(--text); }
+.we-name i { display: grid; place-items: center; flex: none; width: 42px; height: 42px; border-radius: 12px; background: var(--bg-2); }
+.we-name b { display: block; font-size: 17px; font-weight: 600; line-height: 1.3; }
+.we-name small.we-note { color: var(--text); font-weight: 500; }
+.we-two > .wk-link { align-self: flex-start; width: auto !important; margin-top: 10px; }
+.wk .we-two > .wk-link { display: inline; font-size: 15.5px; text-decoration: underline; }
+.we-card .fd-row .we-name { display: none; }
+.we-card .fd-row > p { margin-bottom: 4px !important; }
+.we-card .fd-row .we-routine { padding: 0; border: 0; justify-content: flex-start; }
+.we-part { max-width: 760px; }
+.wk .we-part h2 { font-size: 20px; }
+.we-dots { display: flex; justify-content: space-between; max-width: 330px; margin-top: 18px; }
+.we-dots span { display: grid; justify-items: center; gap: 7px; font-size: 14px; color: var(--text-2); }
+.we-dots span.now { font-weight: 700; color: var(--text); }
+.we-dots i { width: 26px; height: 26px; border: 2px solid var(--bg-3); border-radius: 50%; }
+.we-dots .did i { border-color: var(--wellness); background: var(--wellness); }
+.we-dots .plan i { border: 2px dashed var(--wellness); }
+.we-dots .rest i { background: var(--bg-3); }
+.we-also { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 18px; margin-top: 24px !important; font-size: 15.5px !important; color: var(--text-2) !important; }
+.we-undo { display: flex; align-items: center; gap: 16px; margin-bottom: 14px !important; font-size: 16px !important; }
+.we-log .wk-quiet { margin-top: 14px; }
+.we-when { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 18px; }
+.we-when > input { width: 150px; min-height: 44px; font-size: 16px; }
+.wk .we-lately, .wk .we-log h3 { margin: 28px 0 4px !important; }
+.we-move { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--border); }
+.we-move p { flex: 1; min-width: 0; font-size: 16.5px !important; }
+.we-move b { font-weight: 600; }
+.we-move .btn { padding: 9px 15px !important; font-size: 15px !important; }
+.we-often { display: flex; align-items: center; gap: 10px; font-size: 16.5px; }
+.we-often input { width: 76px !important; }
+.we-often select { width: 140px !important; }
+.we-emoji button { padding: 8px 10px !important; }
+.we-emoji button[aria-pressed="true"] { background: var(--bg-2) !important; box-shadow: 0 0 0 2.5px var(--text); }
+.we-around { display: grid; gap: 10px; }
+.we-around label { display: grid !important; grid-template-columns: 58px auto 1fr; align-items: center; gap: 10px; font-weight: 400 !important; }
+.we-around input { margin: 0 !important; }
+.we-old { max-width: 700px; }
+.we-old section { margin: 24px 0 !important; }
+.we-text { white-space: pre-wrap; margin-bottom: 8px !important; }
+.we-today { display: grid; gap: 4px; margin: -4px 0 16px; }
+.we-today p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0; font-size: 16px; color: var(--text-2); }
+.we-today a { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+.we-today b { font-weight: 600; }
+.we-today button { padding: 4px 13px; border: 0; border-radius: 99px; background: var(--bg-2); font-size: 14.5px; font-weight: 500; color: var(--text); cursor: pointer; }
+.fd-home { display: inline-flex; align-items: center; gap: 5px; margin-bottom: 12px; font-size: 15.5px; color: var(--text-2) !important; text-decoration: none !important; }
+@media (max-width: 1150px) { .we .we-check { grid-template-columns: 1fr 1fr; } .we-check > :last-child { grid-column: 1 / -1; } .we-water > span { margin-left: 20px; } .we .we-two { grid-column: 1 / -1; } .we .we-three { grid-column: span 6; } }
+@media (max-width: 640px) {
+  .we .we-check { grid-template-columns: minmax(0, 1fr); }
+  .we .we-cards { grid-template-columns: minmax(0, 1fr); } .we .we-cards > .mo-card { grid-column: 1 / -1; }
+  .we-water { flex-wrap: wrap; } .we-water > span { margin-left: 0; }
+  .we-routine { flex-wrap: wrap; } .we-name:has(i) + span { padding-left: 55px; } .we-name { flex-basis: 100%; }
+  .we-card .we-routine > span { padding-left: 0; }
+  .we-around label { grid-template-columns: 58px 1fr; } .we-around label input:last-child { grid-column: 1 / -1; }
+  .we .mo-tabs > div button { padding-inline: 11px; }
+  .we .fd-nums { grid-template-columns: 1fr 1fr; }
+}

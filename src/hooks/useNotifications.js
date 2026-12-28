@@ -1,9 +1,10 @@
 import { createContext, createElement, useCallback, useContext, useEffect, useRef, useState } from 'react'
-import { format, startOfWeek, addDays } from 'date-fns'
+import { addDays, differenceInCalendarDays, format, startOfWeek } from 'date-fns'
 import { supabase } from '../lib/supabase'
 import { simulateHabit } from '../lib/habitUtils'
 import { stalledDays, getQuarterFromDate } from '../lib/constants'
 import { isPerson, isReminder } from '../lib/alerts'
+import { nextDue } from '../lib/wellness'
 import { useAuth } from './useAuth'
 import { useStored } from './useStored'
 
@@ -170,23 +171,18 @@ async function generateRoutineReminders(user) {
   const rows = []
   for (const r of routines) {
     if (!r.last_done_date) continue
-    const last = new Date(`${r.last_done_date}T00:00:00`)
-    const intervalDays = r.frequency_unit === 'weeks' ? r.frequency_value * 7
-      : r.frequency_unit === 'months' ? r.frequency_value * 30
-      : r.frequency_value
-    const due = new Date(last)
-    due.setDate(due.getDate() + intervalDays)
-    const daysUntilDue = Math.ceil((due - today) / (1000 * 60 * 60 * 24))
-    if (daysUntilDue > r.remind_days_before) continue
+    const due = nextDue(r), daysUntilDue = differenceInCalendarDays(due, today)
+    // Weeks late means it was done and not logged, and Daily asks about that instead.
+    if (daysUntilDue > r.remind_days_before || daysUntilDue < -14) continue
 
     rows.push({
       user_id: user.id,
       type: 'routine_reminder',
-      source_id: r.id,
+      source_id: `${r.id}:${format(due, 'yyyy-MM-dd')}`, // a new one each time it comes round
       title: daysUntilDue < 0 ? `${r.name} is overdue` : `${r.name} is due soon`,
       body: daysUntilDue < 0
         ? `Overdue by ${Math.abs(daysUntilDue)} day${Math.abs(daysUntilDue) === 1 ? '' : 's'}.`
-        : `Due in ${daysUntilDue} day${daysUntilDue === 1 ? '' : 's'}.`,
+        : daysUntilDue === 0 ? 'Due today.' : `Due in ${daysUntilDue} day${daysUntilDue === 1 ? '' : 's'}.`,
       link: '/wellness?tab=routines',
     })
   }
@@ -214,7 +210,7 @@ async function generateHydrationReminder(user) {
     source_id: todayStr,
     title: "You're behind on hydration today",
     body: `Only ${total}ml logged so far — aim for ${HYDRATION_GOAL}ml.`,
-    link: '/wellness?tab=hydration',
+    link: '/wellness',
   }], { onConflict: 'user_id,type,source_id', ignoreDuplicates: true })
 }
 
