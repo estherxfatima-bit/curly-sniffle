@@ -198,7 +198,7 @@ export default function WeeklyPage() {
     if (latest.current === week) put(row)
     if (item.ask_id) { // someone's waiting to hear
       const me = user.user_metadata?.full_name?.split(' ')[0] || user.email?.split('@')[0]
-      fetch('/api/notify', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token || ''}` }, body: JSON.stringify({ to_user_id: item.ask_id, type: 'task_assigned', title: `${me} said yes`, body: item.title, link: `/partners/${user.id}?find=${item.id}`, source_id: `answer:${item.id}:${crypto.randomUUID()}` }) }).catch(() => {})
+      fetch('/api/notify', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token || ''}` }, body: JSON.stringify({ to_user_id: item.ask_id, type: 'task_assigned', title: `${me} accepted your task`, body: item.title, link: `/partners/${user.id}?find=${item.id}`, source_id: `answer:${item.id}:${crypto.randomUUID()}` }) }).catch(() => {})
       window.dispatchEvent(new CustomEvent('todos:refresh'))
     }
     return row
