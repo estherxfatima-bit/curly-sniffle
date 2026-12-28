@@ -13,7 +13,7 @@ const TYPE_META = {
   content_idea:{ label: 'Content idea', icon: Film,        color: 'var(--creative)', to: '/content' },
   brain_dump:  { label: 'Idea',        icon: Lightbulb,    color: 'var(--wellness)', to: '/goals' },
   habit:       { label: 'Habit',       icon: Heart,        color: 'var(--personal)', to: '/habits' },
-  meal:        { label: 'Meal',        icon: Utensils,     color: 'var(--wellness)', to: '/food?tab=recipes' },
+  meal:        { label: 'Meal',        icon: Utensils,     color: 'var(--wellness)', to: '/wellness/food?tab=recipes' },
   book:        { label: 'Book',        icon: BookOpen,     color: 'var(--creative)', to: '/books' },
 }
 

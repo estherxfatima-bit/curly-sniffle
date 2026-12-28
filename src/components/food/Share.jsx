@@ -8,7 +8,7 @@ const Ways = ({ on, pick, busy }) => <div className="fd-energy" role="group" ari
 export default function Share({ data, me, call, tell, onClose }) {
   const { group, team, names, partners } = data, { busy, note, run } = useSave(), [together, setTogether] = useState(true), [sure, setSure] = useState(false)
   const others = team.filter(m => m.user_id !== me), free = partners.filter(id => !team.some(m => m.user_id === id)), name = id => names[id] || 'Your partner'
-  const ask = id => run(async () => { await call('food_ask', { p_user: id, p_together: group ? group.together : together }); tell(id, mine => ({ type: 'food_share', title: `${mine} wants to plan food with you`, body: 'Have a look and accept or say no', link: '/food', source_id: `food:${id}:${Date.now()}` })) })
+  const ask = id => run(async () => { await call('food_ask', { p_user: id, p_together: group ? group.together : together }); tell(id, mine => ({ type: 'food_share', title: `${mine} wants to plan food with you`, body: 'Have a look and accept or say no', link: '/wellness/food', source_id: `food:${id}:${Date.now()}` })) })
   return (
     <Side title="Plan with a partner" onClose={onClose}>
       <div className="fd-fill">

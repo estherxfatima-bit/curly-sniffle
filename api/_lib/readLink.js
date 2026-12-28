@@ -87,7 +87,7 @@ export async function readLink(link) {
     if (/(^|\.)tiktok\.com$/.test(url.hostname)) {
       const { body } = await get(`https://www.tiktok.com/oembed?url=${encodeURIComponent(url.href)}`, { max: 2e5, accept: 'application/json' })
       const t = JSON.parse(body.toString())
-      return { text: plain(t.title), by: plain(t.author_name), source_url: url.href, picture: await picture(t.thumbnail_url) }
+      return { text: plain(t.title), by: plain(t.author_name), source_url: /\/video\/\d+/.test(url.pathname) || !/^\d+$/.test(t.embed_product_id || '') ? url.href : `https://www.tiktok.com/@_/video/${t.embed_product_id}`, picture: await picture(t.thumbnail_url) } // the short links phones share say which video they mean
     }
     const { url: at, body } = await get(url.href, { max: 3e6, accept: 'text/html' }), page = readPage(body.toString())
     let img = null
@@ -99,11 +99,21 @@ export async function readLink(link) {
   }
 }
 
+// A full recipe name is too particular to find anything, so the search gets
+// simpler until there's enough to pick from.
+export function searches(words) {
+  const dull = /^(and|with|the|a|in|on|of|style|one|pot|slow|cooker|high|fibre|low|easy|quick|my|best|homemade|hot|honey|sriracha|crispy|bowls?|plate|bites|boats?)$/, all = words.toLowerCase().replace(/[^\p{L}\s]/gu, ' ').split(/\s+/).filter(Boolean), main = all.filter(w => !dull.test(w))
+  return [...new Set([all.join(' '), main.join(' '), main.slice(-3).join(' '), main.slice(-2).join(' '), main.slice(0, 2).join(' '), main.length && `${main.at(-1)} dish`].filter(Boolean))]
+}
 // A few free pictures to pick from. Only ones that anyone can use without credit.
 export async function findPictures(words) {
-  try {
-    const { body } = await get(`https://api.openverse.org/v1/images/?q=${encodeURIComponent(words)}&license=cc0,pdm&category=photograph&mature=false&page_size=8`, { max: 5e5, accept: 'application/json' })
-    const found = (JSON.parse(body.toString()).results || []).map(r => r.thumbnail || r.url).filter(Boolean).slice(0, 6)
-    return (await Promise.all(found.map(picture))).filter(p => p && p.data.length < 7e5).slice(0, 4)
-  } catch (e) { console.error('[find pictures]', e.message); return [] }
+  const found = new Set()
+  for (const q of searches(words)) {
+    if (found.size >= 6) break
+    try {
+      const { body } = await get(`https://api.openverse.org/v1/images/?q=${encodeURIComponent(q)}&license=cc0,pdm&category=photograph&page_size=8&format=json`, { max: 5e5, accept: 'application/json' })
+      for (const r of JSON.parse(body.toString()).results || []) if (r.thumbnail || r.url) found.add(r.thumbnail || r.url)
+    } catch (e) { console.error('[find pictures]', e.message); break }
+  }
+  return (await Promise.all([...found].slice(0, 8).map(picture))).filter(p => p && p.data.length < 7e5).slice(0, 4)
 }

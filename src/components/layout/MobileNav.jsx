@@ -17,7 +17,6 @@ const overflowItems = [
   { to: '/goals',    label: 'Goals'    },
   { to: '/habits',   label: 'Habits'   },
   { to: '/finance',   label: 'Finance'  },
-  { to: '/food',      label: 'Food'     },
   { to: '/learning',  label: 'Learning' },
   { to: '/insights',  label: 'Insights' },
   { to: '/partners', label: 'Partners' },

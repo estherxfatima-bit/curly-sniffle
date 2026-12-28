@@ -1,11 +1,12 @@
 import { useRef, useState } from 'react'
 import { ImagePlus } from 'lucide-react'
 import { EFFORT, SLOTS, cap, guessEffort, isLink } from '../../lib/food'
-import { findRecipePictures, readRecipe, readRecipeLink } from '../../lib/claude'
+import { readRecipe, readRecipeLink } from '../../lib/claude'
 import { toFile, uploadPicture } from '../../lib/pictures'
 import { num, useSave } from '../../hooks/useSave'
 import { Side } from '../money/bits'
 import { Chips } from './bits'
+import PickPicture from './PickPicture'
 
 const lines = t => t.split('\n').map(s => s.trim()).filter(Boolean)
 const shrink = file => new Promise((done, stop) => { // small enough to read, whatever the phone made
@@ -19,7 +20,7 @@ const fromMeal = m => ({ ...blank, ...m, minutes: m.minutes ?? '', serves: m.ser
 
 // Adding or changing a recipe. The first box takes a link, a caption, or just a name.
 export default function EditRecipe({ meal, userId, saveMeal, onSaved, onClose }) {
-  const [form, setForm] = useState(meal ? fromMeal(meal) : null), [text, setText] = useState(''), [doing, setDoing] = useState(''), [tell, setTell] = useState(''), [choices, setChoices] = useState(null)
+  const [form, setForm] = useState(meal ? fromMeal(meal) : null), [text, setText] = useState(''), [doing, setDoing] = useState(''), [tell, setTell] = useState(''), [choices, setChoices] = useState(false)
   const { busy, note, run } = useSave(), shot = useRef(null), photo = useRef(null), set = patch => setForm(f => ({ ...f, ...patch }))
 
   const fill = (card, more = {}) => {
@@ -34,7 +35,10 @@ export default function EditRecipe({ meal, userId, saveMeal, onSaved, onClose })
       if (!link && t.length < 70 && !t.includes('\n')) { fill({ name: t }); return }
       let page = {}
       if (link) { setDoing('Opening the link…'); page = await readRecipeLink(link); if (page.error && !rest) throw new Error(page.error) }
+      const only = link && !page.ingredients && !page.text && !page.name // TikTok shares the video, but not its caption
+      if (only && !rest) throw new Error('TikTok won’t share what’s written under a video. Paste the caption in here after the link, or just add a name.')
       const more = { source_url: page.source_url || (link ? (/^https?:/.test(link) ? link : `https://${link}`) : null) }
+      if (only && rest.length < 70) { fill({ name: rest }, more); return }
       let card = page
       if (!page.ingredients) { setDoing('Reading the recipe…'); card = await readRecipe({ text: [page.name, page.text, rest].filter(Boolean).join('\n').slice(0, 9000) }) }
       if (!card.name && !page.name) throw new Error('There wasn’t a recipe in that. Try a screenshot of it, or type the name.')
@@ -45,8 +49,7 @@ export default function EditRecipe({ meal, userId, saveMeal, onSaved, onClose })
   const readShot = file => run(async () => {
     try { setDoing('Reading your picture…'); const card = await readRecipe({ image: await shrink(file) }); if (!card.name) throw new Error('There wasn’t a recipe in that picture. Try a clearer one, or type the name.'); fill(card) } finally { setDoing('') }
   })
-  const addPhoto = file => run(async () => { try { setDoing('Adding your photo…'); set({ image_url: (await uploadPicture(userId, file, 'recipes', 1200, 'meal-images')).url }); setChoices(null) } finally { setDoing('') } })
-  const find = () => run(async () => { try { setDoing('Finding pictures…'); const [own, free] = await Promise.all([form.source_url ? readRecipeLink(form.source_url).catch(() => ({})) : {}, findRecipePictures(form.name).catch(() => ({}))]), pictures = [own.picture, ...(free.pictures || [])].filter(Boolean).slice(0, 4); setChoices(pictures); if (!pictures.length) throw new Error('No pictures came up for that. Add your own photo or a screenshot.') } finally { setDoing('') } })
+  const addPhoto = file => run(async () => { try { setDoing('Adding your photo…'); set({ image_url: (await uploadPicture(userId, file, 'recipes', 1200, 'meal-images')).url }); setChoices(false) } finally { setDoing('') } })
   const save = e => { e.preventDefault(); run(async () => onSaved(await saveMeal({
     name: form.name.trim(), meals: form.meals, effort: form.effort || 2, minutes: num(form.minutes), serves: num(form.serves), keeps_days: Number(form.keeps_days), ingredients: lines(form.ingredients), extras: lines(form.extras), steps: lines(form.steps), source_url: form.source_url || null, image_url: form.image_url || null,
   }, meal?.id))) }
@@ -67,9 +70,9 @@ export default function EditRecipe({ meal, userId, saveMeal, onSaved, onClose })
         <form className="fd-form" onSubmit={save}>
           {tell && <p className="fd-tell">{tell}</p>}
           <div className="fd-photo">{form.image_url ? <span className="fd-pic"><img src={form.image_url} alt="" /></span> : <span className="fd-pic none"><ImagePlus size={30} aria-hidden="true" /></span>}</div>
-          <p className="fd-photo-links"><button type="button" className="wk-link" disabled={busy} onClick={() => photo.current.click()}>{form.image_url ? 'Change photo' : 'Add your photo'}</button><button type="button" className="wk-link" disabled={busy || !form.name.trim()} onClick={find}>Find a picture for me</button>{form.image_url && <button type="button" className="wk-link" onClick={() => set({ image_url: null })}>Remove</button>}{doing && <span>{doing}</span>}</p>
+          <p className="fd-photo-links"><button type="button" className="wk-link" disabled={busy} onClick={() => photo.current.click()}>{form.image_url ? 'Change photo' : 'Add your photo'}</button><button type="button" className="wk-link" disabled={busy || !form.name.trim()} onClick={() => setChoices(c => !c)}>Find a picture for me</button>{form.image_url && <button type="button" className="wk-link" onClick={() => set({ image_url: null })}>Remove</button>}{doing && <span>{doing}</span>}</p>
           <input ref={photo} type="file" accept="image/*" hidden onChange={e => { if (e.target.files[0]) addPhoto(e.target.files[0]); e.target.value = '' }} />
-          {choices?.length > 0 && <div className="fd-found">{choices.map((p, i) => <button type="button" key={i} disabled={busy} aria-label={`Use picture ${i + 1}`} onClick={() => addPhoto(toFile(p))}><img src={`data:${p.type};base64,${p.data}`} alt="" /></button>)}</div>}
+          {choices && <PickPicture name={form.name} busy={busy} onPick={addPhoto} />}
           <label>Name<input required maxLength={120} value={form.name} onChange={e => set({ name: e.target.value })} /></label>
           <div><p>When you’d eat it</p><Chips label="When you’d eat it" options={[...SLOTS, 'side'].map(s => [s, cap(s)])} on={form.meals} pick={s => set({ meals: form.meals.includes(s) ? form.meals.filter(x => x !== s) : [...form.meals, s] })} /></div>
           <div><p>Effort</p><Chips label="Effort" options={Object.entries(EFFORT).map(([n, name]) => [Number(n), name])} on={form.effort} pick={effort => set({ effort })} /></div>

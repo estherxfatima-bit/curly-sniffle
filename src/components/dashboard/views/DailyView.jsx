@@ -5,7 +5,9 @@ import Ring from '../../ui/Ring'
 import { Mark } from '../../weekly/bits'
 import DailyTodos from '../DailyTodos'
 import FoodToday from '../../food/FoodToday'
+import RoutinesToday from '../../wellness/RoutinesToday'
 import '../../../food.css'
+import '../../../wellness.css'
 import MoodWidget from '../MoodWidget'
 import CurrentlyReading from '../CurrentlyReading'
 import DailyAgenda from '../../calendar/DailyAgenda'
@@ -92,6 +94,7 @@ export default function DailyView({
     todos: (
       <div className="card">
         <FoodToday userId={user.id} date={today} />
+        <RoutinesToday userId={user.id} date={today} />
         <DailyTodos date={today} weekTasks={weekTasks} onDateChange={onDateChange} onWeekChange={onWeekChange} />
       </div>
     ),

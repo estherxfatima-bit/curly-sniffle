@@ -27,6 +27,7 @@ import ReflectionsPage from './pages/ReflectionsPage'
 import BusinessPage from './pages/BusinessPage'
 
 // Compare is part of the Partners page now. Older alerts still point here.
+function OldFood() { return <Navigate to={`/wellness/food${useLocation().search}`} replace /> } // Food moved into Wellness
 function OldCompare() {
   const { partnerId } = useParams()
   return <Navigate to={`/partners/${partnerId}${useLocation().search}`} replace />
@@ -64,7 +65,8 @@ function AppRoutes() {
             <Route path="/ai-log"   element={<AILogPage />} />
             <Route path="/finance"  element={<FinancePage />} />
             <Route path="/wellness" element={<WellnessPage />} />
-            <Route path="/food" element={<FoodPage />} />
+            <Route path="/wellness/food" element={<FoodPage />} />
+            <Route path="/food" element={<OldFood />} />
             <Route path="/books" element={<BooksPage />} />
             <Route path="/learning" element={<LearningPage />} />
             <Route path="/reflections" element={<ReflectionsPage />} />

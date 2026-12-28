@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { addDays, format, parseISO, startOfWeek } from 'date-fns'
 import { ChevronLeft, ChevronRight, Users } from 'lucide-react'
 import '../weekly.css'
 import '../finance.css'
 import '../food.css'
+import '../wellness.css'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../hooks/useAuth'
 import { useFood } from '../hooks/useFood'
@@ -15,6 +16,7 @@ import Choose from '../components/food/Choose'
 import Fill from '../components/food/Fill'
 import Recipe from '../components/food/Recipe'
 import EditRecipe from '../components/food/EditRecipe'
+import AddPictures from '../components/food/AddPictures'
 import Recipes from '../components/food/Recipes'
 import Shop from '../components/food/Shop'
 import Share from '../components/food/Share'
@@ -56,6 +58,7 @@ export default function FoodPage() {
 
   return (
     <div className="wk mo fd">
+      <Link className="fd-home" to="/wellness"><ChevronLeft size={17} />Wellness</Link>
       <header className="wk-head fd-head">
         <div>
           <nav aria-label="Weeks"><button aria-label="The week before" onClick={() => move(-1)}><ChevronLeft size={20} /></button><span>{range}</span><button aria-label="The week after" onClick={() => move(1)}><ChevronRight size={20} /></button>{!isNow && <button className="wk-today" onClick={() => { setDraft(null); setMonday(thisWeek) }}>This week</button>}</nav>
@@ -81,13 +84,14 @@ export default function FoodPage() {
       )}
       {tab === 'week' && !meals.length && <div className="fd-none"><h2>Add a few meals you like first</h2><p>Paste a TikTok link, or type three things you already cook. Then your week can fill itself.</p><button type="button" className="btn btn-career" onClick={() => setSide({ kind: 'edit' })}>Add a recipe</button></div>}
       {tab === 'week' && <Week days={days} today={now} rows={rows} meals={meals} onOpen={spot => setSide(spot.row?.meal_id && meals.some(m => m.id === spot.row.meal_id) ? { kind: 'recipe', row: spot.row, spot } : { kind: 'choose', spot })} />}
-      {tab === 'recipes' && <Recipes data={data} me={user.id} saveMeal={food.saveMeal} onOpen={m => setSide({ kind: 'recipe', meal: m.id })} onAdd={() => setSide({ kind: 'edit' })} />}
+      {tab === 'recipes' && <Recipes data={data} me={user.id} onPictures={list => setSide({ kind: 'pictures', list })} onOpen={m => setSide({ kind: 'recipe', meal: m.id })} onAdd={() => setSide({ kind: 'edit' })} />}
       {tab === 'shop' && <Shop rows={shopRows} data={data} food={food} />}
 
       {side?.kind === 'fill' && <Fill days={days} today={now} onGo={suggest} onClose={() => setSide(null)} />}
       {side?.kind === 'choose' && <Choose key={cookOf(side.spot)} spot={side.spot} rows={rows} days={days} data={data} counts={counts} people={people} energy={draft?.choice?.lowDays?.includes(side.spot.day) ? 'low' : energy} nextMonday={iso(addDays(first, 7))} taste={food.taste} onPick={put(side.spot)} onRemove={row => drop(withRest(row))} onClose={() => setSide(null)} />}
       {side?.kind === 'recipe' && openMeal && <Recipe meal={openMeal} row={live} rows={rows} data={data} me={user.id} food={food} onRow={editRow} onEdit={() => setSide({ kind: 'edit', meal: openMeal })} onSwap={() => setSide({ kind: 'choose', spot: { ...side.spot, row: live } })} onRemove={row => drop(withRest(row))} onCopy={async () => { const x = await food.saveMeal(Object.fromEntries(CARD.map(k => [k, openMeal[k]]))); setSide({ kind: 'recipe', meal: x.id }) }} onClose={() => setSide(null)} />}
       {side?.kind === 'edit' && <EditRecipe meal={side.meal} userId={user.id} saveMeal={food.saveMeal} onSaved={m => { setSide({ kind: 'recipe', meal: m.id }) }} onClose={() => setSide(null)} />}
+      {side?.kind === 'pictures' && <AddPictures list={side.list} me={user.id} saveMeal={food.saveMeal} onClose={() => setSide(null)} />}
       {side?.kind === 'share' && <Share data={data} me={user.id} call={food.call} tell={tell} onClose={() => setSide(null)} />}
     </div>
   )
