@@ -20,9 +20,9 @@ async function callClaude(prompt, system, maxTokens = 800) {
   const res = await fetch('/api/claude', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token || ''}` },
-    body: JSON.stringify({ model: 'claude-opus-4-8', max_tokens: maxTokens, system, messages: [{ role: 'user', content: prompt }], skip_user_context: true }),
+    body: JSON.stringify({ max_tokens: maxTokens, system, messages: [{ role: 'user', content: prompt }], skip_user_context: true }),
   })
-  if (!res.ok) throw new Error('AI request failed')
+  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'That didn’t work. Try again.')
   const data = await res.json()
   return data.content?.[0]?.text || ''
 }

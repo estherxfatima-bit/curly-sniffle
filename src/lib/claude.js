@@ -1,10 +1,8 @@
 // Claude API calls — each function is isolated so they can be built/tested one at a time.
 // All requests go through /api/claude (server-side proxy) so the Claude API
 // key never reaches the browser bundle.
-import { estimateCost } from './aiPricing'
+import { MODEL, estimateCost } from './aiPricing'
 import { supabase } from './supabase'
-
-const MODEL = 'claude-opus-4-8'
 
 async function callClaudeProxy(body) {
   const { data: { session } } = await supabase.auth.getSession()
@@ -291,7 +289,7 @@ If nothing legible is found in an image, don't invent a transaction for it. Neve
   ]
 
   const data = await callClaudeProxy({
-    model: 'claude-opus-4-8',
+    model: MODEL,
     max_tokens: 8192,
     system,
     messages: [{ role: 'user', content }],
@@ -307,7 +305,7 @@ export async function extractEventFromImage(base64Image, mimeType = 'image/jpeg'
   const system = `You extract event details from screenshots or images of invites, posts, or announcements. Be precise. If a field is unclear, return null for it. Respond in valid JSON only.`
 
   const data = await callClaudeProxy({
-    model: 'claude-opus-4-8',
+    model: MODEL,
     max_tokens: 512,
     system,
     messages: [

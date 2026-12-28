@@ -1,6 +1,7 @@
 // Answers free-form SMS questions via Claude, using the same context as the
 // AI planning assistant — kept short for SMS.
 import { format, startOfWeek, subDays } from 'date-fns'
+import { askClaude } from './askClaude.js'
 import { supabaseAdmin } from './db.js'
 import { getTodaysTodos } from './smsRouter.js'
 
@@ -13,22 +14,8 @@ function getQuarter(date) {
 }
 
 async function callClaude(prompt, system, maxTokens = 300) {
-  const res = await fetch('https://api.anthropic.com/v1/messages', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-api-key': process.env.CLAUDE_API_KEY,
-      'anthropic-version': '2023-06-01',
-    },
-    body: JSON.stringify({
-      model: 'claude-opus-4-8',
-      max_tokens: maxTokens,
-      system,
-      messages: [{ role: 'user', content: prompt }],
-    }),
-  })
-  if (!res.ok) throw new Error(`Claude API error: ${res.status}`)
-  const data = await res.json()
+  const { data, error } = await askClaude({ max_tokens: maxTokens, system, messages: [{ role: 'user', content: prompt }] })
+  if (error) throw new Error(error)
   return data.content[0].text
 }
 

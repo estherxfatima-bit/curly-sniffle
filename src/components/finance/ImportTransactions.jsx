@@ -190,7 +190,7 @@ export default function ImportTransactions({ userId, myName, categoryRules, exis
         }))
       await stageCandidates(candidates, 'screenshot', `${files.length} photo${files.length === 1 ? '' : 's'}`)
     } catch (e) {
-      setError(e.message || 'Could not read these images.')
+      setError(/run out of AI credit/.test(e.message) ? `${e.message} Or use a bank file instead, which doesn’t need any.` : e.message || 'Could not read these images.')
       setStep('choose')
     }
   }

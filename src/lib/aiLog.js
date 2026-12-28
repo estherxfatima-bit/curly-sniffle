@@ -2,10 +2,9 @@
 // Requests go through /api/claude (server-side proxy) so the Claude API
 // key never reaches the browser bundle.
 import { supabase } from './supabase'
-import { estimateCost } from './aiPricing'
+import { MODEL, estimateCost } from './aiPricing'
 import { businessPrompt, resolveBusinessTasks, roleLines } from './businessAssistant'
 
-const MODEL = 'claude-opus-4-8'
 
 async function callClaude(prompt, systemPrompt, maxTokens = 1024) {
   return callClaudeMessages([{ role: 'user', content: prompt }], systemPrompt, maxTokens)
