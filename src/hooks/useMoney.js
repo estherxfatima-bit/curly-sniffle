@@ -14,7 +14,7 @@ async function all(table, userId) {
   const order = TABLES[table], col = order.replace('-', ''), rows = []
   for (let from = 0; ; from += 1000) {
     let ask = supabase.from(table).select('*').eq('user_id', userId)
-    if (table === 'goals') ask = ask.or('debt_id.not.is.null,savings_account_id.not.is.null')
+    if (table === 'goals') ask = ask.or('debt_id.not.is.null,savings_account_id.not.is.null,investment_id.not.is.null')
     const { data, error } = await ask.order(col, { ascending: col === order }).order('id').range(from, from + 999)
     if (error) throw new Error(error.message)
     rows.push(...data)
@@ -52,6 +52,8 @@ export function useMoney(userId) {
     const { data: row, error } = await supabase.from(table).update(patch).eq('id', id).eq('user_id', userId).select().single()
     if (error) throw new Error(NOPE)
     edit(table, l => l.map(x => (x.id === id ? row : x)))
+    // The goal that follows this has just moved too.
+    if (['debts', 'savings_accounts', 'investments'].includes(table)) all('goals', userId).then(goals => setData(d => ({ ...d, goals })), () => {})
     return row
   }, [userId])
   const remove = useCallback(async (table, id) => {

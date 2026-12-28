@@ -81,8 +81,8 @@ export default function FinancePage() {
       {tab === 'overview' && <Overview data={data} month={thisMonth} starts={starts} limits={limits} allowance={allowance} monthly={monthly} order={order} coming={coming} go={go} />}
       {tab === 'month' && <Month data={data} month={month} starts={starts} setStarts={async n => { await keep({ starts: n }); setMonth(null) }} limits={limits} allowance={allowance} monthly={monthly} order={order} coming={coming} money={money} go={go} openWaits={!!params.get('wait')} />}
       {tab === 'bills' && <Bills data={data} coming={coming} money={money} />}
-      {tab === 'debts' && <Debts data={data} money={money} monthly={monthly} order={order} setPlan={keep} />}
-      {tab === 'savings' && <Savings data={data} money={money} />}
+      {tab === 'debts' && <Debts data={data} money={money} monthly={monthly} order={order} setPlan={keep} wanted={params.get('open')} />}
+      {tab === 'savings' && <Savings data={data} money={money} wanted={params.get('open')} />}
 
       {side === 'check' && <Side title="Your balances" onClose={close}><CheckIn data={data} money={money} onDone={async () => { await keep({ checked: thisMonth }); close() }} /></Side>}
       {side === 'past' && <Side title="Past uploads" onClose={close}><ImportsHistory userId={user.id} onUndone={money.refresh} /></Side>}

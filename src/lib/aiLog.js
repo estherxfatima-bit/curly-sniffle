@@ -169,7 +169,7 @@ QUARTERLY WINS LOGGED THIS QUARTER:
 ${(quarterlyWins || []).map(w => `- ${w}`).join('\n') || 'None'}
 
 RECENT DAILY REFLECTIONS (last 7 days):
-${(recentReflections || []).length > 0 ? (recentReflections || []).map(r => `- ${r.date}: ${r.content?.slice(0, 120) || ''}${(r.content?.length || 0) > 120 ? '…' : ''}`).join('\n') : 'None logged'}
+${(recentReflections || []).length > 0 ? (recentReflections || []).map(r => `- ${r.date}: ${r.reflection_text?.slice(0, 120) || ''}${(r.reflection_text?.length || 0) > 120 ? '…' : ''}`).join('\n') : 'None logged'}
 
 PAST AI CONVERSATIONS (memory — pinned entries marked ★):
 ${(aiMemory || []).length > 0

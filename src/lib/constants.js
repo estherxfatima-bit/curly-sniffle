@@ -159,7 +159,9 @@ export const QUARTERS = ['Q1', 'Q2', 'Q3', 'Q4']
 export const GOAL_TIMEFRAMES = ['Year', ...QUARTERS]
 
 // Follows a debt or a savings pot in Finance, so nobody updates it by hand.
-export const followsMoney = goal => !!(goal?.debt_id || goal?.savings_account_id)
+export const followsMoney = goal => !!(goal?.debt_id || goal?.savings_account_id || goal?.investment_id)
+// Where in Finance the thing it follows is kept.
+export const moneyLink = goal => `/finance?tab=${goal.debt_id ? 'debts' : 'savings'}&open=${goal.debt_id || goal.savings_account_id || goal.investment_id}`
 
 export const getCurrentQuarter = () => getQuarterFromDate(new Date())
 

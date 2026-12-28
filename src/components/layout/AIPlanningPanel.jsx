@@ -104,7 +104,7 @@ export default function AIPlanningPanel({ onClose }) {
       supabase.from('profiles').select('personal_context').eq('id', user.id).maybeSingle(),
       supabase.from('weekly_tasks').select('goal_id, complete').eq('user_id', user.id).not('goal_id', 'is', null),
       supabase.from('daily_todos').select('goal_id, complete').eq('user_id', user.id).not('goal_id', 'is', null),
-      supabase.from('daily_reflections').select('date, content').eq('user_id', user.id).gte('date', sevenDaysAgo).order('date', { ascending: false }).limit(7),
+      supabase.from('daily_reflections').select('date, reflection_text').eq('user_id', user.id).gte('date', sevenDaysAgo).order('date', { ascending: false }).limit(7),
       loadBusinessContext(),
     ])
 

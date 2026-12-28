@@ -5,12 +5,14 @@ import { useAuth } from '../../hooks/useAuth'
 import { GOAL_CATEGORIES, GOAL_TIMEFRAMES, getCurrentQuarter, PRIORITY_LEVELS, PRIORITY_LABELS, QUARTERLY_TRACKING_TYPES, YEARLY_TRACKING_TYPES, TRACKING_TYPE_LABELS, followsMoney } from '../../lib/constants'
 import useLockBodyScroll from '../../hooks/useLockBodyScroll'
 import { X } from 'lucide-react'
+import FollowMoney from './FollowMoney'
 
 export default function GoalModal({ goal, defaults, goals, onClose, onSave }) {
   useLockBodyScroll()
   const { user } = useAuth()
   const isNew = !goal?.id
-  const follows = followsMoney(goal)
+  const [money, setMoney] = useState(() => { const key = ['debt_id', 'savings_account_id', 'investment_id'].find(k => goal?.[k]); return key ? { key, id: goal[key] } : null })
+  const follows = !!money
   const isYearly = (goal?.quarter || defaults?.quarter || getCurrentQuarter()) === 'Year'
   const trackingOptions = isYearly ? YEARLY_TRACKING_TYPES : QUARTERLY_TRACKING_TYPES
 
@@ -37,8 +39,13 @@ export default function GoalModal({ goal, defaults, goals, onClose, onSave }) {
 
   async function save() {
     if (!form.primary_goal.trim()) return
+    if (money?.needsAim && !(Number(money.aim) > 0)) { setSaveError(`add how much you’re aiming for in ${money.name}.`); return }
     setSaving(true)
     setSaveError('')
+    if (money?.needsAim) { // the amount lives in Finance, where only you can see it
+      const { error } = await supabase.from(money.table).update({ target_amount: Number(money.aim) }).eq('id', money.id)
+      if (error) { setSaving(false); setSaveError('check your connection and try again.'); return }
+    }
     const level = form.quarter === 'Year' ? 'yearly' : 'quarterly'
     const payload = {
       category: form.category,
@@ -56,6 +63,8 @@ export default function GoalModal({ goal, defaults, goals, onClose, onSave }) {
       metric_current: form.tracking_type === 'metric' && form.metric_current !== '' ? Number(form.metric_current) : null,
       metric_target: form.tracking_type === 'metric' && form.metric_target !== '' ? Number(form.metric_target) : null,
       metric_unit: form.tracking_type === 'metric' ? form.metric_unit : null,
+      debt_id: null, savings_account_id: null, investment_id: null,
+      ...(money && { [money.key]: money.id, tracking_type: 'metric' }),
       updated_at: new Date().toISOString(),
     }
     const { data, error } = isNew
@@ -141,7 +150,9 @@ export default function GoalModal({ goal, defaults, goals, onClose, onSave }) {
           <input value={form.minimum_action} onChange={e => set('minimum_action', e.target.value)} placeholder="e.g. One post a week · one 30-minute edit session" />
         </div>
 
-        {follows ? <p style={{ marginBottom: 14, fontSize: 14, color: 'var(--text-2)' }}>This goal follows a {goal.debt_id ? 'debt' : 'savings pot'} in Finance and moves by itself.</p> : <div className="form-group">
+        {(form.category === 'Financial' || follows) && <FollowMoney userId={user.id} value={money} onChange={m => { setMoney(m); setSaveError(''); if (!m && follows && followsMoney(goal)) set('tracking_type', form.quarter === 'Year' ? 'theme' : 'milestone') }} />}
+
+        {!follows && <div className="form-group">
           <label>Tracking</label>
           <div className="flex gap-2">
             {trackingOptions.map(t => (
@@ -180,9 +191,9 @@ export default function GoalModal({ goal, defaults, goals, onClose, onSave }) {
           </>
         )}
 
-        {isNew && form.tracking_type === 'milestone' && <p style={{ fontSize: 14, color: 'var(--text-2)', marginBottom: 12 }}>You can add milestones once it’s saved.</p>}
+        {isNew && !follows && form.tracking_type === 'milestone' && <p style={{ fontSize: 14, color: 'var(--text-2)', marginBottom: 12 }}>You can add milestones once it’s saved.</p>}
 
-        {form.tracking_type === 'theme' && (
+        {form.tracking_type === 'theme' && !follows && (
           <p style={{ fontSize: 14, color: 'var(--text-3)', marginBottom: 12 }}>
             Theme goals have no fixed percentage — progress is "X of Y" quarterly goals completed, linked via their own "Break down from yearly goal" field. Link them from the quarterly goal's edit modal.
           </p>
