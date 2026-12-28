@@ -201,3 +201,24 @@ button.mo-row:hover b, .mo-cat > button:hover span, .mo-debt > button:hover span
 .mo-weeks.one > div > p { display: none; }
 .mo-weeks.one { padding-bottom: 28px; }
 @media (max-width: 640px) { .mo-by { order: 2; } }
+
+/* ── Budgets ── a ring each, and red you can't miss */
+.mo-budgets { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 12px; margin: 16px 0 14px; }
+.wk .mo-budget { display: flex; align-items: center; gap: 16px; padding: 16px 18px; border: 2px solid transparent; border-radius: 18px; background: var(--card-bg); text-align: left; color: var(--text); }
+.mo-budget .gl-ring { flex: none; }
+.mo-budget .gl-ring .on { stroke: var(--mo-fill); }
+.mo-budget span { min-width: 0; }
+.mo-budget em { display: block; font-style: normal; font-size: 16px; }
+.mo-budget b { display: block; font-size: 25px; font-weight: 700; line-height: 1.2; letter-spacing: -.03em; }
+.mo-budget small { display: block; margin-top: 2px; font-size: 14.5px; color: var(--text-2); }
+.mo-budget.near .gl-ring .on { stroke: var(--mo-spend); }
+.wk .mo-budget.near { border-color: var(--mo-spend); }
+.wk .mo-budget.over { background: #a32d1f; color: #fff; }
+.mo-budget.over small { color: #fff; }
+.mo-budget.over .gl-ring circle { stroke: rgba(255, 255, 255, .3); }
+.mo-budget.over .gl-ring .on { stroke: #fff; }
+.mo-budget.over .gl-ring text { fill: #fff; }
+.wk .mo-budget[aria-expanded="true"] { border-color: var(--text); }
+.wk .mo-nob { margin: 22px 0 0 !important; font-size: 16px; font-weight: 600; }
+.mo-over { margin-bottom: 18px !important; padding: 13px 18px; border: 2px solid var(--danger); border-radius: 14px; font-size: 16.5px !important; }
+.mo-over b { color: var(--danger); }

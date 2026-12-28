@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { addDays, addMonths, format, parseISO } from 'date-fns'
 import { VARIABLE_CATS } from '../../lib/financeUtils'
-import { byCategory, byDayIn, catOf, exact, fromWeek, insight, openDebts, payOff, pounds, rangeOf, startName, weekOf, when } from '../../lib/money'
+import { budgetState, byCategory, byDayIn, catOf, exact, fromWeek, insight, openDebts, payOff, pounds, rangeOf, startName, weekOf, when } from '../../lib/money'
 import { useSave } from '../../hooks/useSave'
+import Ring from '../ui/Ring'
 import { Bar, Form } from './bits'
 
 const SPEND = [
@@ -31,7 +32,7 @@ function Limits({ limits, spent, budgets, month, week, add, change, onClose }) {
       }
     }
   }
-  return <Form fields={fields} start={start} say="Save limits" onSave={save} onClose={onClose}>{week ? <p className="wk-quiet">Amounts for one week. They carry on every week until you change them.</p> : <label className="mo-check"><input type="checkbox" checked={every} onChange={e => setEvery(e.target.checked)} />Use these for the months after this too</label>}</Form>
+  return <Form fields={fields} start={start} say="Save budgets" onSave={save} onClose={onClose}>{week ? <p className="wk-quiet">Amounts for one week. They carry on every week until you change them.</p> : <label className="mo-check"><input type="checkbox" checked={every} onChange={e => setEvery(e.target.checked)} />Use these for the months after this too</label>}</Form>
 }
 
 // Which day your money starts again.
@@ -41,21 +42,25 @@ function StartDay({ starts, onSave, onClose }) {
   return <Form fields={[{ key: 'starts', label: 'My budget starts again on', type: 'select', options: STARTS.map(s => s[1]), hint: 'Pick the day you get paid. Each person has their own.' }]} start={{ starts: STARTS.find(s => s[0] === starts)[1] }} onSave={row => onSave(STARTS.find(s => s[1] === row.starts)[0])} onClose={onClose} />
 }
 
-function Went({ cats, limits, budgets, month, week, money, now, starts, setStarts }) {
+function Went({ cats, t, limits, budgets, month, week, money, now, starts, setStarts }) {
   const [open, setOpen] = useState(null), [every, setEvery] = useState(false), [editing, setEditing] = useState(false), [paid, setPaid] = useState(false)
-  const most = Math.max(1, ...cats.map(c => c.spent))
+  const mine = cats.filter(c => c.limit), rest = cats.filter(c => !c.limit), shown = cats.find(c => c.name === open), most = Math.max(1, ...rest.map(c => c.spent))
   if (editing) return <Limits limits={limits} spent={Object.fromEntries(cats.map(c => [c.name, c.spent]))} budgets={budgets} month={month} week={week} add={money.add} change={money.change} onClose={() => setEditing(false)} />
   return (
     <>
       {!cats.length && <p className="wk-quiet">Nothing logged {now ? (week ? 'this week yet' : 'yet') : week ? 'that week' : 'that month'}.</p>}
-      {(every ? cats : cats.slice(0, 5)).map(c => (
+      {mine.length > 0 && <div className="mo-budgets">{mine.map(c => { const st = budgetState(c, t); return (
+        <button type="button" key={c.name} className={`mo-budget ${st.id}`} aria-expanded={open === c.name} onClick={() => setOpen(open === c.name ? null : c.name)}>
+          <Ring pct={Math.round((c.spent / c.limit) * 100)} size={84} /><span><em>{c.name}</em><b>{st.says}</b><small>{pounds(c.spent)} of {pounds(c.limit)}{st.note && `. ${st.note}`}</small></span>
+        </button>) })}</div>}
+      {shown && mine.includes(shown) && <div className="mo-in"><h3>{shown.name}</h3>{shown.items.length ? <Items dates items={shown.items} change={money.change} remove={money.remove} /> : <p className="wk-quiet">Nothing here yet.</p>}</div>}
+      {rest.length > 0 && <>{mine.length > 0 && <h3 className="mo-nob">No budget set</h3>}{(every ? rest : rest.slice(0, 5)).map(c => (
         <div className="mo-cat" key={c.name}>
-          <button type="button" aria-expanded={open === c.name} onClick={() => setOpen(open === c.name ? null : c.name)}><span>{c.name}</span><b className={c.over ? 'mo-danger' : ''}>{c.limit ? `${pounds(c.spent)} of ${pounds(c.limit)}${c.over ? `, ${pounds(c.over)} over` : ''}` : pounds(c.spent)}</b></button>
-          <Bar pct={c.limit ? (c.spent / c.limit) * 100 : (c.spent / most) * 100} colour={c.over ? 'var(--danger)' : c.limit ? 'var(--mo-fill)' : 'var(--text-3)'} label={c.limit ? `${Math.round((c.spent / c.limit) * 100)}% of the limit` : 'No limit set'} />
+          <button type="button" aria-expanded={open === c.name} onClick={() => setOpen(open === c.name ? null : c.name)}><span>{c.name}</span><b>{pounds(c.spent)}</b></button>
+          {!mine.length && <Bar pct={(c.spent / most) * 100} colour="var(--text-3)" label="No budget set" />}
           {open === c.name && <div className="mo-in">{c.items.length ? <Items dates items={c.items} change={money.change} remove={money.remove} /> : <p className="wk-quiet">Nothing here yet.</p>}</div>}
-        </div>
-      ))}
-      <p className="mo-links">{cats.length > 5 && <button className="wk-link" onClick={() => setEvery(!every)}>{every ? 'Show fewer' : `See all ${cats.length}`}</button>}<button className="wk-link" onClick={() => setEditing(true)}>{limits.total || cats.some(c => c.limit) ? 'Change limits' : 'Set limits'}</button>{!week && !paid && <button className="wk-link" onClick={() => setPaid(true)}>Budget starts on {startName(starts)}</button>}</p>
+        </div>))}</>}
+      <p className="mo-links">{rest.length > 5 && <button className="wk-link" onClick={() => setEvery(!every)}>{every ? 'Show fewer' : `See all ${rest.length}`}</button>}<button className="wk-link" onClick={() => setEditing(true)}>{limits.total || mine.length ? 'Change budgets' : 'Set budgets'}</button>{!week && !paid && <button className="wk-link" onClick={() => setPaid(true)}>Budget starts on {startName(starts)}</button>}</p>
       {paid && <StartDay starts={starts} onSave={setStarts} onClose={() => setPaid(false)} />}
     </>
   )
@@ -106,10 +111,10 @@ export default function Month({ data, month, week, range, t, starts, setStarts, 
       <div className="mo-split">
         <section>
           <div className="mo-switch" role="group" aria-label="Show spending"><button aria-pressed={view === 'went'} onClick={() => setView('went')}>Where it went</button><button aria-pressed={view === 'days'} onClick={() => setView('days')}>Day by day</button></div>
-          {view === 'went' ? <Went key={range.from} cats={cats} limits={limits} budgets={data.budgets} month={month} week={week} money={money} now={t.isNow} starts={starts} setStarts={setStarts} /> : <Days key={range.from} list={data.variable_expenses} range={range} week={week} allowed={t.allowed} money={money} now={t.isNow} />}
+          {view === 'went' ? <Went key={range.from} t={t} cats={cats} limits={limits} budgets={data.budgets} month={month} week={week} money={money} now={t.isNow} starts={starts} setStarts={setStarts} /> : <Days key={range.from} list={data.variable_expenses} range={range} week={week} allowed={t.allowed} money={money} now={t.isNow} />}
         </section>
         <div>
-          {tip && (!week || t.isNow) && <section className="mo-tip"><h2>{tip.name} is pushing it up</h2><p>{tip.times} times this month, about {pounds(tip.each)} each{tip.days ? `, mostly ${tip.days}` : ''}. {tip.over ? `That’s ${pounds(tip.over)} over your limit.` : tip.more >= 10 ? `That’s ${pounds(tip.more)} more than usual by now.` : ''}</p>
+          {tip && (!week || t.isNow) && <section className="mo-tip"><h2>{tip.name} is pushing it up</h2><p>{tip.times} times this month, about {pounds(tip.each)} each{tip.days ? `, mostly ${tip.days}` : ''}. {tip.over ? `That’s ${pounds(tip.over)} over your budget.` : tip.more >= 10 ? `That’s ${pounds(tip.more)} more than usual by now.` : ''}</p>
             <p>{tip.fewer === 1 ? 'One' : 'Two'} fewer a week frees up about {pounds(tip.frees)} a month.{faster?.months && base.months && base.months > faster.months ? ` Put towards your debts, you’d be clear in ${faster.months} month${faster.months === 1 ? '' : 's'} instead of ${base.months}.` : ''}</p></section>}
           {t.isNow && <section><h2>Coming up</h2>{coming.slice(0, 3).map(c => <Due key={c.kind + c.id} c={c} />)}{!coming.length && <p className="wk-quiet">{data.fixed_expenses.length ? 'Your bills need a date to show here.' : 'Add your bills and they’ll show here before they’re due.'}</p>}<p className="mo-links"><button className="wk-link" onClick={() => go('bills')}>{coming.length > 3 ? `See all ${coming.length}` : 'Go to Bills'}</button></p></section>}
         </div>

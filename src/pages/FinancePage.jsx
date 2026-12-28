@@ -8,7 +8,7 @@ import { useAuth } from '../hooks/useAuth'
 import { useMoney } from '../hooks/useMoney'
 import { useStored } from '../hooks/useStored'
 import { toMonthly } from '../lib/financeUtils'
-import { allowance as work, comingUp, debtMinimum, exact, history, interestThisMonth, limitsFor, monthOf, monthTotals, openDebts, payOff, pounds, rangeOf, toWeek, totals, weekLimits, weekOf, when } from '../lib/money'
+import { allowance as work, byCategory, comingUp, debtMinimum, exact, history, interestThisMonth, limitsFor, monthOf, monthTotals, openDebts, payOff, pounds, rangeOf, toWeek, totals, weekLimits, weekOf, when } from '../lib/money'
 import ImportTransactions from '../components/finance/ImportTransactions'
 import ImportsHistory from '../components/finance/ImportsHistory'
 import AddLine from '../components/money/AddLine'
@@ -42,6 +42,8 @@ export default function FinancePage() {
   const w = week ? totals(data.variable_expenses, range, toWeek(allowance.amount)) : null, first = parseISO(`${month}-01`), span = rangeOf(month, starts), here = rangeOf(thisMonth, starts), owe = sum(debts, d => d.current_balance), saved = sum(data.savings_accounts, a => a.current_balance), invested = sum(data.investments, i => i.current_value)
   const stale = mine.checked !== thisMonth && [...debts, ...data.savings_accounts, ...data.investments].some(x => (x.updated_at || x.created_at || '').slice(0, 10) < here.from)
 
+  const view = week ? w : t, over = view.isNow ? byCategory(view.mine, week ? weekLimits(limits) : limits).filter(c => Math.round(c.over) > 0) : []
+
   let head
   if (week && (tab === 'month' || tab === 'overview')) {
     const amount = toWeek(allowance.amount)
@@ -49,16 +51,16 @@ export default function FinancePage() {
       top: tab === 'overview' ? 'This week' : null, dates: true,
       big: amount == null || !w.isNow ? pounds(w.spent) : pounds(Math.abs(w.left)),
       says: amount == null ? (w.isNow ? 'spent this week' : 'spent') : !w.isNow ? `spent${w.left < 0 ? `, ${pounds(-w.left)} over` : `, ${pounds(w.left)} under`}` : w.left < 0 ? 'over this week' : `left this week${w.daysLeft > 1 ? `, about ${pounds(w.aDay)} a day` : ''}`,
-      more: amount == null ? <p>Set a limit or add your income, and this shows what’s left.</p> : amount <= 0 ? <p>Your bills, debts and savings come to more than your income, by about {pounds(-amount)} a week.</p> : <><Bar pct={(w.spent / amount) * 100} mark={w.isNow ? (w.today / 7) * 100 : null} label={`${Math.round((w.spent / amount) * 100)}% spent`} /><p>You’ve spent {pounds(w.spent)} of {pounds(amount)}{allowance.from === 'income' ? ', after bills, debts and savings' : ''}.{w.isNow && t.isNow ? ` This month, ${pounds(t.spent)} of ${pounds(allowance.amount)}.` : ''}</p></>,
+      more: amount == null ? <p>Set a budget or add your income, and this shows what’s left.</p> : amount <= 0 ? <p>Your bills, debts and savings come to more than your income, by about {pounds(-amount)} a week.</p> : <><Bar pct={(w.spent / amount) * 100} mark={w.isNow ? (w.today / 7) * 100 : null} label={`${Math.round((w.spent / amount) * 100)}% spent`} /><p>You’ve spent {pounds(w.spent)} of {pounds(amount)}{allowance.from === 'income' ? ', after bills, debts and savings' : ''}.{w.isNow && t.isNow ? ` This month, ${pounds(t.spent)} of ${pounds(allowance.amount)}.` : ''}</p></>,
     }
   } else if (tab === 'month' || tab === 'overview') {
     const quiet = isNow && !t.mine.length
     const amount = allowance.amount
-    const pace = quiet ? 'Nothing’s logged this month yet, so this is your whole limit.' : t.left < 0 ? 'Anything more goes on top.' : !isNow || t.finish == null ? '' : t.finish > 5 ? `At this pace you’d finish about ${pounds(t.finish)} over. Keep to ${pounds(t.aDay)} a day and you won’t.` : `At this pace you’d finish with about ${pounds(-t.finish)} to spare.`
+    const pace = quiet ? 'Nothing’s logged this month yet, so this is your whole budget.' : t.left < 0 ? 'Anything more goes on top.' : !isNow || t.finish == null ? '' : t.finish > 5 ? `At this pace you’d finish about ${pounds(t.finish)} over. Keep to ${pounds(t.aDay)} a day and you won’t.` : `At this pace you’d finish with about ${pounds(-t.finish)} to spare.`
     head = {
       big: amount == null || !isNow ? pounds(t.spent) : pounds(Math.abs(t.left)),
       says: amount == null ? (isNow ? 'spent so far' : 'spent') : !isNow ? `spent${t.left < 0 ? `, ${pounds(-t.left)} over` : ''}` : t.left < 0 ? 'over this month' : `left to spend, about ${pounds(t.aDay)} a day`,
-      more: amount == null ? <p>Set a limit or add your income, and this shows what’s left.</p> : amount <= 0 ? <p>Your bills, debts and savings come to more than your income, by about {pounds(-amount)} a month.</p> : <><Bar pct={(t.spent / amount) * 100} mark={isNow ? (t.today / t.days) * 100 : null} label={`${Math.round((t.spent / amount) * 100)}% spent`} /><p>{!quiet && <>You’ve spent {pounds(t.spent)} of {pounds(amount)}{allowance.from === 'income' ? ', after bills, debts and savings' : ''}. </>}{pace}</p></>,
+      more: amount == null ? <p>Set a budget or add your income, and this shows what’s left.</p> : amount <= 0 ? <p>Your bills, debts and savings come to more than your income, by about {pounds(-amount)} a month.</p> : <><Bar pct={(t.spent / amount) * 100} mark={isNow ? (t.today / t.days) * 100 : null} label={`${Math.round((t.spent / amount) * 100)}% spent`} /><p>{!quiet && <>You’ve spent {pounds(t.spent)} of {pounds(amount)}{allowance.from === 'income' ? ', after bills, debts and savings' : ''}. </>}{pace}</p></>,
     }
   } else if (tab === 'bills') {
     const bills = sum(data.fixed_expenses, b => b.amount), comes = sum(data.income_sources, i => toMonthly(Number(i.amount), i.frequency)), next = coming.find(c => c.kind !== 'in')
@@ -85,6 +87,7 @@ export default function FinancePage() {
       {problem && <p className="wk-error" role="alert">{problem}</p>}
       {stale && (tab === 'debts' || tab === 'savings' || (tab === 'overview' && differenceInCalendarDays(now, here.first) < 7)) && <p className="wk-ask"><span>Are your balances still right? It takes a minute.</span><button className="btn btn-career" onClick={() => setSide('check')}>Check them</button></p>}
 
+      {(tab === 'overview' || tab === 'month') && over.length > 0 && <p className="mo-over" role="status"><b>{over.map(c => `${c.name} is ${pounds(c.over)} over`).join(', ')}</b> {week ? 'this week' : 'this month'}.</p>}
       {(tab === 'overview' || (tab === 'month' && (week ? w.isNow : isNow))) && <AddLine data={data} add={money.add} remove={money.remove} onUpload={() => setSide('upload')} onWait={row => money.add('money_waits', row)} />}
       {tab === 'overview' && <Overview data={data} week={week ? w : null} month={thisMonth} starts={starts} limits={limits} allowance={allowance} monthly={monthly} order={order} coming={coming} go={go} />}
       {tab === 'month' && <Month data={data} month={month} week={week} range={week ? range : span} t={week ? w : t} starts={starts} setStarts={async n => { await keep({ starts: n }); setMonth(null) }} limits={week ? weekLimits(limits) : limits} monthLimits={limits} monthly={monthly} order={order} coming={coming} money={money} go={go} openWaits={!!params.get('wait')} />}
