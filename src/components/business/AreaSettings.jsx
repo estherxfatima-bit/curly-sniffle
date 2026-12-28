@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { ArrowDown, ArrowUp, ImagePlus, Plus, Trash2 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
-import { AREA_STATUS, COLORS, hasPhase83, statusOf } from '../../lib/business'
+import { AREA_STATUS, COLORS, colourName, hasPhase83, statusOf } from '../../lib/business'
 import { PATTERNS, PLAINS, colourOf, isPhoto, patternCover, patternOf, patternUrl } from '../../lib/folders'
 import Folder, { FolderShape } from './Folder'
 
@@ -84,7 +84,7 @@ export default function AreaSettings({ space, area, areas, data, sections, onSav
         </>}
         <p className="business-field">Colour</p>
         <div className="business-swatches" role="group" aria-label="Colour">
-          {Object.entries(COLORS).map(([id, c]) => <button key={id} aria-pressed={area.color === id} onClick={() => onSaveArea(area.id, { color: id })}><i style={{ background: c.swatch }} />{c.label}</button>)}
+          {Object.entries(COLORS).map(([id, c]) => <button key={id} aria-pressed={area.color === id} onClick={() => onSaveArea(area.id, { color: id })}><i style={{ background: c.swatch }} />{colourName(id)}</button>)}
         </div>
         <p className="business-field">Order on the Business page</p>
         <div className="flex items-center gap-2 wrap">
@@ -96,7 +96,7 @@ export default function AreaSettings({ space, area, areas, data, sections, onSav
 
       <section className="card" aria-label="Task sections">
         <h3>Task sections</h3>
-        <p style={{ fontSize: 13, margin: '2px 0 12px' }}>The headings your {area.name} tasks sit under.</p>
+        <p style={{ fontSize: 13, margin: '2px 0 12px' }}>The headings your {area.name} tasks sit under. You can also add and change them on the board or the list.</p>
         {sections.map((s, i) => (
           <div key={s.id} className="flex items-center gap-1" style={{ marginBottom: 6 }}>
             <input key={s.name} defaultValue={s.name} aria-label={`Section ${s.name}`} onBlur={e => { const next = e.target.value.trim(); if (next && next !== s.name) onSections.rename(s, next); else e.target.value = s.name }} />

@@ -3,10 +3,11 @@ import { Link } from 'react-router-dom'
 import { format, addDays, parseISO } from 'date-fns'
 import { ChevronRight, ExternalLink, FileText, Flag, Link2, Pin, Plus } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
-import { areaStyle, byUrgency, dueState, familyName, googleEmbed, hasPhase83, involves, isDecision, openBlockers, paths } from '../../lib/business'
+import { areaStyle, projectColour, byUrgency, dueState, familyName, googleEmbed, hasPhase83, involves, isDecision, openBlockers, paths } from '../../lib/business'
 import MoneyPanel from './MoneyPanel'
 import OutcomesPanel from './OutcomesPanel'
 import SourcePanel from './SourcePanel'
+import { ProjectIcon } from './ProjectLook'
 import ProjectProgress from './ProjectProgress'
 import TaskRow from './TaskRow'
 import TeamBoard from './TeamBoard'
@@ -73,7 +74,7 @@ export default function Widgets({ id, custom, area, space, spaces, data, userId,
     return (
       <Box title="Projects" more={area && [paths.area(area.id, 'projects'), 'All']}>
         {list.length === 0 && <Empty>None running.</Empty>}
-        {list.slice(0, 4).map(p => <Link key={p.id} to={paths.project(p)} className="business-project"><strong>{p.name}</strong><ProjectProgress project={p} items={data.items} members={members} color={areaStyle(areaOf(p)).color} /></Link>)}
+        {list.slice(0, 4).map(p => <Link key={p.id} to={paths.project(p)} className="business-project"><strong><ProjectIcon project={p} area={areaOf(p)} size={22} />{p.name}</strong><ProjectProgress project={p} items={data.items} members={members} color={projectColour(p, areaOf(p))} /></Link>)}
       </Box>
     )
   }

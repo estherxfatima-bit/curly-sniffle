@@ -61,7 +61,7 @@
 .td-left footer { display: flex; align-items: center; gap: 20px; }
 
 .td-habits h3 { margin: 18px 0 9px !important; font-size: 15px !important; font-weight: 500 !important; letter-spacing: 0 !important; color: var(--text-2) !important; }
-.td-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+.td-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 10px; }
 .wk .td-tiles button { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 11px 13px; border: 0; border-radius: 14px; background: var(--bg-2); text-align: left; font-size: 16px; font-weight: 500; line-height: 1.3; color: var(--text); }
 .td-tiles .habit-name { flex: 1; min-width: 0; }
 .td-tiles .habit-name > span:last-child { overflow-wrap: anywhere; }

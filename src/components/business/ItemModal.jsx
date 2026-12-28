@@ -152,7 +152,7 @@ export default function ItemModal({ item, areas, members, items, blockers, secti
               <details className="business-details mb-4" open={showMore}>
                 <summary>More: section, start, repeats, effort, labels, link</summary>
                 <div className="business-fields" style={{ marginTop: 10 }}>
-                  {select(['section', 'section_id'], 'Section', [['', 'No section'], ...sections.filter(s => s.area_id === form.area_id).map(s => [s.id, s.name]), ['new', '+ New section…']], async e => {
+                  {select(['section', 'section_id'], 'Section', [['', 'No section'], ...sections.filter(s => s.area_id === form.area_id && (!s.project_id || s.project_id === form.project_id || s.id === form.section_id)).map(s => [s.id, s.name]), ['new', '+ New section…']], async e => {
                     if (e.target.value !== 'new') { set('section_id', e.target.value); return }
                     const id = await onNewSection(form.area_id)
                     if (id) set('section_id', id)

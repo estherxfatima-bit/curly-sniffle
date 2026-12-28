@@ -1,18 +1,20 @@
 import { Link } from 'react-router-dom'
 import { ArrowLeft, Pencil, Plus, Pin, FileText, ExternalLink } from 'lucide-react'
-import { PROJECT_STATUS, areaStyle, googleEmbed, paths } from '../../lib/business'
+import ProjectLook from './ProjectLook'
+import { PROJECT_STATUS, googleEmbed, paths, projectColour } from '../../lib/business'
 import ProjectProgress from './ProjectProgress'
 
 // Top of a project's own page: what it is, how far along, its docs and notes.
-export default function ProjectHeader({ project, items, areas, members, onStep, onEdit, onEditItem, onAdd }) {
+export default function ProjectHeader({ project, items, areas, members, onStep, onEdit, onEditItem, onAdd, onLook }) {
   const area = areas.find(a => a.id === project.area_id)
-  const { color } = areaStyle(area)
+  const color = projectColour(project, area)
   const status = PROJECT_STATUS[project.status]
-  const chip = { fontSize: 12, color, textDecoration: 'none' }
+  const chip = { fontSize: 13, color: 'var(--text)', textDecoration: 'none' }
   return (
     <section className="card mb-5" aria-label="Project">
       <Link to={paths.area(project.area_id, 'projects')} className="flex items-center gap-1 mb-3" style={{ fontSize: 12, color: 'var(--text-3)', textDecoration: 'none' }}><ArrowLeft size={12} /> All projects</Link>
-      <div className="flex items-start gap-2 mb-2">
+      <div className="flex items-start gap-2 mb-2 wrap project-top">
+        <ProjectLook project={project} area={area} size={38} onPick={onLook} />
         <div style={{ flex: 1, minWidth: 0 }}>
           <h2 style={{ fontSize: '1.5rem' }}>{project.name}</h2>
         </div>
