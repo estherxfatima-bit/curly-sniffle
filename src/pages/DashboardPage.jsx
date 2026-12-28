@@ -21,6 +21,7 @@ import { ChevronLeft, ChevronRight, LayoutGrid, Pencil, Target, Check as CheckIc
 import SpendingReminderBanner from '../components/finance/SpendingReminderBanner'
 import Requests from '../components/shared/Requests'
 import DashboardFab from '../components/dashboard/DashboardFab'
+import { limitsFor, monthOf, rangeOf } from '../lib/money'
 import { shouldShowSpendingReminder, isReminderDismissedToday, dismissReminderToday } from '../lib/financeUtils'
 
 const VIEWS = ['Daily', 'Weekly', 'Monthly', 'Quarterly']
@@ -100,6 +101,7 @@ export default function DashboardPage() {
   // Finance snapshot (used for the dashboard finance-snapshot / quick-add cards)
   const [financeVariable, setFinanceVariable] = useState([])
   const [financeBudgets,  setFinanceBudgets]  = useState([])
+  const [financeRange,    setFinanceRange]    = useState(null)
   const [financeReminderDismissed, setFinanceReminderDismissed] = useState(isReminderDismissedToday())
 
   // Card orders
@@ -231,13 +233,17 @@ export default function DashboardPage() {
   }
 
   async function loadFinanceSnapshot() {
-    const monthYear = format(new Date(), 'yyyy-MM')
-    const [varRes, budRes] = await Promise.all([
-      supabase.from('variable_expenses').select('id,amount,category,date,name').eq('user_id', user.id).order('date', { ascending: false }).limit(60),
-      supabase.from('budgets').select('*').eq('user_id', user.id).eq('month_year', monthYear),
+    // The budget month can start on payday, so it's worked out before anything is read.
+    const { data: kept } = await supabase.from('dashboard_layout').select('card_order').eq('user_id', user.id).eq('view', 'money').maybeSingle()
+    const starts = Number(kept?.card_order?.[0]?.starts) || 1, month = monthOf(new Date(), starts), range = rangeOf(month, starts)
+    const [varRes, budRes, lastRes] = await Promise.all([
+      supabase.from('variable_expenses').select('id,amount,category,date,name,is_transfer').eq('user_id', user.id).gte('date', range.from).order('date', { ascending: false }),
+      supabase.from('budgets').select('*').eq('user_id', user.id).in('month_year', [month, 'default']),
+      supabase.from('variable_expenses').select('id,amount,category,date,name,is_transfer').eq('user_id', user.id).lt('date', range.from).order('date', { ascending: false }).limit(1),
     ])
-    setFinanceVariable(varRes.data || [])
+    setFinanceVariable([...(varRes.data || []), ...(lastRes.data || [])])
     setFinanceBudgets(budRes.data || [])
+    setFinanceRange({ ...range, month })
   }
 
   async function addFinanceVariable({ amount, category, name }) {
@@ -259,9 +265,8 @@ export default function DashboardPage() {
   const loading = staticLoading || periodLoading
 
   // Finance snapshot
-  const financeMonth = format(new Date(), 'yyyy-MM')
-  const financeTotalVariable = financeVariable.filter(v => v.date.startsWith(financeMonth)).reduce((s, v) => s + v.amount, 0)
-  const financeOverallBudget = financeBudgets.find(b => b.category === null)?.amount || 0
+  const financeTotalVariable = financeVariable.filter(v => financeRange && !v.is_transfer && v.date >= financeRange.from && v.date <= financeRange.to).reduce((s, v) => s + Number(v.amount), 0)
+  const financeOverallBudget = financeRange ? limitsFor(financeBudgets, financeRange.month).total : 0
   const financeReminderDays = shouldShowSpendingReminder(financeVariable)
 
   // Habits with done flag + week logs, derived from static habits + period logs

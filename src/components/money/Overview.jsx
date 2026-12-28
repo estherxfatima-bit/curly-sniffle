@@ -32,11 +32,11 @@ function Line({ points, colour, label }) {
   )
 }
 
-export default function Overview({ data, month, limits, allowance, monthly, order, coming, go }) {
+export default function Overview({ data, month, starts, limits, allowance, monthly, order, coming, go }) {
   const debts = openDebts(data.debts), pots = data.savings_accounts, inv = data.investments, owed = data.money_owed.filter(o => !o.settled)
   const saved = sum(pots, p => p.current_balance), invested = sum(inv, i => i.current_value), owe = sum(debts, d => d.current_balance), worth = saved + invested - owe
   const plan = monthPlan({ income: data.income_sources, bills: data.fixed_expenses, debts: data.debts, savings: data.savings_allocations, taxRate: data.taxRate, monthly, spend: limits.total || (allowance.from === 'limits' ? allowance.amount : 0) })
-  const t = monthTotals(data.variable_expenses, month, allowance.amount), cats = byCategory(t.mine, limits).slice(0, 3), most = Math.max(1, ...cats.map(c => c.spent))
+  const t = monthTotals(data.variable_expenses, month, allowance.amount, starts), cats = byCategory(t.mine, limits).slice(0, 3), most = Math.max(1, ...cats.map(c => c.spent))
   const next = coming.filter(c => c.kind === 'bill').slice(0, 3), clear = payOff(debts, monthly, order), began = sum(debts, d => Math.max(Number(d.original_balance || 0), Number(d.current_balance))), cost = sum(debts, interestThisMonth)
   const total = Math.max(plan.comes, sum(plan.parts, p => p.amount)), go2 = { bills: 'bills', spend: 'month', save: 'savings', debt: 'debts' }
   const topPot = Math.max(1, ...pots.map(p => Number(p.current_balance))), topInv = Math.max(1, ...inv.map(i => Number(i.current_value))), planned = sum(data.savings_allocations.filter(s => s.kind === 'Investment' && s.frequency === 'monthly'), s => s.amount)

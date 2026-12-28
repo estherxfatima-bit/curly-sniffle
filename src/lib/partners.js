@@ -1,4 +1,5 @@
-import { addDays, differenceInCalendarDays, format, getDaysInMonth, parseISO, startOfWeek } from 'date-fns'
+import { addDays, differenceInCalendarDays, format, parseISO, startOfWeek } from 'date-fns'
+import { monthOf, rangeOf } from './money'
 import { supabase } from './supabase'
 import { isExpectedDay } from './habitUtils'
 import { QUARTERS, getQuarterFromDate, stalledDays } from './constants'
@@ -102,18 +103,19 @@ export const metLately = (person, goals, now = new Date()) => person.milestones.
 // Budgets as a share of the month's limit. Your partner's comes from the
 // database only if they've switched sharing on, and never with amounts.
 export async function loadBudgets(me, partner, now = new Date()) {
-  const month = format(now, 'yyyy-MM')
+  const kept = must(await supabase.from('dashboard_layout').select('card_order').eq('user_id', me).eq('view', 'money').maybeSingle())
+  const starts = Number(kept?.card_order?.[0]?.starts) || 1, month = monthOf(now, starts), range = rangeOf(month, starts)
   const [limits, spent, theirs, sharing] = await Promise.all([
     supabase.from('budgets').select('amount, month_year').eq('user_id', me).is('category', null).in('month_year', [month, 'default']),
-    supabase.from('variable_expenses').select('amount').eq('user_id', me).gte('date', `${month}-01`).lte('date', `${month}-${getDaysInMonth(now)}`),
-    supabase.rpc('get_partner_budget_adherence', { p_user_id: partner }),
+    supabase.from('variable_expenses').select('amount').eq('user_id', me).eq('is_transfer', false).gte('date', range.from).lte('date', range.to),
+    supabase.rpc('get_partner_budget', { p_user_id: partner }),
     supabase.from('user_sharing_settings').select('share_finance').eq('user_id', me).maybeSingle(),
   ])
   const limit = Number(must(limits).find(b => b.month_year === month && Number(b.amount))?.amount || must(limits).find(b => b.month_year === 'default')?.amount || 0)
   return {
     mine: limit ? Math.round((must(spent).reduce((n, e) => n + Number(e.amount), 0) / limit) * 100) : null,
-    theirs: theirs.error || theirs.data == null ? null : Math.round(Number(theirs.data)), sharing: !!sharing.data?.share_finance,
-    month: Math.round((now.getDate() / getDaysInMonth(now)) * 100),
+    theirs: theirs.error || !theirs.data ? null : Number(theirs.data.used), theirMonth: Number(theirs.data?.gone) || 0, sharing: !!sharing.data?.share_finance,
+    month: Math.round(((differenceInCalendarDays(now, range.first) + 1) / range.days) * 100),
   }
 }
 export const pace = (pct, month) => (pct > 100 ? 'Over budget' : pct > month + 10 ? 'Spending fast' : 'On track')

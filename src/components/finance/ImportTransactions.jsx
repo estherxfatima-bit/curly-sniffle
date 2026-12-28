@@ -15,6 +15,21 @@ import { billFor, guessCategory, isOwnMove } from '../../lib/money'
 const LAST = 'financeImportLastAccountLabel'
 const KINDS = ['Current account', 'Credit card', 'Savings']
 
+// Big photos, and kinds the reader can't open, are made into a smaller JPG first.
+async function smaller(file) {
+  if (file.size < 1.2e6 && ['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) return file
+  const src = URL.createObjectURL(file)
+  try {
+    const img = new Image()
+    img.src = src
+    await img.decode()
+    const k = Math.min(1, 2000 / Math.max(img.naturalWidth, img.naturalHeight)), canvas = document.createElement('canvas')
+    canvas.width = Math.round(img.naturalWidth * k); canvas.height = Math.round(img.naturalHeight * k)
+    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height)
+    return await new Promise(done => canvas.toBlob(done, 'image/jpeg', .85))
+  } catch { throw new Error(`${file.name} can't be opened as a picture. Try a screenshot, JPG or PNG.`) } finally { URL.revokeObjectURL(src) }
+}
+
 function fileToBase64(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader()
@@ -28,7 +43,7 @@ function fileToBase64(file) {
 // review flow: parse/extract -> confirm account + date range -> review each
 // row (category, exclude, transfer, shared cost, split, duplicate check) ->
 // explicit confirm. Nothing reaches variable_expenses before that confirm.
-export default function ImportTransactions({ userId, categoryRules, existingExpenses, bills = [], accounts = [], onAccounts, onPast, onCommitted, onClose }) {
+export default function ImportTransactions({ userId, myName, categoryRules, existingExpenses, bills = [], accounts = [], onAccounts, onPast, onCommitted, onClose }) {
   useLockBodyScroll()
   const csvFileRef = useRef(null)
   const imageFileRef = useRef(null)
@@ -100,12 +115,13 @@ export default function ImportTransactions({ userId, categoryRules, existingExpe
       const matchFromExisting = dup.match && existingExpenses.some(e => e.id === dup.match.id)
       matchLabels.push(dup.match ? (dup.match.description || dup.match.name || null) : null)
       const suggested = c.isExpense === false ? 'Other' : guessCategory(c.description, existingExpenses, categoryRules)
+      const category = suggested === 'Other' && c.isExpense !== false && c.category ? c.category : suggested
       return {
         import_id: importRow.id, user_id: userId,
         date: c.date, description: c.description, amount: c.amount,
-        category: suggested,
+        category,
         excluded: c.isExpense === false || !!billFor(c.description, c.amount, bills) || dup.confidence === 'exact' || dup.confidence === 'likely',
-        is_transfer: c.isExpense !== false && isOwnMove(c.description, accounts, accountLabel),
+        is_transfer: c.isExpense !== false && isOwnMove(c.description, accounts, accountLabel, myName),
         duplicate_of: matchFromExisting ? dup.match.id : null,
         duplicate_of_pending: dup.match && !matchFromExisting ? dup.match.id : null,
         duplicate_confidence: dup.confidence,
@@ -157,19 +173,20 @@ export default function ImportTransactions({ userId, categoryRules, existingExpe
   }
 
   async function handleImageFiles(fileList) {
-    const files = Array.from(fileList).slice(0, 6)
+    const files = Array.from(fileList).slice(0, 6), today = format(new Date(), 'yyyy-MM-dd')
     if (!files.length) return
     setStep('loading')
     setError(null)
     try {
-      const images = await Promise.all(files.map(async f => ({ base64: await fileToBase64(f), mimeType: f.type || 'image/jpeg' })))
-      const extracted = await extractTransactionsFromImages(images)
+      const images = await Promise.all(files.map(async f => { const small = await smaller(f); return { base64: await fileToBase64(small), mimeType: small.type } }))
+      const extracted = await extractTransactionsFromImages(images, today, VARIABLE_CATS)
       const candidates = extracted
-        .filter(t => t.date && t.amount != null && t.description)
-        .map(t => ({
-          date: t.date, description: t.description, amount: Math.abs(t.amount),
+        .filter(t => t.amount != null && t.description)
+        .map(t => ({ // No date in the picture: today, marked to check, rather than lost.
+          date: t.date || today, description: t.description, amount: Math.abs(t.amount),
           isExpense: t.direction !== 'money_in',
-          confidence: t.confidence || null,
+          category: VARIABLE_CATS.find(c => c.toLowerCase() === t.category?.toLowerCase()),
+          confidence: t.date ? t.confidence || null : { ...t.confidence, date: 'uncertain' },
         }))
       await stageCandidates(candidates, 'screenshot', `${files.length} photo${files.length === 1 ? '' : 's'}`)
     } catch (e) {
@@ -421,7 +438,7 @@ function ReviewTable({ rows, fileLabel, accountLabel, dateStart, setDateStart, d
 }
 
 function ReviewRow({ row: r, idx, updateRow, toggleSplit, updateSplitPart, addSplitPart, removeSplitPart }) {
-  const [expanded, setExpanded] = useState(r.duplicate_confidence != null)
+  const [expanded, setExpanded] = useState(r.duplicate_confidence != null || r.field_confidence?.date === 'uncertain')
   const FIELD_LABELS = { date: 'date', description: 'description', amount: 'amount', direction: 'money in/out' }
   const uncertain = r.field_confidence && Object.entries(r.field_confidence).filter(([, v]) => v === 'uncertain').map(([k]) => FIELD_LABELS[k] || k)
 
@@ -431,7 +448,7 @@ function ReviewRow({ row: r, idx, updateRow, toggleSplit, updateSplitPart, addSp
       opacity: r.included ? 1 : 0.5,
       border: r.duplicate_confidence ? '1px solid var(--warning)' : (uncertain?.length ? '1px solid color-mix(in srgb, var(--warning) 50%, transparent)' : '1px solid transparent'),
     }}>
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 im-row">
         <input type="checkbox" checked={r.included} onChange={e => updateRow(idx, { included: e.target.checked })} />
         <div style={{ flex: 1, minWidth: 0 }}>
           <p style={{ fontSize: 16, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.description}</p>
@@ -458,6 +475,10 @@ function ReviewRow({ row: r, idx, updateRow, toggleSplit, updateSplitPart, addSp
               {' '}This row is unchecked by default — tick "include" above if it's actually a separate transaction.
             </div>
           )}
+
+          <label className="flex items-center gap-2" style={{ fontSize: 15 }}>
+            Date <input type="date" value={r.date || ''} onChange={e => e.target.value && updateRow(idx, { date: e.target.value })} style={{ fontSize: 15 }} />
+          </label>
 
           <label className="flex items-center gap-2" style={{ fontSize: 15 }}>
             <input type="checkbox" checked={r.is_transfer} onChange={e => updateRow(idx, { is_transfer: e.target.checked })} />

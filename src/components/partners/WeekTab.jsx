@@ -69,10 +69,10 @@ export function Lists({ people, name, partner, tick }) {
 
 export function Budget({ budgets, name }) {
   if (!budgets) return null
-  const one = (label, pct, them, none) => (
+  const one = (label, pct, them, none, gone = budgets.month) => (
     <div>
       <p className="pt-name">{label}</p>
-      {pct == null ? <p className="pt-quiet">{none}</p> : <><p className="pt-score small"><b>{pct}%</b><span>used</span></p><Bar pct={pct} them={them} label={`${pct}% of the month's budget used`} /><p className={pace(pct, budgets.month) === 'On track' ? 'pt-quiet' : 'pt-warn'}>{pace(pct, budgets.month)}. {budgets.month}% of the month has gone.</p></>}
+      {pct == null ? <p className="pt-quiet">{none}</p> : <><p className="pt-score small"><b>{pct}%</b><span>used</span></p><Bar pct={pct} them={them} label={`${pct}% of the month's budget used`} /><p className={pace(pct, gone) === 'On track' ? 'pt-quiet' : 'pt-warn'}>{pace(pct, gone)}. {gone}% of the budget month has gone.</p></>}
     </div>
   )
   return (
@@ -80,7 +80,7 @@ export function Budget({ budgets, name }) {
       <header className="pt-title"><h2>Budgets this month</h2><Link className="pt-link" to="/finance">Open Finance</Link></header>
       <Two>
         {one('You', budgets.mine, false, 'You have no budget set for this month.')}
-        {one(name, budgets.theirs, true, `${name} hasn't shared a budget, or hasn't set one.`)}
+        {one(name, budgets.theirs, true, `${name} hasn't shared a budget, or hasn't set one.`, budgets.theirMonth)}
       </Two>
       <p className="pt-quiet pt-foot">{budgets.sharing ? `${name} sees your percentage, never the amounts.` : <>{name} can't see yours yet. <Link to="/settings#sharing">Share your percentage</Link></>}</p>
     </section>
