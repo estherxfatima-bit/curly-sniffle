@@ -144,7 +144,7 @@
 .fd-x { padding: 8px 2px; border: 0; background: none; color: var(--text-2); }
 .fd-have p { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 8px; }
 .fd-have button { display: flex; align-items: center; gap: 7px; padding: 7px 13px; border: 0; border-radius: 99px; background: var(--bg-2); font-size: 15px; color: var(--text-2); }
-.fd-today { margin: 0 0 14px; font-size: 16px; color: var(--text-2); }
+.fd-today { margin: 18px 0 0; font-size: 16px; color: var(--text-2); }
 .fd-today a { font-weight: 600; color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
 
 @media (max-width: 900px) {

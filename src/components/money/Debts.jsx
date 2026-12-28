@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { format, parseISO } from 'date-fns'
 import { day, exact, interestThisMonth, isPerson, minimumFor, needsRate, openDebts, payOff, perMonth, pounds } from '../../lib/money'
 import { useSave } from '../../hooks/useSave'
+import { useBringUp } from '../../hooks/useBringUp'
 import { Bar, Form } from './bits'
 import MakeGoal from './MakeGoal'
 
@@ -23,7 +24,7 @@ function Debt({ d, plan, multi, open, setOpen, money, data }) {
     : [d.interest_rate == null ? 'No interest rate added, so its date is a guess.' : Number(d.interest_rate) > 0 ? `${Number(d.interest_rate)}% interest, costing about ${exact(Math.round(cost))} a month.` : 'No interest.', Number(d.minimum_payment) > 0 && `At least ${exact(d.minimum_payment)}${d.due_day ? ` on the ${nth(d.due_day)}` : ' a month'}.`, clear && `Clear by ${month(new Date(new Date().getFullYear(), new Date().getMonth() + clear, 1))}.`]
   const save = row => money.change('debts', d.id, { ...row, original_balance: Math.max(row.original_balance || 0, row.current_balance), ...(person(row) ? { interest_rate: null, minimum_payment: null, due_day: null } : {}), updated_at: new Date().toISOString() }).then(money.snapshot)
   return (
-    <article className="mo-debt">
+    <article className="mo-debt" id={`mo-${d.id}`}>
       <button type="button" aria-expanded={open} onClick={() => { setOpen(open ? null : d.id); setMode(null) }}><span>{d.name}{multi && plan.first === d.id && <em>Extra goes here first</em>}</span><b>{exact(owe)}</b></button>
       <p className="wk-quiet">{says.filter(Boolean).join(' ')}</p>
       <Bar pct={((start - owe) / start) * 100} colour="var(--mo-fill)" label={`${Math.round(((start - owe) / start) * 100)}% paid off`} />
@@ -40,8 +41,9 @@ function Debt({ d, plan, multi, open, setOpen, money, data }) {
   )
 }
 
-export default function Debts({ data, money, monthly, order, setPlan }) {
-  const [open, setOpen] = useState(null), [adding, setAdding] = useState(false), [want, setWant] = useState(null), { note, busy, run } = useSave()
+export default function Debts({ data, money, monthly, order, setPlan, wanted }) {
+  useBringUp(wanted)
+  const [open, setOpen] = useState(wanted || null), [adding, setAdding] = useState(false), [want, setWant] = useState(null), { note, busy, run } = useSave()
   const list = openDebts(data.debts), done = data.debts.filter(d => !list.includes(d)), least = list.reduce((s, d) => s + minimumFor(d), 0), blind = list.filter(needsRate)
   const plan = payOff(list, monthly, order), high = payOff(list, monthly, 'interest'), low = payOff(list, monthly, 'smallest')
   const base = Math.max(5, Math.ceil(Math.max(least, monthly) / 5) * 5), top = base + Math.max(100, Math.ceil(base / 50) * 50), at = want ?? Math.min(top, base + 50), next = payOff(list, at, order)

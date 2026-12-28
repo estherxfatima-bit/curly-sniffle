@@ -56,11 +56,12 @@
 .we-old { max-width: 700px; }
 .we-old section { margin: 24px 0 !important; }
 .we-text { white-space: pre-wrap; margin-bottom: 8px !important; }
-.we-today { display: grid; gap: 4px; margin: -4px 0 16px; }
-.we-today p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0; font-size: 16px; color: var(--text-2); }
-.we-today a { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
-.we-today b { font-weight: 600; }
-.we-today button { padding: 4px 13px; border: 0; border-radius: 99px; background: var(--bg-2); font-size: 14.5px; font-weight: 500; color: var(--text); cursor: pointer; }
+.we-today { margin-top: 20px; }
+.wk .we-today h3 { margin: 0 0 6px; font-size: 15px; font-weight: 500; color: var(--text-2); }
+.we-today p { display: inline-flex; align-items: center; gap: 9px; margin: 0 22px 8px 0; font-size: 15px; color: var(--text-2); }
+.we-today a { color: var(--text-2); text-decoration: none; }
+.we-today a:hover { text-decoration: underline; }
+.we-today button { padding: 3px 11px; border: 0; border-radius: 99px; background: var(--bg-2); font-size: 13.5px; color: var(--text); cursor: pointer; }
 .fd-home { display: inline-flex; align-items: center; gap: 5px; margin-bottom: 12px; font-size: 15.5px; color: var(--text-2) !important; text-decoration: none !important; }
 @media (max-width: 1150px) { .we .we-check { grid-template-columns: 1fr 1fr; } .we-check > :last-child { grid-column: 1 / -1; } .we-water > span { margin-left: 20px; } .we .we-two { grid-column: 1 / -1; } .we .we-three { grid-column: span 6; } }
 @media (max-width: 640px) {

@@ -103,3 +103,8 @@
   .gl .mo-head .gl-ring { position: absolute; right: 18px; top: 58px; width: 96px !important; height: 96px !important; }
   .gl .mo-head:has(.gl-ring) h1 ~ p { max-width: calc(100% - 112px); }
 }
+
+/* ── A goal that Finance tracks ── */
+.gl-follow { margin: 8px 0 0; font-size: 14px; line-height: 1.45; color: var(--text-2); }
+.gl-follow a { text-decoration: underline; color: var(--text); }
+.gl-aim { margin-top: 12px; }

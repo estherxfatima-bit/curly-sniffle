@@ -93,9 +93,8 @@ export default function DailyView({
 
     todos: (
       <div className="card">
-        <FoodToday userId={user.id} date={today} />
-        <RoutinesToday userId={user.id} date={today} />
         <DailyTodos date={today} weekTasks={weekTasks} onDateChange={onDateChange} onWeekChange={onWeekChange} />
+        <FoodToday userId={user.id} date={today} />
       </div>
     ),
 
@@ -112,6 +111,7 @@ export default function DailyView({
             <button type="button" key={h.id} data-find={h.id} aria-pressed={h.done} onClick={e => { e.stopPropagation(); onToggleHabit(h) }}><HabitName habit={h} size={34} />{h.done && h.streak >= 3 && <small><StreakFlame /> {h.streak}</small>}<Mark state={h.done ? 'done' : ''} /></button>
           ))}</div>
         </section>)}
+        <RoutinesToday userId={user.id} date={today} />
       </div></div>
     ),
 
