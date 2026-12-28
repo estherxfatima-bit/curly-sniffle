@@ -6,7 +6,7 @@ import { Form } from './bits'
 import { Due } from './Month'
 
 const CATS = ['Housing', 'Transport', 'Food', 'Subscriptions', 'Health', 'Education', 'Entertainment', 'Other']
-const BILL = [{ key: 'name', label: 'Bill', need: true }, { key: 'amount', label: 'Each month', type: 'money', need: true }, { key: 'due_day', label: 'Day it leaves', type: 'day', hint: 'A number, like 1 or 28' }, { key: 'category', label: 'Type', type: 'select', options: CATS, start: 'Other' }]
+const BILL = [{ key: 'name', label: 'Bill', need: true }, { key: 'amount', label: 'Each month', type: 'money', need: true }, { key: 'due_day', label: 'Day it leaves', type: 'day', hint: 'A number, like 1 or 28' }, { key: 'category', label: 'Type', type: 'select', options: CATS, start: 'Other' }, { key: 'pot', label: 'Goes into a pot', hint: 'Its name, like HyperJar, if it does' }]
 const PAY = [{ key: 'name', label: 'From', need: true }, { key: 'amount', label: 'How much', type: 'money', need: true }, { key: 'frequency', label: 'How often', type: 'select', options: ['monthly', 'weekly', 'annual', 'one-off'], start: 'monthly' }, { key: 'is_self_employed', label: 'Self-employed, so set some aside for tax', type: 'check' }]
 const EVERY = { monthly: 'every month', weekly: 'every week', annual: 'every year', 'one-off': 'once' }
 
@@ -19,9 +19,9 @@ export default function Bills({ data, coming, money }) {
       <section>
         <h2>In the order they leave</h2>
         {bare > 0 && <p className="wk-quiet">{bare === bills.length ? 'Tap a bill to add the day it leaves.' : `${bare} still need${bare === 1 ? 's' : ''} a date.`} You’ll get an alert three days before, and on the day.</p>}
-        {bills.map(b => open === b.id ? <Form key={b.id} fields={BILL} start={{ ...b, category: CATS.includes(b.category) ? b.category : 'Other' }} onSave={row => change('fixed_expenses', b.id, row)} onDelete={() => remove('fixed_expenses', b.id)} onClose={close} />
+        {bills.map(b => open === b.id ? <Form key={b.id} fields={BILL} start={{ ...b, category: CATS.includes(b.category) ? b.category : 'Other' }} onSave={row => change('fixed_expenses', b.id, { ...row, pot: row.pot || null })} onDelete={() => remove('fixed_expenses', b.id)} onClose={close} />
           : <button type="button" className="mo-row" key={b.id} onClick={() => setOpen(b.id)}><p>{b.name}<small>{b.due_day ? format(nextOn(b.due_day), 'EEEE d MMMM') : 'Add a date'}</small></p><b>{exact(b.amount)}</b></button>)}
-        {open === 'bill' ? <Form fields={BILL} say="Add bill" onSave={row => add('fixed_expenses', row)} onClose={close} /> : <p className="mo-links"><button className="wk-link" onClick={() => setOpen('bill')}>Add a bill</button></p>}
+        {open === 'bill' ? <Form fields={BILL} say="Add bill" onSave={row => add('fixed_expenses', { ...row, pot: row.pot || null })} onClose={close} /> : <p className="mo-links"><button className="wk-link" onClick={() => setOpen('bill')}>Add a bill</button></p>}
       </section>
       <div>
         <section>

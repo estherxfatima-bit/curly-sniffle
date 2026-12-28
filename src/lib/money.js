@@ -50,6 +50,7 @@ export function readLine(text, now = new Date()) {
 
 const WORDS = {
   Groceries: 'tesco|sainsbury|asda|aldi|lidl|morrisons|waitrose|co-?op|ocado|groceries|food shop|iceland',
+  Household: 'household|cleaning|detergent|washing up|toilet roll|kitchen roll|bin bags|litter|cat food',
   'Eating out': 'coffee|lunch|dinner|breakfast|brunch|restaurant|cafe|café|pret|greggs|starbucks|costa|nando|mcdonald|pub|drinks|wagamama',
   Takeaway: 'takeaway|deliveroo|uber ?eats|just ?eat|pizza|domino',
   Travel: 'bus|train|tube|tfl|taxi|uber|bolt|petrol|parking|trainline|oyster|lime',
@@ -114,6 +115,17 @@ export function byCategory(mine, limits) {
 }
 
 export const byDay = (list, month, starts = 1, now = new Date()) => byDayIn(list, rangeOf(month, starts), now)
+// Every Monday to Sunday that touches a month, with what went in each.
+export function weeksOf(list, r, now = new Date()) {
+  const out = []
+  for (let d = weekOf(r.first).first; d <= r.last; d = addDays(d, 7)) { const w = weekOf(d); if (w.from <= day(now)) out.push({ ...w, ...totals(list, w, null, now) }) }
+  return out.reverse()
+}
+// Some things, like a haircut, aren't part of the everyday budget. They come out
+// of what's left over each month. outside is the categories someone keeps that way;
+// once they've chosen any, their one-offs count that way too.
+export const isOutside = (v, outside = []) => outside.length > 0 && (!!v.is_one_off || outside.includes(catOf(v)))
+export const withoutOutside = (limits, outside = []) => ({ ...limits, cats: Object.fromEntries(Object.entries(limits.cats).map(([c, n]) => [c, outside.includes(c) ? 0 : n])) })
 // How a budget is going: over, nearly gone, going faster than the days are, or fine.
 export function budgetState({ spent, limit }, { isNow, today, days }) {
   const used = spent / limit, gone = isNow ? today / days : 1

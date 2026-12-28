@@ -32,7 +32,7 @@ function Line({ points, colour, label }) {
   )
 }
 
-export default function Overview({ data, week, month, starts, limits, allowance, monthly, order, coming, go }) {
+export default function Overview({ data, outside, week, month, starts, limits, allowance, monthly, order, coming, go }) {
   const debts = openDebts(data.debts), pots = data.savings_accounts, inv = data.investments, owed = data.money_owed.filter(o => !o.settled)
   const saved = sum(pots, p => p.current_balance), invested = sum(inv, i => i.current_value), owe = sum(debts, d => d.current_balance), worth = saved + invested - owe
   const plan = monthPlan({ income: data.income_sources, bills: data.fixed_expenses, debts: data.debts, savings: data.savings_allocations, taxRate: data.taxRate, monthly, spend: limits.total || (allowance.from === 'limits' ? allowance.amount : 0) })
@@ -49,6 +49,7 @@ export default function Overview({ data, week, month, starts, limits, allowance,
           <p className="mo-big">{pounds(plan.comes)} <small>comes in</small></p>
           <div className="mo-stack" role="img" aria-label={[...plan.parts.map(p => `${p.name} ${pounds(p.amount)}`), `${plan.rest >= 0 ? 'left over' : 'short by'} ${pounds(Math.abs(plan.rest))}`].join(', ')}>{plan.parts.map(p => <i key={p.id} className={p.id} style={{ flexGrow: p.amount / total }} />)}{plan.rest > 0 && <i className="rest" style={{ flexGrow: plan.rest / total }} />}</div>
           <div className="mo-key">{plan.parts.map(p => <button type="button" key={p.id} onClick={() => go(go2[p.id])}><i className={p.id} /><span>{p.name}</span><b>{pounds(p.amount)}</b></button>)}<p><i className="rest" /><span>{plan.rest >= 0 ? 'Left over' : 'Short by'}</span><b className={plan.rest < 0 ? 'mo-danger' : ''}>{pounds(Math.abs(plan.rest))}</b></p></div>
+          {outside?.spent > 0 && <p className="wk-quiet">{pounds(outside.spent)} of what’s left over has been used, so {outside.spent > plan.rest ? `you’re ${pounds(outside.spent - Math.max(0, plan.rest))} short` : `${pounds(plan.rest - outside.spent)} is spare`}.</p>}
         </> : <p className="wk-quiet">Add your income and you’ll see where it all goes.</p>}
       </article>
       <Card title="What you have" big={pounds(worth)} note={owe ? 'after what you owe' : ''} onOpen={() => go('savings')}><Line points={history(data.net_worth_entries, 'net_worth', worth)} colour="var(--text)" label="What you have" /></Card>

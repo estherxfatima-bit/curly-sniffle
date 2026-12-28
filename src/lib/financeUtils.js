@@ -1,7 +1,7 @@
 // Shared finance helpers — categories, colours, monthly conversion, budget status
 import { differenceInCalendarDays, parseISO } from 'date-fns'
 
-export const VARIABLE_CATS = ['Groceries', 'Eating out', 'Takeaway', 'Travel', 'Outings', 'Shopping', 'Business', 'Personal Care', 'Other']
+export const VARIABLE_CATS = ['Groceries', 'Household', 'Eating out', 'Takeaway', 'Travel', 'Outings', 'Shopping', 'Business', 'Personal Care', 'Other']
 
 // Legacy 'Food' category — kept so old expenses aren't lost; maps to Groceries in the UI where needed
 export const CAT_LEGACY_MAP = { Food: 'Groceries' }
@@ -16,6 +16,7 @@ export const CAT_COLORS = {
   Shopping: 'var(--personal)',
   Business: 'var(--finance)',
   'Personal Care': '#8a5cd4',
+  Household: '#4f7f8c',
   Other: 'var(--text-3)',
 }
 
@@ -29,6 +30,7 @@ export const CAT_EMOJI = {
   Shopping: '🛍️',
   Business: '💼',
   'Personal Care': '💆',
+  Household: '🧺',
   Other: '📦',
 }
 
