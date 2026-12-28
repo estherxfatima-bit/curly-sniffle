@@ -1599,3 +1599,9 @@ input.section-name { flex: 1; min-width: 0; width: 100%; padding: 6px 9px; font-
 .project-symbols { gap: 5px; }
 .project-symbols button { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 10px; background: var(--bg-2); color: var(--text); }
 .project-symbols button[aria-pressed="true"] { background: var(--text); color: var(--card-bg); }
+
+/* The round buttons step aside while a side panel is open on a phone. */
+@media (max-width: 768px) { body:has(.wk-side) .float-btn { display: none !important; } }
+.new-version { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); z-index: 1200; display: flex; align-items: center; gap: 14px; width: max-content; max-width: calc(100vw - 32px); padding: 12px 14px 12px 20px; transform: translateX(-50%); border: 1.5px solid var(--text); border-radius: 16px; background: var(--card-bg); font-size: 16px; color: var(--text); }
+.new-version button:last-child { padding: 8px 4px; border: 0; background: none; font-size: 15px; text-decoration: underline; color: var(--text); cursor: pointer; }
+@media (max-width: 768px) { .new-version { bottom: calc(76px + env(safe-area-inset-bottom)); } }

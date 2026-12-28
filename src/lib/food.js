@@ -62,7 +62,7 @@ export function amountText(unit, n) {
 
 // How much of a recipe to make: enough for everyone, today and in leftovers, in halves.
 export function batches(row, rows, meal) {
-  if (!meal?.serves) return 1
+  if (!meal?.serves) return 1 + leftoversOf(row, rows).length // no idea how far it goes, so once for each day
   const later = leftoversOf(row, rows).reduce((n, r) => n + r.people, 0)
   return Math.max(.5, Math.ceil(((row.people + later) / meal.serves) * 2 - 1e-6) / 2)
 }
@@ -75,22 +75,21 @@ const LASTS = ['Tins and cupboard', 'Herbs and spices']
 export function shoppingList(rows, meals, marks = [], earlier = []) {
   const items = {}, by = Object.fromEntries(meals.map(m => [m.id, m])), mark = Object.fromEntries(marks.map(m => [m.item_key, m])), kept = Object.fromEntries([...earlier].sort((a, b) => (a.week_start < b.week_start ? -1 : 1)).map(m => [m.item_key, m.have]))
   for (const row of rows) {
-    const meal = row.kind === 'meal' && by[row.meal_id]
-    if (!meal) continue
-    const times = batches(row, rows, meal)
-    for (const line of [...(meal.ingredients || []), ...(row.extras || [])]) {
+    const meal = row.kind === 'meal' && by[row.meal_id], times = meal ? batches(row, rows, meal) : 1
+    // What's different on a day is bought for that day, even when the dish itself is left over.
+    for (const line of [...((meal && meal.ingredients) || []), ...(row.extras || [])]) {
       const i = readLine(line), key = keyOf(i.name)
       if (!key || /^(water|ice|hot water|cold water|boiling water)$/.test(key)) continue
       const x = items[key] ||= { key, name: cap(i.name), aisle: aisleOf(i.name), units: {}, meals: new Set() }
-      x.meals.add(meal.name)
-      if (i.amount) x.units[i.unit] = (x.units[i.unit] || 0) + i.amount * times
+      x.meals.add(row.title)
+      if (i.amount) x.units[i.unit] = (x.units[i.unit] || 0) + i.amount * ((row.extras || []).includes(line) && meal && leftoversOf(row, rows).length ? 1 : times)
     }
   }
   const list = Object.values(items).map(x => {
     const u = { ...x.units }
     if (x.key === 'garlic' && u.clove && u.tsp) { u.clove += Math.ceil(u.tsp); delete u.tsp } // a clove is about a teaspoon
     if (u.tsp && u.tbsp) { u.tbsp += u.tsp / 3; delete u.tsp } else if (u.tsp >= 6) { u.tbsp = u.tsp / 3; delete u.tsp }
-    return { key: x.key, name: x.name, aisle: x.aisle, amount: Object.entries(u).map(([k, n]) => amountText(k, n)).join(' and '), meals: [...x.meals], done: !!mark[x.key]?.done, have: mark[x.key] ? !!mark[x.key].have : LASTS.includes(x.aisle) && !!kept[x.key] }
+    return { key: x.key, name: x.name, aisle: x.aisle, units: u, amount: Object.entries(u).map(([k, n]) => amountText(k, n)).join(' and '), meals: [...x.meals], done: !!mark[x.key]?.done, have: mark[x.key] ? !!mark[x.key].have : LASTS.includes(x.aisle) && !!kept[x.key] }
   })
   marks.filter(m => m.label).forEach(m => list.push({ key: m.item_key, id: m.id, name: m.label, aisle: 'Added by you', amount: '', meals: [], done: m.done, have: false, mine: true }))
   return AISLE_ORDER.map(aisle => ({ aisle, items: list.filter(i => i.aisle === aisle).sort((a, b) => a.name.localeCompare(b.name)) })).filter(a => a.items.length)
@@ -126,32 +125,50 @@ export function spread(row, meal, days, taken) {
   return out
 }
 
-// A whole week of suggestions. Only empty places are filled, and nothing is saved.
-export function fillWeek({ days, slots, energy, lowDays = [], rows, meals, tastes, counts, people = 1, userId, mix = Math.random, from = '' }) {
-  const out = [], short = new Set(), none = new Set(), taken = (d, s) => [...rows, ...out].some(r => r.day === d && r.slot === s)
-  const used = {}
-  for (const r of rows) if (r.kind === 'meal' && r.meal_id) used[r.meal_id] = (used[r.meal_id] || 0) + 1
-  let big = energy === 'low' ? 0 : energy === 'normal' ? 1 : 3
-  for (const slot of slots) {
-    for (const day of days) {
-      if (day < from || taken(day, slot)) continue
-      const mood = lowDays.includes(day) ? 'low' : energy
-      const found = candidates({ slot, energy: mood, meals, tastes, counts, day, mix }), list = found.list.filter(m => (used[m.id] || 0) < 3), { stretched } = found // three times a week is plenty
-      if (!list.length) { none.add(slot); continue }
-      if (stretched) short.add(slot)
-      // One big cook in a normal week, on a day that has somewhere for its leftovers to go.
-      const grand = mood === 'normal' && slot === 'dinner' && big > 0 ? meals.filter(m => m.effort === 3 && (m.meals || []).includes(slot) && !tastes?.[m.id]?.never && !(tastes?.[m.id]?.skip_until > day) && !used[m.id]) : []
-      const least = Math.min(...list.map(m => used[m.id] || 0)), fresh = list.filter(m => (used[m.id] || 0) === least)
-      const other = [...rows, ...out].filter(r => r.day === day && r.meal_id).map(r => r.meal_id) // not the same thing twice in a day
-      const pick = grand.length ? grand[Math.floor(mix() * grand.length)] : fresh.find(m => !other.includes(m.id)) || fresh[0]
-      if (pick.effort === 3) big--
-      used[pick.id] = (used[pick.id] || 0) + 1
-      const row = { user_id: userId, day, slot, kind: 'meal', meal_id: pick.id, title: pick.name, people, extras: [] }
-      out.push(row, ...spread(row, pick, days, taken))
-    }
-  }
-  return { rows: out, short: [...short].filter(s => !none.has(s)), none: [...none] }
+// ── Building a week ──
+// Everything that suits a meal, the ones you like and choose most first.
+export const optionsFor = ({ slot, effort, meals, tastes = {}, counts = {}, day }) => meals.filter(m => (m.meals || []).includes(slot) && (!effort || m.effort === effort) && !tastes[m.id]?.never && !(tastes[m.id]?.skip_until > day))
+  .sort((a, b) => !!tastes[b.id]?.favourite - !!tastes[a.id]?.favourite || (counts[b.id] || 0) - (counts[a.id] || 0) || a.effort - b.effort || a.name.localeCompare(b.name))
+
+// One pick is the same thing all week. More than one share the days, in runs,
+// so each is cooked once and eaten while it's good.
+export function shareDays(ids, days) {
+  const out = Object.fromEntries(ids.map(id => [id, []]))
+  days.forEach((d, i) => { if (ids.length) out[ids[Math.min(ids.length - 1, Math.floor((i * ids.length) / days.length))]].push(d) })
+  return out
 }
+
+// How people cook. bulk is once for the whole week, few is again when it's past
+// its best, and fresh is every time.
+export const COOKS = [['bulk', 'All in one go'], ['few', 'Every few days'], ['fresh', 'Fresh each time']]
+// The same dish on several days. extras is what's different on each day.
+export function planDish({ meal, title, days, slot, userId, people = 1, cooks = 'few', extras = {} }) {
+  let cook = null
+  return [...days].sort().map(day => {
+    const row = { user_id: userId, day, slot, kind: meal ? 'meal' : 'own', meal_id: meal?.id || null, title: meal?.name || title, people, extras: extras[day] || [] }
+    if (meal && cook && (cooks === 'bulk' || (cooks === 'few' && differenceInCalendarDays(parseISO(day), parseISO(cook.day)) <= keepsFor(meal)))) return { ...row, kind: 'leftovers', cooked: cookOf(cook) }
+    if (meal) cook = row
+    return row
+  })
+}
+// The big cook: the Sunday before, or the Monday. A week built later than that is cooked from its first day.
+export const cookDay = (monday, on, from, first) => { const d = iso(addDays(parseISO(monday), on === 1 ? 0 : -1)); return d >= from ? d : first }
+// Days that are too long after the cook for the fridge.
+export const tooLate = (meal, cooked, days) => days.filter(d => differenceInCalendarDays(parseISO(d), parseISO(cooked)) > keepsFor(meal))
+// What to make on cook day, and how much of it. Something made fresh each time is
+// several cooks of the same dish, so it isn't part of this. Typed dishes are.
+export function prepList(rows, meals, monday, on) {
+  const cooked = r => cookDay(monday, on, (r.created_at || '').slice(0, 10) || r.day, r.day), people = l => l.reduce((n, x) => n + x.people, 0)
+  const dishes = rows.filter(r => r.kind === 'meal' && r.meal_id).map(r => ({ r, meal: meals.find(m => m.id === r.meal_id), all: [r, ...leftoversOf(r, rows)] }))
+    .filter(x => x.meal && (x.all.length > 1 || rows.filter(y => y.kind === 'meal' && y.meal_id === x.r.meal_id).length === 1))
+    .map(({ r, meal, all }) => ({ id: cookOf(r), meal, name: meal.name, slot: r.slot, cooked: cooked(r), days: all.map(x => x.day), portions: people(all), late: tooLate(meal, cooked(r), all.map(x => x.day)) }))
+  const typed = Object.values(rows.filter(r => r.kind === 'own').reduce((g, r) => { (g[`${r.slot}/${r.title}`] ||= []).push(r); return g }, {})).filter(l => l.length > 1)
+    .map(l => ({ id: cookOf(l[0]), meal: null, name: l[0].title, slot: l[0].slot, cooked: cooked(l[0]), days: l.map(x => x.day), portions: people(l), late: tooLate({}, cooked(l[0]), l.map(x => x.day)) }))
+  return [...dishes, ...typed].map(x => ({ ...x, late: x.late.sort() }))
+}
+export const SWITCHES = { breakfast: ['fruit', 'honey', 'nuts', 'toast'], lunch: ['wraps', 'salad', 'rice', 'couscous'], dinner: ['rice', 'wraps', 'noodles', 'pasta', 'salad'], snack: [] }
+// "Chicken mince with wraps and salsa"
+export const dishText = r => { const x = (r.extras || []).map(e => readLine(e).name.toLowerCase()); return `${r.title}${x.length ? ` with ${x.length > 1 ? `${x.slice(0, -1).join(', ')} and ${x.at(-1)}` : x[0]}` : ''}` }
 
 // Last week again, in the places that are empty.
 export const repeatWeek = (before, rows, days, userId) => before.map(r => ({ user_id: userId, day: iso(addDays(parseISO(r.day), 7)), slot: r.slot, kind: r.kind, meal_id: r.meal_id, title: r.title, extras: r.extras || [], people: r.people, ...(r.cooked && { cooked: `${iso(addDays(parseISO(r.cooked.slice(0, 10)), 7))}${r.cooked.slice(10)}` }) }))
