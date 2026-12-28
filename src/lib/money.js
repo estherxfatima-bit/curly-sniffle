@@ -19,6 +19,14 @@ export function rangeOf(month, starts = 1) {
   const first = startIn(y, n, starts), last = addDays(startIn(y, n + 1, starts), -1)
   return { first, last, from: day(first), to: day(last), days: differenceInCalendarDays(last, first) + 1 }
 }
+// Monday to Sunday, for anyone who budgets by the week.
+export function weekOf(d) { const first = startOfWeek(d, { weekStartsOn: 1 }), last = addDays(first, 6); return { first, last, from: day(first), to: day(last), days: 7 } }
+// Limits are kept as monthly amounts, so a week's share is twelve months over fifty-two weeks.
+// £30 a week is kept as £130 a month, and comes back as £30.
+const tidy = n => (Math.abs(n - Math.round(n)) < .1 ? Math.round(n) : Math.round(n * 100) / 100)
+export const toWeek = n => (n == null ? null : tidy((n * 12) / 52))
+export const fromWeek = n => Math.round((n * 52 / 12) * 100) / 100
+export const weekLimits = l => ({ total: toWeek(l.total), cats: Object.fromEntries(Object.entries(l.cats).map(([c, n]) => [c, toWeek(n)])) })
 const within = r => v => v.date >= r.from && v.date <= r.to
 export const startName = n => (n >= 31 ? 'the last day' : `the ${format(new Date(2026, 0, n), 'do')}`)
 const sum = (list, get = x => x.amount) => list.reduce((s, x) => s + Number(get(x) || 0), 0)
@@ -87,12 +95,13 @@ export function allowance({ limits, income, bills, debts, savings, taxRate, mont
   return { amount: comes - tax - sum(bills) - (monthly ?? debtMinimum(debts)) - sum(savings, s => toMonthly(Number(s.amount), s.frequency)), from: 'income' }
 }
 
-export function monthTotals(list, month, amount, starts = 1, now = new Date()) {
-  const r = rangeOf(month, starts), mine = spending(list).filter(within(r)), { days } = r
-  const isNow = month === monthOf(now, starts), today = isNow ? differenceInCalendarDays(now, r.first) + 1 : days, spent = sum(mine)
+export const monthTotals = (list, month, amount, starts = 1, now = new Date()) => totals(list, rangeOf(month, starts), amount, now)
+export function totals(list, r, amount, now = new Date()) {
+  const mine = spending(list).filter(within(r)), { days } = r, on = day(now)
+  const isNow = on >= r.from && on <= r.to, today = isNow ? differenceInCalendarDays(now, r.first) + 1 : days, spent = sum(mine)
   const left = amount == null ? null : amount - spent, daysLeft = isNow ? days - today + 1 : 0
   // One-off costs don't set the pace, and neither does the first few days.
-  const usual = sum(mine.filter(v => !v.is_one_off && v.date <= day(now))), pace = isNow && today >= 7 ? spent + (usual / today) * (days - today) : null
+  const usual = sum(mine.filter(v => !v.is_one_off && v.date <= day(now))), pace = isNow && days > 7 && today >= 7 ? spent + (usual / today) * (days - today) : null
   return { mine, spent, left, days, today, daysLeft, isNow, aDay: left > 0 && daysLeft ? left / daysLeft : 0, finish: pace == null || amount == null ? null : pace - amount, allowed: amount > 0 ? amount / days : 0 }
 }
 
@@ -104,8 +113,9 @@ export function byCategory(mine, limits) {
     .filter(c => c.spent || c.limit).sort((a, b) => b.over - a.over || b.spent - a.spent)
 }
 
-export function byDay(list, month, starts = 1, now = new Date()) {
-  const { first, last } = rangeOf(month, starts), all = spending(list), weeks = []
+export const byDay = (list, month, starts = 1, now = new Date()) => byDayIn(list, rangeOf(month, starts), now)
+export function byDayIn(list, { first, last }, now = new Date()) {
+  const all = spending(list), weeks = []
   for (let d = first; d <= last; d = addDays(d, 1)) {
     const key = day(d), items = all.filter(v => v.date === key), wk = day(startOfWeek(d, { weekStartsOn: 1 }))
     if (weeks.at(-1)?.id !== wk) weeks.push({ id: wk, days: [] })

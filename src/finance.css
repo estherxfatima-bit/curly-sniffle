@@ -190,3 +190,14 @@ button.mo-row:hover b, .mo-cat > button:hover span, .mo-debt > button:hover span
   .im-row > select { order: 5; margin-left: 28px; width: 150px !important; }
   .im-row > .btn-icon { order: 6; margin-left: auto; }
 }
+
+/* ── By the week or by the month ── */
+.mo-by { display: flex !important; gap: 4px; padding: 4px; border-radius: 99px; background: var(--bg-2); }
+.wk .mo-by button { padding: 6px 16px; border: 0; border-radius: 99px; background: none; font-size: 15px; color: var(--text-2); }
+.wk .mo-by button[aria-pressed="true"] { background: var(--card-bg); font-weight: 600; color: var(--text); }
+.mo-weeks.one > div > div { gap: 10px; }
+.mo-weeks.one button { position: relative; }
+.mo-weeks.one button span { position: absolute; left: 0; right: 0; bottom: -24px; text-align: center; font-size: 13.5px; color: var(--text-2); }
+.mo-weeks.one > div > p { display: none; }
+.mo-weeks.one { padding-bottom: 28px; }
+@media (max-width: 640px) { .mo-by { order: 2; } }

@@ -1,5 +1,5 @@
 import { format, parseISO } from 'date-fns'
-import { byCategory, exact, history, interestThisMonth, monthPlan, monthTotals, openDebts, payOff, pounds, when } from '../../lib/money'
+import { byCategory, exact, history, interestThisMonth, monthPlan, monthTotals, openDebts, payOff, pounds, toWeek, weekLimits, when } from '../../lib/money'
 import { Bar } from './bits'
 
 const sum = (l, get) => l.reduce((s, x) => s + Number(get(x) || 0), 0)
@@ -32,11 +32,11 @@ function Line({ points, colour, label }) {
   )
 }
 
-export default function Overview({ data, month, starts, limits, allowance, monthly, order, coming, go }) {
+export default function Overview({ data, week, month, starts, limits, allowance, monthly, order, coming, go }) {
   const debts = openDebts(data.debts), pots = data.savings_accounts, inv = data.investments, owed = data.money_owed.filter(o => !o.settled)
   const saved = sum(pots, p => p.current_balance), invested = sum(inv, i => i.current_value), owe = sum(debts, d => d.current_balance), worth = saved + invested - owe
   const plan = monthPlan({ income: data.income_sources, bills: data.fixed_expenses, debts: data.debts, savings: data.savings_allocations, taxRate: data.taxRate, monthly, spend: limits.total || (allowance.from === 'limits' ? allowance.amount : 0) })
-  const t = monthTotals(data.variable_expenses, month, allowance.amount, starts), cats = byCategory(t.mine, limits).slice(0, 3), most = Math.max(1, ...cats.map(c => c.spent))
+  const t = week || monthTotals(data.variable_expenses, month, allowance.amount, starts), spend = week ? toWeek(allowance.amount) : allowance.amount, cats = byCategory(t.mine, week ? weekLimits(limits) : limits).slice(0, 3), most = Math.max(1, ...cats.map(c => c.spent))
   const next = coming.filter(c => c.kind === 'bill').slice(0, 3), clear = payOff(debts, monthly, order), began = sum(debts, d => Math.max(Number(d.original_balance || 0), Number(d.current_balance))), cost = sum(debts, interestThisMonth)
   const total = Math.max(plan.comes, sum(plan.parts, p => p.amount)), go2 = { bills: 'bills', spend: 'month', save: 'savings', debt: 'debts' }
   const topPot = Math.max(1, ...pots.map(p => Number(p.current_balance))), topInv = Math.max(1, ...inv.map(i => Number(i.current_value))), planned = sum(data.savings_allocations.filter(s => s.kind === 'Investment' && s.frequency === 'monthly'), s => s.amount)
@@ -53,7 +53,7 @@ export default function Overview({ data, month, starts, limits, allowance, month
       </article>
       <Card title="What you have" big={pounds(worth)} note={owe ? 'after what you owe' : ''} onOpen={() => go('savings')}><Line points={history(data.net_worth_entries, 'net_worth', worth)} colour="var(--text)" label="What you have" /></Card>
 
-      <Card title="Spending" big={pounds(t.spent)} note={allowance.amount > 0 ? `of ${pounds(allowance.amount)} this month` : 'this month'} onOpen={() => go('month')}>
+      <Card title="Spending" big={pounds(t.spent)} note={`${spend > 0 ? `of ${pounds(spend)} ` : ''}this ${week ? 'week' : 'month'}`} onOpen={() => go('month')}>
         <Rows rows={cats.map(c => ({ id: c.name, name: c.name, says: c.limit ? `${pounds(c.spent)} of ${pounds(c.limit)}` : pounds(c.spent), pct: (c.spent / (c.limit || most)) * 100, colour: c.over ? 'var(--danger)' : 'var(--mo-spend)', bad: c.over > 0 }))} />
       </Card>
       <Card title="Bills" big={data.fixed_expenses.length ? pounds(sum(data.fixed_expenses, b => b.amount)) : ''} note={data.fixed_expenses.length ? 'every month' : 'Add your bills and what’s next shows here.'} onOpen={() => go('bills')}>

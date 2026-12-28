@@ -2,13 +2,13 @@ import '../weekly.css'
 import '../finance.css'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { addMonths, differenceInCalendarDays, format, parseISO } from 'date-fns'
+import { addDays, addMonths, differenceInCalendarDays, format, parseISO } from 'date-fns'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useAuth } from '../hooks/useAuth'
 import { useMoney } from '../hooks/useMoney'
 import { useStored } from '../hooks/useStored'
 import { toMonthly } from '../lib/financeUtils'
-import { allowance as work, comingUp, debtMinimum, exact, history, interestThisMonth, limitsFor, monthOf, monthTotals, openDebts, payOff, pounds, rangeOf, when } from '../lib/money'
+import { allowance as work, comingUp, debtMinimum, exact, history, interestThisMonth, limitsFor, monthOf, monthTotals, openDebts, payOff, pounds, rangeOf, toWeek, totals, weekLimits, weekOf, when } from '../lib/money'
 import ImportTransactions from '../components/finance/ImportTransactions'
 import ImportsHistory from '../components/finance/ImportsHistory'
 import AddLine from '../components/money/AddLine'
@@ -27,8 +27,8 @@ export default function FinancePage() {
   const { user } = useAuth(), money = useMoney(user.id), { data } = money, kept = useStored(user.id, 'money'), mine = kept.value?.[0] || {}
   const [params, setParams] = useSearchParams(), tab = TABS.some(t => t[0] === params.get('tab')) ? params.get('tab') : params.get('wait') ? 'month' : 'overview'
   const starts = Number(mine.starts) || 1, thisMonth = monthOf(new Date(), starts)
-  const [picked, setMonth] = useState(null), month = picked || thisMonth, [side, setSide] = useState(params.get('check') ? 'check' : null), [problem, setProblem] = useState('')
-  const go = id => { if (id === 'overview') setMonth(null); setParams(id === 'overview' ? {} : { tab: id }, { replace: true }); document.querySelector('.main-content')?.scrollTo(0, 0) }
+  const [picked, setMonth] = useState(null), [weekAt, setWeekAt] = useState(null), week = mine.by === 'week', range = week ? weekOf(weekAt || new Date()) : null, month = week ? monthOf(range.last > new Date() ? new Date() : range.last, starts) : picked || thisMonth, [side, setSide] = useState(params.get('check') ? 'check' : null), [problem, setProblem] = useState('')
+  const go = id => { if (id === 'overview') { setMonth(null); setWeekAt(null) }; setParams(id === 'overview' ? {} : { tab: id }, { replace: true }); document.querySelector('.main-content')?.scrollTo(0, 0) }
   const close = () => { setSide(null); if (params.get('check')) go(tab) }
 
   if (!data || (kept.value === undefined && !kept.failed)) return <div className="wk mo"><p className="wk-empty">{money.failed ? <>Your money didn’t load. <button className="wk-link" onClick={money.refresh}>Try again</button></> : 'Loading…'}</p></div>
@@ -39,11 +39,19 @@ export default function FinancePage() {
   const monthly = Number(mine.monthly) > 0 ? Number(mine.monthly) : Math.max(debtMinimum(data.debts), sum(debts, d => d.target_monthly_payment)), order = mine.order || 'interest'
   const allowance = work({ limits, income: data.income_sources, bills: data.fixed_expenses, debts: data.debts, savings: data.savings_allocations, taxRate: data.taxRate, monthly })
   const t = monthTotals(data.variable_expenses, month, allowance.amount, starts), coming = comingUp({ bills: data.fixed_expenses, debts: data.debts, owed: data.money_owed })
-  const first = parseISO(`${month}-01`), range = rangeOf(month, starts), here = rangeOf(thisMonth, starts), owe = sum(debts, d => d.current_balance), saved = sum(data.savings_accounts, a => a.current_balance), invested = sum(data.investments, i => i.current_value)
+  const w = week ? totals(data.variable_expenses, range, toWeek(allowance.amount)) : null, first = parseISO(`${month}-01`), span = rangeOf(month, starts), here = rangeOf(thisMonth, starts), owe = sum(debts, d => d.current_balance), saved = sum(data.savings_accounts, a => a.current_balance), invested = sum(data.investments, i => i.current_value)
   const stale = mine.checked !== thisMonth && [...debts, ...data.savings_accounts, ...data.investments].some(x => (x.updated_at || x.created_at || '').slice(0, 10) < here.from)
 
   let head
-  if (tab === 'month' || tab === 'overview') {
+  if (week && (tab === 'month' || tab === 'overview')) {
+    const amount = toWeek(allowance.amount)
+    head = {
+      top: tab === 'overview' ? 'This week' : null, dates: true,
+      big: amount == null || !w.isNow ? pounds(w.spent) : pounds(Math.abs(w.left)),
+      says: amount == null ? (w.isNow ? 'spent this week' : 'spent') : !w.isNow ? `spent${w.left < 0 ? `, ${pounds(-w.left)} over` : `, ${pounds(w.left)} under`}` : w.left < 0 ? 'over this week' : `left this week${w.daysLeft > 1 ? `, about ${pounds(w.aDay)} a day` : ''}`,
+      more: amount == null ? <p>Set a limit or add your income, and this shows what’s left.</p> : amount <= 0 ? <p>Your bills, debts and savings come to more than your income, by about {pounds(-amount)} a week.</p> : <><Bar pct={(w.spent / amount) * 100} mark={w.isNow ? (w.today / 7) * 100 : null} label={`${Math.round((w.spent / amount) * 100)}% spent`} /><p>You’ve spent {pounds(w.spent)} of {pounds(amount)}{allowance.from === 'income' ? ', after bills, debts and savings' : ''}.{w.isNow && t.isNow ? ` This month, ${pounds(t.spent)} of ${pounds(allowance.amount)}.` : ''}</p></>,
+    }
+  } else if (tab === 'month' || tab === 'overview') {
     const quiet = isNow && !t.mine.length
     const amount = allowance.amount
     const pace = quiet ? 'Nothing’s logged this month yet, so this is your whole limit.' : t.left < 0 ? 'Anything more goes on top.' : !isNow || t.finish == null ? '' : t.finish > 5 ? `At this pace you’d finish about ${pounds(t.finish)} over. Keep to ${pounds(t.aDay)} a day and you won’t.` : `At this pace you’d finish with about ${pounds(-t.finish)} to spare.`
@@ -67,19 +75,19 @@ export default function FinancePage() {
     <div className="wk mo">
       <header className="wk-head mo-head">
         <div>
-          {tab === 'month' ? <nav aria-label="Months"><button aria-label="The month before" onClick={() => setMonth(monthOf(addMonths(first, -1)))}><ChevronLeft size={20} /></button><span>{format(first, first.getFullYear() === now.getFullYear() ? 'MMMM' : 'MMMM yyyy')}</span><button aria-label="The month after" disabled={isNow} onClick={() => setMonth(monthOf(addMonths(first, 1)))}><ChevronRight size={20} /></button>{!isNow && <button className="wk-today" onClick={() => setMonth(null)}>This month</button>}</nav> : <p className="mo-top">{head.top || format(first, 'MMMM')}</p>}
-          {starts > 1 && !head.top && <p className="mo-range">{format(range.first, 'd MMM')} to {format(range.last, 'd MMM')}</p>}
+          {tab === 'month' && week ? <nav aria-label="Weeks"><button aria-label="The week before" onClick={() => setWeekAt(addDays(range.first, -7))}><ChevronLeft size={20} /></button><span>{w.isNow ? 'This week' : differenceInCalendarDays(now, range.first) < 14 ? 'Last week' : format(range.first, 'd MMMM')}</span><button aria-label="The week after" disabled={w.isNow} onClick={() => setWeekAt(addDays(range.first, 7))}><ChevronRight size={20} /></button>{!w.isNow && <button className="wk-today" onClick={() => setWeekAt(null)}>This week</button>}</nav> : tab === 'month' ? <nav aria-label="Months"><button aria-label="The month before" onClick={() => setMonth(monthOf(addMonths(first, -1)))}><ChevronLeft size={20} /></button><span>{format(first, first.getFullYear() === now.getFullYear() ? 'MMMM' : 'MMMM yyyy')}</span><button aria-label="The month after" disabled={isNow} onClick={() => setMonth(monthOf(addMonths(first, 1)))}><ChevronRight size={20} /></button>{!isNow && <button className="wk-today" onClick={() => setMonth(null)}>This month</button>}</nav> : <p className="mo-top">{head.top || format(first, 'MMMM')}</p>}
+          {head.dates ? <p className="mo-range">{format(range.first, 'd MMM')} to {format(range.last, 'd MMM')}</p> : starts > 1 && !head.top && <p className="mo-range">{format(span.first, 'd MMM')} to {format(span.last, 'd MMM')}</p>}
           <div><h1>{head.big}</h1>{head.says && <p>{head.says}</p>}</div>
         </div>
         <div className="mo-more">{head.more}</div>
       </header>
-      <div className="wk-bar-top mo-tabs"><div role="tablist" aria-label="Finance">{TABS.map(([id, name]) => <button key={id} role="tab" aria-selected={tab === id} aria-pressed={tab === id} onClick={() => go(id)}>{name}</button>)}</div></div>
+      <div className="wk-bar-top mo-tabs"><div role="tablist" aria-label="Finance">{TABS.map(([id, name]) => <button key={id} role="tab" aria-selected={tab === id} aria-pressed={tab === id} onClick={() => go(id)}>{name}</button>)}</div>{tab === 'month' && <div className="mo-by" role="group" aria-label="See it by">{[['week', 'Week'], ['month', 'Month']].map(([id, name]) => <button key={id} type="button" aria-pressed={week === (id === 'week')} onClick={() => { setMonth(null); setWeekAt(null); keep({ by: id }).catch(e => setProblem(e.message)) }}>{name}</button>)}</div>}</div>
       {problem && <p className="wk-error" role="alert">{problem}</p>}
       {stale && (tab === 'debts' || tab === 'savings' || (tab === 'overview' && differenceInCalendarDays(now, here.first) < 7)) && <p className="wk-ask"><span>Are your balances still right? It takes a minute.</span><button className="btn btn-career" onClick={() => setSide('check')}>Check them</button></p>}
 
-      {(tab === 'overview' || (tab === 'month' && isNow)) && <AddLine data={data} add={money.add} remove={money.remove} onUpload={() => setSide('upload')} onWait={row => money.add('money_waits', row)} />}
-      {tab === 'overview' && <Overview data={data} month={thisMonth} starts={starts} limits={limits} allowance={allowance} monthly={monthly} order={order} coming={coming} go={go} />}
-      {tab === 'month' && <Month data={data} month={month} starts={starts} setStarts={async n => { await keep({ starts: n }); setMonth(null) }} limits={limits} allowance={allowance} monthly={monthly} order={order} coming={coming} money={money} go={go} openWaits={!!params.get('wait')} />}
+      {(tab === 'overview' || (tab === 'month' && (week ? w.isNow : isNow))) && <AddLine data={data} add={money.add} remove={money.remove} onUpload={() => setSide('upload')} onWait={row => money.add('money_waits', row)} />}
+      {tab === 'overview' && <Overview data={data} week={week ? w : null} month={thisMonth} starts={starts} limits={limits} allowance={allowance} monthly={monthly} order={order} coming={coming} go={go} />}
+      {tab === 'month' && <Month data={data} month={month} week={week} range={week ? range : span} t={week ? w : t} starts={starts} setStarts={async n => { await keep({ starts: n }); setMonth(null) }} limits={week ? weekLimits(limits) : limits} monthLimits={limits} monthly={monthly} order={order} coming={coming} money={money} go={go} openWaits={!!params.get('wait')} />}
       {tab === 'bills' && <Bills data={data} coming={coming} money={money} />}
       {tab === 'debts' && <Debts data={data} money={money} monthly={monthly} order={order} setPlan={keep} wanted={params.get('open')} />}
       {tab === 'savings' && <Savings data={data} money={money} wanted={params.get('open')} />}
