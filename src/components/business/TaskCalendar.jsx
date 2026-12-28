@@ -2,14 +2,14 @@ import { useState } from 'react'
 import { DndContext, MouseSensor, useSensor, useSensors, useDraggable, useDroppable, pointerWithin } from '@dnd-kit/core'
 import { addDays, addMonths, differenceInCalendarDays, eachDayOfInterval, endOfMonth, endOfWeek, format, isSameMonth, parseISO, startOfMonth, startOfWeek } from 'date-fns'
 import { ChevronLeft, ChevronRight, Flag, Plus } from 'lucide-react'
-import { areaStyle, dueState } from '../../lib/business'
+import { dueState } from '../../lib/business'
 
 const iso = d => format(d, 'yyyy-MM-dd')
 const SHOWN = 3
 const WEEK = { weekStartsOn: 1 }
 
 // Month grid of due dates. Drag a task to another day to move it; pick a day to see it in full.
-export default function TaskCalendar({ tasks, areaOf, row, onAdd, onPatch }) {
+export default function TaskCalendar({ tasks, colourOf, row, onAdd, onPatch }) {
   const [month, setMonth] = useState(() => startOfMonth(new Date()))
   const [day, setDay] = useState(() => iso(new Date()))
   const sensors = useSensors(useSensor(MouseSensor, { activationConstraint: { distance: 6 } }))
@@ -49,7 +49,7 @@ export default function TaskCalendar({ tasks, areaOf, row, onAdd, onPatch }) {
             return (
               <Day key={date} date={date} label={`${format(d, 'd MMMM')}, ${list.length} ${list.length === 1 ? 'task' : 'tasks'}`} number={format(d, 'd')}
                 muted={!isSameMonth(d, month)} isToday={date === today} selected={date === day} onPick={() => setDay(date)}>
-                {list.slice(0, SHOWN).map(t => <Chip key={t.id} task={t} color={areaStyle(areaOf(t)).color} onPick={() => setDay(date)} />)}
+                {list.slice(0, SHOWN).map(t => <Chip key={t.id} task={t} color={colourOf(t)} onPick={() => setDay(date)} />)}
                 {list.length > SHOWN && <button className="business-cal-more" onClick={() => setDay(date)}>+{list.length - SHOWN}<span> more</span></button>}
               </Day>
             )

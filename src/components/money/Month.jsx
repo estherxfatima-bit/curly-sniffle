@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { format, parseISO } from 'date-fns'
+import { addDays, addMonths, format, parseISO } from 'date-fns'
 import { VARIABLE_CATS } from '../../lib/financeUtils'
-import { byCategory, byDay, catOf, exact, insight, monthTotals, openDebts, payOff, pounds, when } from '../../lib/money'
+import { byCategory, byDay, catOf, exact, insight, monthTotals, openDebts, payOff, pounds, rangeOf, startName, when } from '../../lib/money'
 import { useSave } from '../../hooks/useSave'
 import { Bar, Form } from './bits'
 
@@ -33,8 +33,15 @@ function Limits({ limits, spent, budgets, month, add, change, onClose }) {
   return <Form fields={fields} start={start} say="Save limits" onSave={save} onClose={onClose}><label className="mo-check"><input type="checkbox" checked={every} onChange={e => setEvery(e.target.checked)} />Use these for the months after this too</label></Form>
 }
 
-function Went({ cats, limits, budgets, month, money, now }) {
-  const [open, setOpen] = useState(null), [every, setEvery] = useState(false), [editing, setEditing] = useState(false)
+// Which day your money starts again.
+const cap = t => t[0].toUpperCase() + t.slice(1)
+const STARTS = [31, ...Array.from({ length: 30 }, (_, i) => i + 1)].map(n => [n, n === 31 ? 'The last day of the month' : cap(startName(n))])
+function StartDay({ starts, onSave, onClose }) {
+  return <Form fields={[{ key: 'starts', label: 'My budget starts again on', type: 'select', options: STARTS.map(s => s[1]), hint: 'Pick the day you get paid. Each person has their own.' }]} start={{ starts: STARTS.find(s => s[0] === starts)[1] }} onSave={row => onSave(STARTS.find(s => s[1] === row.starts)[0])} onClose={onClose} />
+}
+
+function Went({ cats, limits, budgets, month, money, now, starts, setStarts }) {
+  const [open, setOpen] = useState(null), [every, setEvery] = useState(false), [editing, setEditing] = useState(false), [paid, setPaid] = useState(false)
   const most = Math.max(1, ...cats.map(c => c.spent))
   if (editing) return <Limits limits={limits} spent={Object.fromEntries(cats.map(c => [c.name, c.spent]))} budgets={budgets} month={month} add={money.add} change={money.change} onClose={() => setEditing(false)} />
   return (
@@ -47,14 +54,15 @@ function Went({ cats, limits, budgets, month, money, now }) {
           {open === c.name && <div className="mo-in">{c.items.length ? <Items dates items={c.items} change={money.change} remove={money.remove} /> : <p className="wk-quiet">Nothing here yet.</p>}</div>}
         </div>
       ))}
-      <p className="mo-links">{cats.length > 5 && <button className="wk-link" onClick={() => setEvery(!every)}>{every ? 'Show fewer' : `See all ${cats.length}`}</button>}<button className="wk-link" onClick={() => setEditing(true)}>{limits.total || cats.some(c => c.limit) ? 'Change limits' : 'Set limits'}</button></p>
+      <p className="mo-links">{cats.length > 5 && <button className="wk-link" onClick={() => setEvery(!every)}>{every ? 'Show fewer' : `See all ${cats.length}`}</button>}<button className="wk-link" onClick={() => setEditing(true)}>{limits.total || cats.some(c => c.limit) ? 'Change limits' : 'Set limits'}</button>{!paid && <button className="wk-link" onClick={() => setPaid(true)}>Budget starts on {startName(starts)}</button>}</p>
+      {paid && <StartDay starts={starts} onSave={setStarts} onClose={() => setPaid(false)} />}
     </>
   )
 }
 
-function Days({ list, month, allowed, money, now }) {
+function Days({ list, month, starts, allowed, money, now }) {
   const [on, setOn] = useState(null)
-  const d = byDay(list, month), all = d.weeks.flatMap(w => w.days), most = Math.max(1, ...all.map(x => x.spent)), pick = all.find(x => x.key === on)
+  const d = byDay(list, month, starts), all = d.weeks.flatMap(w => w.days), most = Math.max(1, ...all.map(x => x.spent)), pick = all.find(x => x.key === on)
   return (
     <>
       <div className="mo-three">{now && <><p>Today<b>{pounds(d.today)}</b></p><p>This week<b>{pounds(d.week)}</b></p></>}<p>Average day<b>{pounds(d.usual)}</b></p></div>
@@ -83,20 +91,21 @@ function Waits({ waits, money }) {
   )
 }
 
-export default function Month({ data, month, limits, allowance, monthly, order, coming, money, go, openWaits }) {
+export default function Month({ data, month, starts, setStarts, limits, allowance, monthly, order, coming, money, go, openWaits }) {
   const [view, setView] = useState('went'), [more, setMore] = useState(openWaits ? 'wait' : null)
-  const t = monthTotals(data.variable_expenses, month, allowance.amount), cats = byCategory(t.mine, limits), waits = data.money_waits
-  const tip = insight(data.variable_expenses, month, limits), debts = openDebts(data.debts)
+  const t = monthTotals(data.variable_expenses, month, allowance.amount, starts), cats = byCategory(t.mine, limits), waits = data.money_waits
+  const tip = insight(data.variable_expenses, month, limits, starts), debts = openDebts(data.debts)
   const base = tip && monthly > 0 && debts.length ? payOff(debts, monthly, order) : null, faster = base ? payOff(debts, monthly + tip.frees, order) : null
   const ready = waits.filter(w => !w.outcome && new Date(w.decide_at) <= new Date()).length, held = waits.filter(w => !w.outcome).length
-  const before = format(new Date(parseISO(`${month}-01`).getFullYear(), parseISO(`${month}-01`).getMonth() - 1, 1), 'yyyy-MM'), then = data.variable_expenses.filter(v => !v.is_transfer && v.date.startsWith(before) && (!t.isNow || Number(v.date.slice(8)) <= t.today))
+  const before = format(addMonths(parseISO(`${month}-01`), -1), 'yyyy-MM'), past = rangeOf(before, starts), upTo = t.isNow ? format(addDays(past.first, t.today - 1), 'yyyy-MM-dd') : past.to
+  const then = data.variable_expenses.filter(v => !v.is_transfer && v.date >= past.from && v.date <= past.to && v.date <= upTo)
   const was = byCategory(then, limits), spentThen = then.reduce((s, v) => s + Number(v.amount), 0), name = format(parseISO(`${before}-01`), 'MMMM')
   return (
     <>
       <div className="mo-split">
         <section>
           <div className="mo-switch" role="group" aria-label="Show spending"><button aria-pressed={view === 'went'} onClick={() => setView('went')}>Where it went</button><button aria-pressed={view === 'days'} onClick={() => setView('days')}>Day by day</button></div>
-          {view === 'went' ? <Went key={month} cats={cats} limits={limits} budgets={data.budgets} month={month} money={money} now={t.isNow} /> : <Days key={month} list={data.variable_expenses} month={month} allowed={t.allowed} money={money} now={t.isNow} />}
+          {view === 'went' ? <Went key={month} cats={cats} limits={limits} budgets={data.budgets} month={month} money={money} now={t.isNow} starts={starts} setStarts={setStarts} /> : <Days key={month} starts={starts} list={data.variable_expenses} month={month} allowed={t.allowed} money={money} now={t.isNow} />}
         </section>
         <div>
           {tip && <section className="mo-tip"><h2>{tip.name} is pushing it up</h2><p>{tip.times} times this month, about {pounds(tip.each)} each{tip.days ? `, mostly ${tip.days}` : ''}. {tip.over ? `That’s ${pounds(tip.over)} over your limit.` : tip.more >= 10 ? `That’s ${pounds(tip.more)} more than usual by now.` : ''}</p>
@@ -107,7 +116,7 @@ export default function Month({ data, month, limits, allowance, monthly, order, 
       <div className="mo-tuck">
         {t.isNow && <section><button type="button" aria-expanded={more === 'wait'} onClick={() => setMore(more === 'wait' ? null : 'wait')}><span>Waiting 48 hours</span><b>{ready ? `${ready} to decide` : held || 'None'}</b></button>{more === 'wait' && <Waits waits={waits} money={money} />}</section>}
         {then.length > 0 && <section><button type="button" aria-expanded={more === 'was'} onClick={() => setMore(more === 'was' ? null : 'was')}><span>Compared with {name}</span><b>{Math.abs(t.spent - spentThen) < 1 ? 'The same' : `${pounds(Math.abs(t.spent - spentThen))} ${t.spent > spentThen ? 'more' : 'less'}`}</b></button>
-          {more === 'was' && <>{t.isNow && <p className="wk-quiet">Both up to the {format(new Date(), 'do')}.</p>}{[...new Set([...cats, ...was].filter(c => c.spent).map(c => c.name))].map(n => { const a = cats.find(c => c.name === n)?.spent || 0, b = was.find(c => c.name === n)?.spent || 0; return <div className="mo-row" key={n}><p>{n}<small>{pounds(b)} then, {pounds(a)} now</small></p><b>{Math.round(a - b) === 0 ? 'The same' : `${pounds(Math.abs(a - b))} ${a > b ? 'more' : 'less'}`}</b></div> })}</>}</section>}
+          {more === 'was' && <>{t.isNow && <p className="wk-quiet">{starts > 1 ? `Both over the first ${t.today} day${t.today === 1 ? '' : 's'}.` : `Both up to the ${format(new Date(), 'do')}.`}</p>}{[...new Set([...cats, ...was].filter(c => c.spent).map(c => c.name))].map(n => { const a = cats.find(c => c.name === n)?.spent || 0, b = was.find(c => c.name === n)?.spent || 0; return <div className="mo-row" key={n}><p>{n}<small>{pounds(b)} then, {pounds(a)} now</small></p><b>{Math.round(a - b) === 0 ? 'The same' : `${pounds(Math.abs(a - b))} ${a > b ? 'more' : 'less'}`}</b></div> })}</>}</section>}
       </div>
     </>
   )

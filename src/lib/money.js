@@ -1,10 +1,26 @@
 // The sums behind Finance. Nothing here talks to the database, so every number
 // can be checked on its own.
-import { addDays, addMonths, differenceInCalendarDays, endOfMonth, format, getDaysInMonth, parseISO, startOfWeek } from 'date-fns'
+import { addDays, addMonths, differenceInCalendarDays, format, getDaysInMonth, parseISO, startOfWeek } from 'date-fns'
 import { VARIABLE_CATS, matchCategoryRule, toMonthly } from './financeUtils.js'
 
 export const day = d => format(d, 'yyyy-MM-dd')
-export const monthOf = d => format(d, 'yyyy-MM')
+
+// ── When a budget starts ──
+// starts is 1 to 31, and 31 means the last day of any month. A budget that starts
+// after the 15th is named after the month it mostly covers, so payday on
+// 31 December begins January's.
+const startIn = (y, m, starts) => new Date(y, m, Math.min(starts, getDaysInMonth(new Date(y, m, 1))))
+export function monthOf(d, starts = 1) {
+  const passed = d.getDate() >= startIn(d.getFullYear(), d.getMonth(), starts).getDate()
+  return format(new Date(d.getFullYear(), d.getMonth() + (starts > 15 ? 1 : 0) - (passed ? 0 : 1), 1), 'yyyy-MM')
+}
+export function rangeOf(month, starts = 1) {
+  const [y, m] = month.split('-').map(Number), n = m - 1 - (starts > 15 ? 1 : 0)
+  const first = startIn(y, n, starts), last = addDays(startIn(y, n + 1, starts), -1)
+  return { first, last, from: day(first), to: day(last), days: differenceInCalendarDays(last, first) + 1 }
+}
+const within = r => v => v.date >= r.from && v.date <= r.to
+export const startName = n => (n >= 31 ? 'the last day' : `the ${format(new Date(2026, 0, n), 'do')}`)
 const sum = (list, get = x => x.amount) => list.reduce((s, x) => s + Number(get(x) || 0), 0)
 export const pounds = (n, pence) => `${n < 0 ? '-' : ''}£${Math.abs(n).toLocaleString('en-GB', pence && Math.round(n * 100) % 100 ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : { maximumFractionDigits: 0 })}`
 export const exact = n => pounds(n, true)
@@ -71,9 +87,9 @@ export function allowance({ limits, income, bills, debts, savings, taxRate, mont
   return { amount: comes - tax - sum(bills) - (monthly ?? debtMinimum(debts)) - sum(savings, s => toMonthly(Number(s.amount), s.frequency)), from: 'income' }
 }
 
-export function monthTotals(list, month, amount, now = new Date()) {
-  const mine = spending(list).filter(v => v.date.startsWith(month)), first = parseISO(`${month}-01`), days = getDaysInMonth(first)
-  const isNow = month === monthOf(now), today = isNow ? now.getDate() : days, spent = sum(mine)
+export function monthTotals(list, month, amount, starts = 1, now = new Date()) {
+  const r = rangeOf(month, starts), mine = spending(list).filter(within(r)), { days } = r
+  const isNow = month === monthOf(now, starts), today = isNow ? differenceInCalendarDays(now, r.first) + 1 : days, spent = sum(mine)
   const left = amount == null ? null : amount - spent, daysLeft = isNow ? days - today + 1 : 0
   // One-off costs don't set the pace, and neither does the first few days.
   const usual = sum(mine.filter(v => !v.is_one_off && v.date <= day(now))), pace = isNow && today >= 7 ? spent + (usual / today) * (days - today) : null
@@ -88,8 +104,8 @@ export function byCategory(mine, limits) {
     .filter(c => c.spent || c.limit).sort((a, b) => b.over - a.over || b.spent - a.spent)
 }
 
-export function byDay(list, month, now = new Date()) {
-  const first = parseISO(`${month}-01`), last = endOfMonth(first), all = spending(list), weeks = []
+export function byDay(list, month, starts = 1, now = new Date()) {
+  const { first, last } = rangeOf(month, starts), all = spending(list), weeks = []
   for (let d = first; d <= last; d = addDays(d, 1)) {
     const key = day(d), items = all.filter(v => v.date === key), wk = day(startOfWeek(d, { weekStartsOn: 1 }))
     if (weeks.at(-1)?.id !== wk) weeks.push({ id: wk, days: [] })
@@ -158,13 +174,14 @@ export function when(date, now = new Date()) {
 
 // ── The one thing worth knowing ──
 const DAYS = ['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays']
-export function insight(list, month, limits, now = new Date()) {
-  if (month !== monthOf(now) || now.getDate() < 5) return null
-  const by = now.getDate(), mine = byCategory(spending(list).filter(v => v.date.startsWith(month) && v.date <= day(now)), limits).filter(c => c.name !== 'One-off costs')
-  const before = [1, 2, 3].map(n => monthOf(addMonths(new Date(now.getFullYear(), now.getMonth(), 1), -n))).map(m => spending(list).filter(v => v.date.startsWith(m) && !v.is_one_off)).filter(m => m.length >= 5)
+export function insight(list, month, limits, starts = 1, now = new Date()) {
+  const r = rangeOf(month, starts), by = differenceInCalendarDays(now, r.first) + 1
+  if (month !== monthOf(now, starts) || by < 5) return null
+  const mine = byCategory(spending(list).filter(v => within(r)(v) && v.date <= day(now)), limits).filter(c => c.name !== 'One-off costs')
+  const before = [1, 2, 3].map(n => rangeOf(monthOf(addMonths(parseISO(`${month}-01`), -n)), starts)).map(m => ({ upTo: day(addDays(m.first, by - 1)), list: spending(list).filter(v => within(m)(v) && !v.is_one_off) })).filter(m => m.list.length >= 5)
   const picks = mine.filter(c => c.items.length >= 3).map(c => {
-    const usual = before.length ? sum(before, m => sum(m.filter(v => catOf(v) === c.name && Number(v.date.slice(8)) <= by))) / before.length : null
-    const pace = c.limit ? (c.spent / by) * getDaysInMonth(now) - c.limit : 0
+    const usual = before.length ? sum(before, m => sum(m.list.filter(v => catOf(v) === c.name && v.date <= m.upTo))) / before.length : null
+    const pace = c.limit ? (c.spent / by) * r.days - c.limit : 0
     return { ...c, usual, more: usual == null ? null : c.spent - usual, by: Math.max(c.over, usual == null ? 0 : c.spent - usual, pace) }
   }).filter(c => c.by >= 10).sort((a, b) => b.by - a.by)
   const top = picks[0]
@@ -186,8 +203,9 @@ export function perMonth(gap, date, now = new Date()) {
 // ── Bringing in a bank file ──
 // Paying off your own card or moving money to your own account or pot isn't
 // spending. Money to a named person might be, so that's never assumed.
-export function isOwnMove(text, accounts = [], from = '') {
-  const t = text.toLowerCase()
+export function isOwnMove(text, accounts = [], from = '', me = '') {
+  const t = text.toLowerCase(), first = me.trim().toLowerCase().split(/\s+/)[0]
+  if (first && new RegExp(`^(to |from |mr |mrs |ms |miss )?${first.replace(/[^a-z' -]/g, '.')}( [a-z'-]+){1,2}$`).test(t.trim())) return true // sent to yourself at another bank
   if (/\b(credit card (payment|bill)|card repayment|payment received|payment,? thank you|to (a |your |my )?(savings|pot)|pot transfer|round ?up|top[- ]?up (to|from) pot|internal transfer|own account)\b/.test(t)) return true
   return accounts.some(a => a.name && a.name !== from && a.name.trim().length >= 4 && t.includes(a.name.trim().toLowerCase()))
 }

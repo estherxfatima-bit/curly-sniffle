@@ -37,7 +37,7 @@ export default function Given({ me, partner, name, given, tell, onChanged }) {
   const answer = (a, when, why) => save(async () => {
     const error = when ? await acceptGiven(a, me, when) : await declineGiven(a, why)
     if (!error) {
-      tell(myName => ({ type: 'task_assigned', title: when ? `${myName} said yes` : `${myName} can't take this one`, body: why ? `${a.text}: ${why}` : a.text, link: `/partners/${me}?find=${a.id}`, source_id: `answer:${a.id}:${crypto.randomUUID()}` }))
+      tell(myName => ({ type: 'task_assigned', title: when ? `${myName} accepted your task` : `${myName} can't take this one`, body: why ? `${a.text}: ${why}` : a.text, link: `/partners/${me}?find=${a.id}`, source_id: `answer:${a.id}:${crypto.randomUUID()}` }))
     }
     return error
   })
@@ -84,7 +84,7 @@ export default function Given({ me, partner, name, given, tell, onChanged }) {
             {asked && (saying?.id === a.id
               ? <form className="pt-answer" onSubmit={e => { e.preventDefault(); answer(a, null, saying.why.trim()) }}><input autoFocus aria-label="Why not" placeholder="Why not? (optional)" maxLength={200} value={saying.why} onChange={e => setSaying({ id: a.id, why: e.target.value })} /><button className="btn btn-career" disabled={busy}>Send</button><button type="button" className="btn btn-ghost" onClick={() => setSaying(null)}>Cancel</button></form>
               : saidYes === a.id ? <WhenPicker busy={busy} onPick={when => answer(a, when)} onCancel={() => setSaidYes(null)} />
-              : <div className="pt-answer"><button className="btn btn-career" disabled={busy} onClick={() => setSaidYes(a.id)}>Yes</button><button className="btn btn-ghost" disabled={busy} onClick={() => setSaying({ id: a.id, why: '' })}>I can't</button></div>)}
+              : <div className="pt-answer"><button className="btn btn-career" disabled={busy} onClick={() => setSaidYes(a.id)}>Accept</button><button className="btn btn-ghost" disabled={busy} onClick={() => setSaying({ id: a.id, why: '' })}>I can't</button></div>)}
           </div>
         )
       })}

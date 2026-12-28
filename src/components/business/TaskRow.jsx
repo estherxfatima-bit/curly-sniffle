@@ -9,20 +9,21 @@ import Face from './Face'
 import GiveTo from './GiveTo'
 
 // One task: a table row in the task list, or a shorter line (brief) in a widget.
-export default function TaskRow({ item, area, members, onToggle, onEdit, onPull, pulled, showArea, waitingOn = [], onPriority, brief, selected, onSelect, onGive }) {
+export default function TaskRow({ item, area, members, onToggle, onEdit, onPull, pulled, showArea, waitingOn = [], onPriority, brief, selected, onSelect, onGive, project, colour }) {
   const [menu, setMenu] = useState(false)
   const owner = members.find(m => m.user_id === item.owner_id)
   const others = (item.collaborator_ids || []).map(id => members.find(m => m.user_id === id)).filter(Boolean)
   const inToday = pulled?.today.includes(item.id), inWeek = pulled?.week.includes(item.id)
   const subs = item.subtasks || [], tags = item.labels || []
   const small = { display: 'inline', verticalAlign: -1 }
+  const work = project && <span className="business-place"><i style={{ background: colour }} />{project.name}</span>
   const place = showArea && <span className="business-place"><i style={{ background: areaStyle(area).swatch }} />{area?.name}</span>
 
   // Only what someone would need to know before opening it.
   const facts = [
     !item.done && waitingOn.length > 0 && <span style={{ color: 'var(--warning)' }}><Lock size={11} style={small} /> Waiting on: {waitingOn.map(w => w.title).join(', ')}</span>,
     item.asked_by && !item.done && <span style={{ color: 'var(--warning)' }}>{owner?.display_name || 'Nobody'} hasn't answered yet</span>,
-    brief && place,
+    brief && place, work,
     item.stage === 'doing' && 'Doing', item.stage === 'waiting' && 'Waiting',
     subs.length > 0 && <><ListChecks size={11} style={small} /> {subs.filter(s => s.complete).length}/{subs.length}</>,
     item.effort && !item.done && !brief && EFFORT[item.effort].label,

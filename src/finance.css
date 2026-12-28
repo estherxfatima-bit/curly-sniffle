@@ -180,3 +180,13 @@ button.mo-row:hover b, .mo-cat > button:hover span, .mo-debt > button:hover span
 .im-new { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
 .im-new :is(input, select) { flex: 1 1 150px; min-height: 44px; font-size: 16px; }
 .im-past { margin-top: 18px; padding: 6px 0; border: 0; background: none; font-size: 15.5px; text-decoration: underline; text-underline-offset: 3px; color: var(--text); }
+
+.mo-head .mo-range { margin: 2px 0 0; font-size: 15px; font-weight: 500; }
+/* On a phone each found transaction gets its own line for the name. */
+@media (max-width: 560px) {
+  .im-row { flex-wrap: wrap; }
+  .im-row > div { flex-basis: calc(100% - 100px) !important; }
+  .im-row > div p { white-space: normal !important; }
+  .im-row > select { order: 5; margin-left: 28px; width: 150px !important; }
+  .im-row > .btn-icon { order: 6; margin-left: auto; }
+}

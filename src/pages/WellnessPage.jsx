@@ -4,10 +4,9 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../hooks/useAuth'
 import { format, startOfWeek, subDays, parseISO, differenceInCalendarDays } from 'date-fns'
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts'
-import { Plus, Trash2, Check, Droplets, Dumbbell, ChevronDown, ChevronRight, Archive, Pencil, Image as ImageIcon, Moon } from 'lucide-react'
+import { Plus, Trash2, Check, Droplets, Dumbbell, ChevronDown, ChevronRight, Archive, Moon } from 'lucide-react'
 import ArcRing from '../components/ui/ArcRing'
 import GoalModal from '../components/goals/GoalModal'
-import SavedMealModal from '../components/wellness/SavedMealModal'
 import WellnessDashboard from '../components/wellness/WellnessDashboard'
 import { StreakFlame } from '../components/shared/Drawn'
 
@@ -99,7 +98,6 @@ export default function WellnessPage() {
   const weekStart = format(startOfWeek(new Date(), { weekStartsOn: 1 }), 'yyyy-MM-dd')
 
   const [tab, setTab]                 = useState(() => new URLSearchParams(window.location.search).get('tab') || 'dashboard')
-  const [mealTab, setMealTab]         = useState('plan')
   const [routines, setRoutines]       = useState([])
   const [newRoutine, setNewRoutine]   = useState({ name: '', frequency_value: 1, frequency_unit: 'weeks', remind_days_before: 2, last_done_date: '', emoji: '' })
   const [taskDateForRoutine, setTaskDateForRoutine] = useState({})
@@ -113,7 +111,6 @@ export default function WellnessPage() {
   const [hydrationHistory, setHydrationHistory]   = useState([])
   const [mealPlan, setMealPlan]       = useState({ id: null, plan_text: '', prep_notes: '' })
   const [groceryList, setGroceryList] = useState({ id: null, items: [] })
-  const [savedMeals, setSavedMeals]   = useState([])
   const [mealArchive, setMealArchive]       = useState([])
   const [groceryArchive, setGroceryArchive] = useState([])
   const [expandedArchive, setExpandedArchive] = useState(() => new Set())
@@ -123,8 +120,6 @@ export default function WellnessPage() {
   const [dailyTodos, setDailyTodos]   = useState([])
   const [goalMetrics, setGoalMetrics] = useState([])
   const [editingGoal, setEditingGoal] = useState(null)
-  const [showMealModal, setShowMealModal] = useState(false)
-  const [editingMeal, setEditingMeal] = useState(null)
   const [loading, setLoading]         = useState(true)
 
   // Forms
@@ -138,7 +133,7 @@ export default function WellnessPage() {
     setLoading(true)
     const sevenDaysAgo = format(subDays(new Date(), 6), 'yyyy-MM-dd')
     const twentyEightDaysAgo = format(subDays(new Date(), 27), 'yyyy-MM-dd')
-    const [wRes, swRes, mpRes, glRes, wlRes, hhRes, goalsRes, weeklyRes, dailyRes, metricsRes, mpaRes, glaRes, smRes, routinesRes, measurementsRes, prefsRes, recentRes] = await Promise.all([
+    const [wRes, swRes, mpRes, glRes, wlRes, hhRes, goalsRes, weeklyRes, dailyRes, metricsRes, mpaRes, glaRes, routinesRes, measurementsRes, prefsRes, recentRes] = await Promise.all([
       supabase.from('workout_logs').select('*').eq('user_id', user.id).eq('planned', false).order('log_date', { ascending: false }).limit(30),
       supabase.from('workout_logs').select('*').eq('user_id', user.id).eq('planned', true).order('log_date'),
       supabase.from('meal_plans').select('*').eq('user_id', user.id).eq('week_start', weekStart).maybeSingle(),
@@ -151,7 +146,6 @@ export default function WellnessPage() {
       supabase.from('goal_metrics').select('*').eq('user_id', user.id).order('recorded_at'),
       supabase.from('meal_plan_archive').select('*').eq('user_id', user.id).order('archived_at', { ascending: false }),
       supabase.from('grocery_list_archive').select('*').eq('user_id', user.id).order('archived_at', { ascending: false }),
-      supabase.from('saved_meals').select('*').eq('user_id', user.id).order('created_at', { ascending: false }),
       supabase.from('wellness_routines').select('*').eq('user_id', user.id).order('created_at'),
       supabase.from('body_measurements').select('*').eq('user_id', user.id).order('date'),
       supabase.from('user_preferences').select('weight_unit').eq('user_id', user.id).maybeSingle(),
@@ -169,7 +163,6 @@ export default function WellnessPage() {
     setGoalMetrics(metricsRes.data || [])
     setMealArchive(mpaRes.data || [])
     setGroceryArchive(glaRes.data || [])
-    setSavedMeals(smRes.data || [])
     setRoutines(routinesRes.data || [])
     setMeasurements(measurementsRes.data || [])
     setWeightUnit(prefsRes.data?.weight_unit || 'kg')
@@ -350,36 +343,6 @@ export default function WellnessPage() {
   }
   function clearChecked() {
     persistGroceryList(groceryList.items.filter(it => !it.checked))
-  }
-
-  // Saved meals
-  async function saveMeal(form) {
-    if (editingMeal?.id) {
-      const { data } = await supabase.from('saved_meals').update(form).eq('id', editingMeal.id).select().single()
-      if (data) setSavedMeals(prev => prev.map(m => m.id === data.id ? data : m))
-    } else {
-      const { data } = await supabase.from('saved_meals').insert({ user_id: user.id, ...form }).select().single()
-      if (data) setSavedMeals(prev => [data, ...prev])
-    }
-    setShowMealModal(false)
-    setEditingMeal(null)
-  }
-  async function deleteMeal(id) {
-    if (!confirm('Delete this meal?')) return
-    await supabase.from('saved_meals').delete().eq('id', id)
-    setSavedMeals(prev => prev.filter(m => m.id !== id))
-  }
-  function addMealToGroceryList(meal) {
-    const existing = new Set(groceryList.items.map(it => it.text.trim().toLowerCase()))
-    const newItems = []
-    for (const ing of (meal.ingredients || [])) {
-      const key = ing.trim().toLowerCase()
-      if (!key || existing.has(key)) continue
-      existing.add(key)
-      newItems.push({ text: ing.trim(), checked: false })
-    }
-    if (newItems.length === 0) return
-    persistGroceryList([...groceryList.items, ...newItems])
   }
 
   // Archive
@@ -565,17 +528,12 @@ export default function WellnessPage() {
       {/* Meals tab */}
       {tab === 'meals' && (
         <div>
-          {/* Meal sub-tabs */}
-          <div className="flex gap-2 mb-4" style={{ '--section-tab-color': 'var(--wellness)' }}>
-            {[{ key: 'plan', label: 'Plan' }, { key: 'myMeals', label: 'My Meals' }].map(t => (
-              <button key={t.key} onClick={() => setMealTab(t.key)} className={`btn btn-sm tab-item ${mealTab === t.key ? 'active' : 'btn-ghost'}`}
-                style={mealTab === t.key ? { color: '#fff', background: 'var(--wellness)' } : {}}>
-                {t.label}
-              </button>
-            ))}
+          <div className="card mb-4" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
+            <p style={{ fontSize: 16 }}>Recipes, your week and the shopping list now live in Food. What you wrote before is still below.</p>
+            <Link to="/food" className="btn btn-wellness" style={{ color: '#fff' }}>Open Food</Link>
           </div>
 
-          {mealTab === 'plan' && (
+          <div>
             <div>
               {/* Weekly plan */}
               <div className="card mb-4">
@@ -710,48 +668,7 @@ export default function WellnessPage() {
                 )}
               </div>
             </div>
-          )}
-
-          {mealTab === 'myMeals' && (
-            <div>
-              <div className="flex justify-end mb-4">
-                <button className="btn btn-sm btn-wellness" style={{ color: '#fff' }} onClick={() => { setEditingMeal(null); setShowMealModal(true) }}>
-                  <Plus size={12} /> Add meal
-                </button>
-              </div>
-
-              {savedMeals.length === 0 ? (
-                <div className="empty-state"><p>No saved meals yet. Add your go-to recipes to build a library.</p></div>
-              ) : (
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 12 }}>
-                  {savedMeals.map(meal => (
-                    <div key={meal.id} className="card" style={{ padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
-                      {meal.image_url ? (
-                        <img src={meal.image_url} alt={meal.name} style={{ width: '100%', height: 120, objectFit: 'cover' }} />
-                      ) : (
-                        <div style={{ width: '100%', height: 120, background: 'var(--bg-3)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                          <ImageIcon size={28} color="var(--text-3)" />
-                        </div>
-                      )}
-                      <div style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 8, flex: 1 }}>
-                        <div>
-                          <p style={{ fontSize: 13, fontWeight: 600 }}>{meal.name}</p>
-                          <p style={{ fontSize: 11, color: 'var(--text-3)' }}>{(meal.ingredients || []).length} ingredient{(meal.ingredients || []).length === 1 ? '' : 's'}</p>
-                        </div>
-                        <div className="flex items-center gap-2 wrap" style={{ marginTop: 'auto' }}>
-                          <button className="btn btn-xs btn-wellness" style={{ color: '#fff' }} onClick={() => addMealToGroceryList(meal)}>
-                            <Plus size={11} /> Add to grocery list
-                          </button>
-                          <button className="btn-icon btn" onClick={() => { setEditingMeal(meal); setShowMealModal(true) }}><Pencil size={12} /></button>
-                          <button className="btn-icon btn" onClick={() => deleteMeal(meal.id)}><Trash2 size={12} /></button>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
+          </div>
         </div>
       )}
 
@@ -974,14 +891,6 @@ export default function WellnessPage() {
         />
       )}
 
-      {showMealModal && (
-        <SavedMealModal
-          meal={editingMeal}
-          userId={user.id}
-          onClose={() => { setShowMealModal(false); setEditingMeal(null) }}
-          onSave={saveMeal}
-        />
-      )}
     </div>
   )
 }

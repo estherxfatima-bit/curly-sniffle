@@ -93,7 +93,7 @@ export default function Requests({ businessOnly, onChanged }) {
     await load()
     onChanged?.()
   }
-  const yes = (ask, work) => reply(ask, work, `${ask.me} said yes`, ask.title)
+  const yes = (ask, work) => reply(ask, work, `${ask.me} accepted your task`, ask.title)
   const no = (ask, why) => reply(ask, () => ask.giveBack(why), `${ask.me} can't take this one`, why ? `${ask.title}: ${why}` : ask.title)
 
   return (
@@ -116,7 +116,7 @@ export default function Requests({ businessOnly, onChanged }) {
             <WhenPicker busy={busy === ask.id} onPick={when => yes(ask, () => ask.plan(when))} onLater={ask.accept && (() => yes(ask, ask.accept))} onCancel={() => setSaidYes(null)} />
           ) : (
             <div className="flex gap-2 wrap">
-              <button className="btn btn-sm btn-business" disabled={busy === ask.id} onClick={() => setSaidYes(ask.id)}>Yes</button>
+              <button className="btn btn-sm btn-business" disabled={busy === ask.id} onClick={() => setSaidYes(ask.id)}>Accept</button>
               <button className="btn btn-sm btn-ghost" disabled={busy === ask.id} onClick={() => setReturning({ id: ask.id, why: '' })}>Can't do it</button>
             </div>
           )}
