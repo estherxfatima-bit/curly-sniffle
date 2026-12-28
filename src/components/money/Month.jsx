@@ -5,18 +5,7 @@ import { budgetState, byCategory, byDayIn, catOf, exact, fromWeek, insight, open
 import { useSave } from '../../hooks/useSave'
 import Ring from '../ui/Ring'
 import { Bar, Form } from './bits'
-
-const SPEND = [
-  { key: 'name', label: 'What', need: true }, { key: 'amount', label: 'How much', type: 'money', need: true }, { key: 'category', label: 'Category', type: 'select', options: VARIABLE_CATS }, { key: 'date', label: 'When', type: 'date', need: true },
-  { key: 'is_one_off', label: 'A one-off, not part of my usual spending', type: 'check' }, { key: 'is_transfer', label: 'Moving my own money, so don’t count it', type: 'check' },
-]
-
-export function Items({ items, change, remove, dates }) {
-  const [open, setOpen] = useState(null)
-  return items.map(v => open === v.id
-    ? <Form key={v.id} fields={SPEND} start={{ ...v, category: catOf(v) }} onSave={row => change('variable_expenses', v.id, row)} onDelete={() => remove('variable_expenses', v.id)} onClose={() => setOpen(null)} />
-    : <button type="button" className="mo-item" key={v.id} onClick={() => setOpen(v.id)}><span>{v.name}{dates && <small>{format(parseISO(v.date), 'EEE d MMM')}</small>}</span><b>{exact(v.amount)}</b></button>)
-}
+import { Items } from './Spend'
 
 // Kept as monthly amounts, but you can type them for a week or a month.
 function Limits({ monthly, budgets, month, week, outside, setOutside, add, change, onClose }) {
@@ -66,17 +55,17 @@ function Went({ cats, t, surplus, outside, setOutside, limits, monthLimits, budg
         <button type="button" key={c.name} className={`mo-budget ${st.id}`} aria-expanded={open === c.name} onClick={() => setOpen(open === c.name ? null : c.name)}>
           <Ring pct={Math.round((c.spent / c.limit) * 100)} size={84} /><span><em>{c.name}</em><b>{st.says}</b><small>{pounds(c.spent)} of {pounds(c.limit)}{st.note && `. ${st.note}`}</small></span>
         </button>) })}</div>}
-      {shown && mine.includes(shown) && <div className="mo-in"><h3>{shown.name}</h3>{shown.items.length ? <Items dates items={shown.items} change={money.change} remove={money.remove} /> : <p className="wk-quiet">Nothing here yet.</p>}</div>}
+      {shown && mine.includes(shown) && <div className="mo-in"><h3>{shown.name}</h3>{shown.items.length ? <Items dates items={shown.items} all={money.data.variable_expenses} money={money} /> : <p className="wk-quiet">Nothing here yet.</p>}</div>}
       {rest.length > 0 && <>{mine.length > 0 && <h3 className="mo-nob">No budget set</h3>}{(every ? rest : rest.slice(0, 5)).map(c => (
         <div className="mo-cat" key={c.name}>
           <button type="button" aria-expanded={open === c.name} onClick={() => setOpen(open === c.name ? null : c.name)}><span>{c.name}</span><b>{pounds(c.spent)}</b></button>
           {!mine.length && <Bar pct={(c.spent / most) * 100} colour="var(--text-3)" label="No budget set" />}
-          {open === c.name && <div className="mo-in">{c.items.length ? <Items dates items={c.items} change={money.change} remove={money.remove} /> : <p className="wk-quiet">Nothing here yet.</p>}</div>}
+          {open === c.name && <div className="mo-in">{c.items.length ? <Items dates items={c.items} all={money.data.variable_expenses} money={money} /> : <p className="wk-quiet">Nothing here yet.</p>}</div>}
         </div>))}</>}
       {surplus && (() => { const { items, spent, rest: spare } = surplus, over = spare != null && spent > Math.max(0, spare), pct = spare > 0 ? Math.round((spent / spare) * 100) : spent ? 100 : 0; return <>
         <h3 className="mo-nob">From what’s left over{week ? ' this month' : ''}</h3>
         <button type="button" className={`mo-budget mo-spare ${over ? 'over' : ''}`} aria-expanded={open === 'spare'} onClick={() => setOpen(open === 'spare' ? null : 'spare')}>{spare != null && <Ring pct={pct} size={84} />}<span><em>{[...outside, 'one-offs'].join(', ')}</em><b>{spare == null ? `${pounds(spent)} spent` : over ? `${pounds(spent - Math.max(0, spare))} too much` : `${pounds(spare - spent)} spare`}</b><small>{spare == null ? 'Add your income in Bills to see what’s left over' : `${pounds(spent)} used of ${pounds(Math.max(0, spare))}`}</small></span></button>
-        {open === 'spare' && <div className="mo-in">{items.length ? <Items dates items={items} change={money.change} remove={money.remove} /> : <p className="wk-quiet">Nothing yet this month.</p>}</div>}</> })()}
+        {open === 'spare' && <div className="mo-in">{items.length ? <Items dates items={items} all={money.data.variable_expenses} money={money} /> : <p className="wk-quiet">Nothing yet this month.</p>}</div>}</> })()}
       <p className="mo-links">{rest.length > 5 && <button className="wk-link" onClick={() => setEvery(!every)}>{every ? 'Show fewer' : `See all ${rest.length}`}</button>}<button className="wk-link" onClick={() => setEditing(true)}>{limits.total || mine.length ? 'Change budgets' : 'Set budgets'}</button>{!week && !paid && <button className="wk-link" onClick={() => setPaid(true)}>Budget starts on {startName(starts)}</button>}</p>
       {paid && <StartDay starts={starts} onSave={setStarts} onClose={() => setPaid(false)} />}
     </>
@@ -92,7 +81,7 @@ function Weeks({ list, range, limits, amount, money }) {
         <div className="mo-cat mo-wk" key={w.from}>
           <button type="button" aria-expanded={open} onClick={() => setOn(open ? null : w.from)}><span>{w.isNow ? 'This week' : `${format(w.first, 'd MMM')} to ${format(w.last, 'd MMM')}`}</span><b className={over ? 'mo-danger' : ''}>{per > 0 ? `${pounds(w.spent)} of ${pounds(per)}${over ? `, ${pounds(w.spent - per)} over` : ''}` : pounds(w.spent)}</b></button>
           <Bar pct={(w.spent / (per > 0 ? per : most)) * 100} colour={over ? 'var(--danger)' : 'var(--mo-fill)'} label={per > 0 ? `${Math.round((w.spent / per) * 100)}% of a week’s budget` : pounds(w.spent)} />
-          {open && <div className="mo-in">{cats.length ? cats.map(c => <section key={c.name}><h3>{c.name}<b className={c.over ? 'mo-danger' : ''}>{c.limit ? `${pounds(c.spent)} of ${pounds(c.limit)}` : pounds(c.spent)}</b></h3><Items dates items={c.items} change={money.change} remove={money.remove} /></section>) : <p className="wk-quiet">Nothing logged.</p>}</div>}
+          {open && <div className="mo-in">{cats.length ? cats.map(c => <section key={c.name}><h3>{c.name}<b className={c.over ? 'mo-danger' : ''}>{c.limit ? `${pounds(c.spent)} of ${pounds(c.limit)}` : pounds(c.spent)}</b></h3><Items dates items={c.items} all={money.data.variable_expenses} money={money} /></section>) : <p className="wk-quiet">Nothing logged.</p>}</div>}
         </div>) })}
       <p className="wk-quiet">Weeks run Monday to Sunday, so the first and last can include days from the month next door.</p>
     </>
@@ -108,7 +97,7 @@ function Days({ list, range, week, allowed, money, now }) {
       <div className={`mo-weeks ${week ? 'one' : ''}`} style={{ gridTemplateColumns: d.weeks.map(w => `${w.days.length}fr`).join(' ') }}>
         {d.weeks.map(w => <div key={w.id}><div>{w.days.map(x => <button type="button" key={x.key} disabled={x.ahead} aria-pressed={on === x.key} aria-label={`${format(x.date, 'EEEE d MMMM')}, ${pounds(x.spent)}`} onClick={() => setOn(on === x.key ? null : x.key)}><i className={allowed && x.spent > allowed * 1.5 ? 'over' : ''} style={{ height: `${x.spent ? Math.max(4, (x.spent / most) * 100) : 2}%` }} />{week && <span>{format(x.date, 'EEE')}</span>}</button>)}</div><p><b>{w.days.every(x => x.ahead) ? '' : pounds(w.spent)}</b><small>{w.days.length > 1 ? `${format(w.days[0].date, 'd')} to ${format(w.days.at(-1).date, 'd')}` : format(w.days[0].date, 'd')}</small></p></div>)}
       </div>
-      {pick ? <div className="mo-in"><h3>{format(pick.date, 'EEEE d MMMM')}, {pounds(pick.spent)}</h3>{pick.items.length ? <Items items={pick.items} change={money.change} remove={money.remove} /> : <p className="wk-quiet">Nothing spent.</p>}</div>
+      {pick ? <div className="mo-in"><h3>{format(pick.date, 'EEEE d MMMM')}, {pounds(pick.spent)}</h3>{pick.items.length ? <Items items={pick.items} all={money.data.variable_expenses} money={money} /> : <p className="wk-quiet">Nothing spent.</p>}</div>
         : <p className="wk-quiet">Tap a day to see what you bought.{allowed ? ` Red is well over ${pounds(allowed)}, your share for one day.` : ''}</p>}
     </>
   )
@@ -130,7 +119,7 @@ function Waits({ waits, money }) {
   )
 }
 
-export default function Month({ data, surplus, outside, setOutside, month, week, range, t, amount, starts, setStarts, limits, monthLimits, monthly, order, coming, money, go, openWaits }) {
+export default function Month({ data, pots, surplus, outside, setOutside, month, week, range, t, amount, starts, setStarts, limits, monthLimits, monthly, order, coming, money, go, openWaits }) {
   const [view, setView] = useState('went'), [more, setMore] = useState(openWaits ? 'wait' : null)
   const cats = byCategory(t.mine, limits), waits = data.money_waits
   const tip = insight(data.variable_expenses, month, monthLimits, starts), debts = openDebts(data.debts)
@@ -153,6 +142,7 @@ export default function Month({ data, surplus, outside, setOutside, month, week,
         </div>
       </div>
       <div className="mo-tuck">
+        {pots.length > 0 && <section><button type="button" aria-expanded={more === 'pots'} onClick={() => setMore(more === 'pots' ? null : 'pots')}><span>Put in pots{week ? ' this month' : ''}</span><b>{pounds(pots.reduce((n, p) => n + p.total, 0))}</b></button>{more === 'pots' && pots.map(p => <div className="mo-pot" key={p.name}><h3>{p.name}<b>{exact(p.total)}</b></h3>{p.items.map(x => <div className="mo-row" key={x.id}><p>{x.name}<small>{x.bill ? 'Bill, every month' : `${catOf(x)}, ${format(parseISO(x.date), 'EEE d MMM')}`}</small></p><b>{exact(x.amount)}</b></div>)}</div>)}</section>}
         {t.isNow && <section><button type="button" aria-expanded={more === 'wait'} onClick={() => setMore(more === 'wait' ? null : 'wait')}><span>Waiting 48 hours</span><b>{ready ? `${ready} to decide` : held || 'None'}</b></button>{more === 'wait' && <Waits waits={waits} money={money} />}</section>}
         {then.length > 0 && <section><button type="button" aria-expanded={more === 'was'} onClick={() => setMore(more === 'was' ? null : 'was')}><span>Compared with {name}</span><b>{Math.abs(t.spent - spentThen) < 1 ? 'The same' : `${pounds(Math.abs(t.spent - spentThen))} ${t.spent > spentThen ? 'more' : 'less'}`}</b></button>
           {more === 'was' && <>{t.isNow && <p className="wk-quiet">{week || starts > 1 ? `Both over the first ${t.today} day${t.today === 1 ? '' : 's'}.` : `Both up to the ${format(new Date(), 'do')}.`}</p>}{[...new Set([...cats, ...was].filter(c => c.spent).map(c => c.name))].map(n => { const a = cats.find(c => c.name === n)?.spent || 0, b = was.find(c => c.name === n)?.spent || 0; return <div className="mo-row" key={n}><p>{n}<small>{pounds(b)} then, {pounds(a)} now</small></p><b>{Math.round(a - b) === 0 ? 'The same' : `${pounds(Math.abs(a - b))} ${a > b ? 'more' : 'less'}`}</b></div> })}</>}</section>}

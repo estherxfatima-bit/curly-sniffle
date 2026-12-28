@@ -234,3 +234,17 @@ button.mo-row:hover b, .mo-cat > button:hover span, .mo-debt > button:hover span
 .wk .mo-out button { padding: 7px 14px; border: 0; border-radius: 99px; background: var(--bg-2); font-size: 15px; font-weight: 500; color: var(--text); }
 .wk .mo-out button[aria-pressed="true"] { background: var(--text); color: var(--bg); }
 .wk .mo-spare { width: 100%; margin-top: 10px; }
+
+.mo-split-it { display: grid; gap: 12px; padding: 6px 0 10px; }
+.mo-split-it .mo-by { justify-self: start; }
+.mo-split-it > p { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 16px !important; }
+.wk .mo-split-it select, .wk .mo-split-it input { min-height: 44px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--card-bg); font-size: 16px; color: var(--text); }
+.mo-split-it span { display: flex; align-items: center; gap: 6px; }
+.wk .mo-split-it input { width: 92px; }
+.mo-split-it footer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; }
+.mo-part { margin: 12px 0 !important; font-size: 15.5px !important; }
+.mo-after { margin-bottom: 22px; }
+.mo-pot h3 { display: flex; justify-content: space-between; margin-top: 12px; font-size: 16.5px; font-weight: 600; }
+.mo-split-it .mo-by { order: 0; margin: 0; }
+.mo-split-it h3 { font-size: 16.5px; font-weight: 600; margin: 0; }
+.wk .mo-split-it select { flex: 1 1 150px; width: auto; min-width: 0; max-width: 260px; }

@@ -49,6 +49,9 @@ export default function FinancePage() {
   const plan = monthPlan({ income: data.income_sources, bills: data.fixed_expenses, debts: data.debts, savings: data.savings_allocations, taxRate: data.taxRate, monthly, spend: limits.total || (allowance.from === 'limits' ? allowance.amount : 0) })
   const surplus = outside.length ? { items: others, spent: sum(others, v => v.amount), rest: plan.comes > 0 ? plan.rest : null } : null
 
+  // Everything put into a named pot this month, bills included.
+  const pots = Object.values([...spending(data.variable_expenses).filter(v => v.pot && v.date >= span.from && v.date <= span.to), ...data.fixed_expenses.filter(b => b.pot).map(b => ({ ...b, bill: true }))].reduce((all, x) => { const k = x.pot.trim().toLowerCase(), p = (all[k] ||= { name: x.pot.trim(), total: 0, items: [] }); p.total += Number(x.amount); p.items.push(x); return all }, {}))
+
   let head
   if (week && (tab === 'month' || tab === 'overview')) {
     const amount = toWeek(allowance.amount)
@@ -93,9 +96,9 @@ export default function FinancePage() {
       {stale && (tab === 'debts' || tab === 'savings' || (tab === 'overview' && differenceInCalendarDays(now, here.first) < 7)) && <p className="wk-ask"><span>Are your balances still right? It takes a minute.</span><button className="btn btn-career" onClick={() => setSide('check')}>Check them</button></p>}
 
       {(tab === 'overview' || tab === 'month') && over.length > 0 && <p className="mo-over" role="status"><b>{over.map(c => `${c.name} is ${pounds(c.over)} over`).join(', ')}</b> {week ? 'this week' : 'this month'}.</p>}
-      {(tab === 'overview' || (tab === 'month' && (week ? w.isNow : isNow))) && <AddLine data={data} add={money.add} remove={money.remove} onUpload={() => setSide('upload')} onWait={row => money.add('money_waits', row)} />}
+      {(tab === 'overview' || (tab === 'month' && (week ? w.isNow : isNow))) && <AddLine data={data} money={money} onUpload={() => setSide('upload')} onWait={row => money.add('money_waits', row)} />}
       {tab === 'overview' && <Overview data={everyday} outside={surplus} week={week ? w : null} month={thisMonth} starts={starts} limits={limits} allowance={allowance} monthly={monthly} order={order} coming={coming} go={go} />}
-      {tab === 'month' && <Month data={everyday} surplus={surplus} outside={outside} setOutside={list => keep({ outside: list })} month={month} week={week} range={week ? range : span} t={week ? w : t} amount={allowance.amount} starts={starts} setStarts={async n => { await keep({ starts: n }); setMonth(null) }} limits={week ? weekLimits(limits) : limits} monthLimits={limits} monthly={monthly} order={order} coming={coming} money={money} go={go} openWaits={!!params.get('wait')} />}
+      {tab === 'month' && <Month data={everyday} pots={pots} surplus={surplus} outside={outside} setOutside={list => keep({ outside: list })} month={month} week={week} range={week ? range : span} t={week ? w : t} amount={allowance.amount} starts={starts} setStarts={async n => { await keep({ starts: n }); setMonth(null) }} limits={week ? weekLimits(limits) : limits} monthLimits={limits} monthly={monthly} order={order} coming={coming} money={money} go={go} openWaits={!!params.get('wait')} />}
       {tab === 'bills' && <Bills data={data} coming={coming} money={money} />}
       {tab === 'debts' && <Debts data={data} money={money} monthly={monthly} order={order} setPlan={keep} wanted={params.get('open')} />}
       {tab === 'savings' && <Savings data={data} money={money} wanted={params.get('open')} />}

@@ -50,6 +50,7 @@ export function readLine(text, now = new Date()) {
 
 const WORDS = {
   Groceries: 'tesco|sainsbury|asda|aldi|lidl|morrisons|waitrose|co-?op|ocado|groceries|food shop|iceland',
+  Household: 'household|cleaning|detergent|washing up|toilet roll|kitchen roll|bin bags|litter|cat food',
   'Eating out': 'coffee|lunch|dinner|breakfast|brunch|restaurant|cafe|café|pret|greggs|starbucks|costa|nando|mcdonald|pub|drinks|wagamama',
   Takeaway: 'takeaway|deliveroo|uber ?eats|just ?eat|pizza|domino',
   Travel: 'bus|train|tube|tfl|taxi|uber|bolt|petrol|parking|trainline|oyster|lime',
