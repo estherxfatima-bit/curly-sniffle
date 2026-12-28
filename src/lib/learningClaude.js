@@ -1,6 +1,5 @@
+import { MODEL } from './aiPricing'
 import { supabase } from './supabase'
-
-const MODEL = 'claude-opus-4-8'
 
 async function proxy(body) {
   const { data: { session } } = await supabase.auth.getSession()

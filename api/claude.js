@@ -3,11 +3,12 @@
 // to stay within Vercel's Hobby-plan 12-serverless-function limit.
 // Keeps CLAUDE_API_KEY server-only; the frontend never talks to api.anthropic.com directly.
 // GET                                                  — { configured: boolean }
-// POST { model, max_tokens, system, messages }          — forwarded as-is to Anthropic
+// POST { max_tokens, system, messages }                 — a question for Claude
 // POST { read_link }                                   — a recipe page's words and picture
 // POST { find_pictures }                               — a few free pictures
 // Header: Authorization: Bearer <supabase access token>
 import { createClient } from '@supabase/supabase-js'
+import { askClaude } from './_lib/askClaude.js'
 import { findPictures, readLink } from './_lib/readLink.js'
 
 const supabase = createClient(
@@ -39,9 +40,9 @@ export default async function handler(req, res) {
     return res.status(500).json({ error: 'CLAUDE_API_KEY is not configured on the server' })
   }
 
-  const { model, max_tokens, system, messages, skip_user_context } = req.body || {}
-  if (!model || !max_tokens || !messages) {
-    return res.status(400).json({ error: 'model, max_tokens, and messages are required' })
+  const { max_tokens, system, messages, skip_user_context } = req.body || {}
+  if (!max_tokens || !messages) {
+    return res.status(400).json({ error: 'max_tokens and messages are required' })
   }
 
   // Prepend user's AI context to the system prompt unless the caller opts out
@@ -59,21 +60,6 @@ export default async function handler(req, res) {
     }
   }
 
-  const anthropicRes = await fetch('https://api.anthropic.com/v1/messages', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-api-key': process.env.CLAUDE_API_KEY,
-      'anthropic-version': '2023-06-01',
-    },
-    body: JSON.stringify({ model, max_tokens, system: enrichedSystem || undefined, messages }),
-  })
-
-  const data = await anthropicRes.json()
-  if (!anthropicRes.ok) {
-    console.error('[api/claude] Anthropic error', data)
-    return res.status(anthropicRes.status).json({ error: data.error?.message || 'Claude API error' })
-  }
-
-  return res.status(200).json(data)
+  const { status, data, error } = await askClaude({ max_tokens, system: enrichedSystem, messages })
+  return res.status(status).json(error ? { error } : data)
 }

@@ -169,7 +169,7 @@ export default function AIPlanningPanel({ onClose }) {
       setMessages([...newMessages, { role: 'assistant', text, tasks, taskOffset }])
       loadRecentEntries()
     } catch (e) {
-      setMessages([...newMessages, { role: 'assistant', text: `Error: ${e.message}. Check your Claude API key in settings.`, tasks: [], taskOffset: 0 }])
+      setMessages([...newMessages, { role: 'assistant', text: e.message, tasks: [], taskOffset: 0 }])
     } finally {
       setLoading(false)
     }
