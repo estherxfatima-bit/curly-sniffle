@@ -172,5 +172,6 @@ export const guessEffort = ({ minutes, steps = [], ingredients = [] }) => {
   const n = (minutes || steps.length * 7 || 20) + ingredients.length * 1.5 + steps.length * 2
   return n < 42 ? 1 : n < 80 ? 2 : 3
 }
+export const tiktokId = link => link?.match(/tiktok\.com\/@[^/]+\/video\/(\d+)/)?.[1] || null
 export const isLink = t => /^(https?:\/\/)?([\w-]+\.)+[a-z]{2,}(\/\S*)?$/i.test(t.trim())
 export const timeText = m => (!m ? '' : m < 60 ? `${m} min` : `${Math.floor(m / 60)} hr${m >= 120 ? 's' : ''}${m % 60 ? ` ${m % 60} min` : ''}`)

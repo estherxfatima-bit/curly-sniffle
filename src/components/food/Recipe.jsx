@@ -1,20 +1,22 @@
 import { useState } from 'react'
 import { format, parseISO } from 'date-fns'
 import { Heart, Minus, Plus } from 'lucide-react'
-import { EFFORT, cap, leftoversOf, timeText } from '../../lib/food'
+import { EFFORT, cap, leftoversOf, tiktokId, timeText } from '../../lib/food'
 import { useSave } from '../../hooks/useSave'
 import { Side } from '../money/bits'
 import { Chips, Effort, Pic } from './bits'
 
 // A recipe card, and, when it's open from the week, what to do with it there.
 export default function Recipe({ meal, row, rows, data, me, food, onEdit, onSwap, onRemove, onRow, onCopy, onClose }) {
-  const { busy, note, run } = useSave(), [sure, setSure] = useState(false), mine = meal.user_id === me, taste = data.tastes[meal.id] || {}, extras = row?.extras || []
+  const { busy, note, run } = useSave(), [sure, setSure] = useState(false), [playing, setPlaying] = useState(false), mine = meal.user_id === me, taste = data.tastes[meal.id] || {}, extras = row?.extras || []
   const later = row ? leftoversOf(row, rows) : [], cook = row?.kind === 'meal'
   const site = meal.source_url && (/tiktok\.com/.test(meal.source_url) ? 'Watch the TikTok' : 'Open the original')
+  const clip = tiktokId(meal.source_url)
   return (
     <Side title={row ? `${format(parseISO(row.day), 'EEEE')} ${row.slot}` : 'Recipe'} onClose={onClose}>
       <div className="fd-recipe">
-        <div className="fd-photo"><Pic meal={meal} size={64} />{site && <a href={meal.source_url} target="_blank" rel="noreferrer">{site}</a>}</div>
+        {playing ? <div className="fd-video"><iframe title={`TikTok: ${meal.name}`} src={`https://www.tiktok.com/player/v1/${clip}?description=0&music_info=0&rel=0`} allow="fullscreen; encrypted-media" allowFullScreen /><p><button type="button" className="wk-link" onClick={() => setPlaying(false)}>Close the video</button><a href={meal.source_url} target="_blank" rel="noreferrer">Open in TikTok</a></p></div>
+          : <div className="fd-photo"><Pic meal={meal} size={64} />{clip ? <button type="button" onClick={() => setPlaying(true)}>{site}</button> : site && <a href={meal.source_url} target="_blank" rel="noreferrer">{site}</a>}</div>}
         <div className="fd-title"><h2>{row?.kind === 'leftovers' ? 'Leftover ' : ''}{meal.name}</h2><button type="button" aria-pressed={!!taste.favourite} aria-label="Favourite" disabled={busy} onClick={() => run(() => food.taste(meal.id, { favourite: !taste.favourite }))}><Heart size={22} fill={taste.favourite ? 'currentColor' : 'none'} /></button></div>
         <p className="wk-quiet">{[(meal.meals || []).map((m, i) => (i ? m : cap(m))).join(', '), timeText(meal.minutes), meal.serves && `serves ${meal.serves}`, !mine && `${data.names[meal.user_id] || 'Your partner'}’s recipe`].filter(Boolean).join(' · ')}</p>
         {mine ? <Chips label="Effort" options={Object.entries(EFFORT).map(([n, name]) => [Number(n), name])} on={meal.effort} pick={effort => run(() => food.saveMeal({ effort }, meal.id))} /> : <Effort level={meal.effort} />}

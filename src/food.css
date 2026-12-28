@@ -78,7 +78,7 @@
 .fd-photo { position: relative; }
 .fd-photo .fd-pic { height: 220px; border-radius: 16px; }
 .fd-photo .fd-pic.none { background: var(--bg-2); color: var(--text-2); }
-.fd-photo a { position: absolute; right: 12px; bottom: 12px; padding: 8px 15px; border-radius: 99px; background: #2b1810; color: #faf3e6 !important; font-size: 15px; font-weight: 500; text-decoration: none !important; }
+.fd-photo :is(a, button) { position: absolute; right: 12px; bottom: 12px; padding: 8px 15px; border-radius: 99px; border: 0; background: #2b1810; color: #faf3e6 !important; font-size: 15px; font-weight: 500; text-decoration: none !important; }
 .fd-title { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; margin: 16px 0 4px; }
 .fd-title h2 { font-size: 27px !important; font-weight: 700; line-height: 1.12; letter-spacing: -.03em; }
 .fd-title button { padding: 5px; border: 0; background: none; color: var(--text); }
@@ -107,6 +107,16 @@
 .fd-found { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .fd-found button { padding: 0; border: 0; border-radius: 11px; overflow: hidden; background: none; aspect-ratio: 1; }
 .fd-found img { width: 100%; height: 100%; object-fit: cover; }
+.fd-found i { border-radius: 11px; background: var(--bg-2); aspect-ratio: 1; }
+.fd-find { display: grid; gap: 12px; }
+.fd-find > p:last-child { display: flex; gap: 10px; }
+.fd-pics { display: grid; gap: 16px; }
+.fd-pics h2 { font-size: 27px !important; font-weight: 700; line-height: 1.12; letter-spacing: -.03em; }
+.fd-pics .fd-found { grid-template-columns: 1fr 1fr; }
+.fd-pics input { width: 100%; min-height: 46px; padding: 10px 14px; font: 400 16.5px/1.4 var(--font-body); }
+.fd-pics footer { display: flex; align-items: center; gap: 20px; }
+.fd-video iframe { display: block; width: 100%; max-width: 325px; aspect-ratio: 9 / 16; margin: 0 auto; border: 0; border-radius: 16px; background: #000; }
+.fd-video p { display: flex; justify-content: center; align-items: center; gap: 20px; font-size: 15.5px !important; }
 .fd-nums { display: grid; grid-template-columns: 1fr 1fr 1.3fr; gap: 12px; }
 .fd-tell { padding: 12px 15px !important; border-radius: 12px; background: var(--bg-2); font-size: 15.5px !important; }
 
