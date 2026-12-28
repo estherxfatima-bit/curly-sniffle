@@ -41,7 +41,7 @@ export default function QuickCaptureFab({ isMobile }) {
   }
 
   return (
-    <div ref={ref} style={{ position: 'fixed', bottom: isMobile ? 76 : 28, left: 24, zIndex: 190 }}>
+    <div ref={ref} className="float-btn" style={{ position: 'fixed', bottom: isMobile ? 76 : 28, left: 24, zIndex: 190 }}>
       {open && (
         <div className="card scale-in" style={{ position: 'absolute', bottom: '100%', left: 0, width: 280, marginBottom: 12, boxShadow: 'var(--shadow-lg)' }}>
           <div className="flex items-center justify-between" style={{ marginBottom: 8 }}>

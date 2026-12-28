@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { SLOTS, cap, timeText } from '../../lib/food'
-import { Chips, Effort, Pic } from './bits'
+import { SLOTS, cap } from '../../lib/food'
+import { Chips, Effort, Pic, Facts } from './bits'
 
 export default function Recipes({ data, me, onOpen, onAdd, onPictures }) {
   const [meal, setMeal] = useState('all'), [effort, setEffort] = useState(0), [q, setQ] = useState(''), { meals, tastes } = data, bare = meals.filter(m => m.user_id === me && !m.image_url)
@@ -11,7 +11,7 @@ export default function Recipes({ data, me, onOpen, onAdd, onPictures }) {
     <>
       <div className="fd-filter"><Chips label="Meal" options={kinds} on={meal} pick={setMeal} /><Chips label="Effort" options={[[1, 'Easy'], [2, 'Medium'], [3, 'Big cook']]} on={effort} pick={n => setEffort(effort === n ? 0 : n)} /><input type="search" aria-label="Search recipes" placeholder="Search" value={q} onChange={e => setQ(e.target.value)} /></div>
       {bare.length > 0 && <p className="fd-fetch"><span>{bare.length} recipe{bare.length === 1 ? ' has' : 's have'} no picture.</span><button type="button" className="wk-link" onClick={() => onPictures(bare)}>{bare.length === 1 ? 'Pick one' : 'Pick them now'}</button></p>}
-      <div className="fd-library">{list.map(m => <button type="button" key={m.id} onClick={() => onOpen(m)}><Pic meal={m} size={42} /><b>{m.name}</b><small>{[timeText(m.minutes), m.serves > 1 && `serves ${m.serves}`, m.user_id !== me && data.names[m.user_id]].filter(Boolean).join(', ') || 'Card not finished'}</small><Effort level={m.effort} /></button>)}</div>
+      <div className="fd-library">{list.map(m => <button type="button" key={m.id} onClick={() => onOpen(m)}><Pic meal={m} size={42} /><b>{m.name}</b>{m.minutes || m.serves || m.ingredients?.length ? <Facts meal={m} more={[m.serves > 1 && `serves ${m.serves}`, m.user_id !== me && data.names[m.user_id]].filter(Boolean).join(', ')} /> : <small>Card not finished</small>}<Effort level={m.effort} /></button>)}</div>
       {!list.length && <p className="wk-empty">Nothing matches that.</p>}
     </>
   )

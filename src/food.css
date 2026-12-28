@@ -182,3 +182,49 @@
   .fd-filter input { max-width: none; flex-basis: 100%; }
 }
 .fd-fetch { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 16px; margin-bottom: 18px !important; font-size: 16px !important; }
+
+/* ── Building a week ── */
+.fd-build footer { position: sticky; bottom: calc(-40px - env(safe-area-inset-bottom)); z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin-top: 22px; padding: 14px 0 calc(18px + env(safe-area-inset-bottom)); background: var(--card-bg); }
+.fd-build > .fd-chips { margin: 16px 0 4px; }
+.fd-by { display: flex; align-items: center; gap: 12px; margin: 14px 0; font-size: 15px; color: var(--text-2); }
+.fd-by .fd-chips button { padding: 5px 12px; font-size: 14.5px; }
+.fd-pick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.fd-pick button { position: relative; display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 0 0 11px; border: 0; border-radius: 14px; overflow: hidden; background: var(--bg-2); text-align: left; color: var(--text); }
+.fd-pick button > :not(.fd-pic, i) { margin: 0 11px; }
+.fd-pick .fd-pic { height: 84px; margin-bottom: 5px; }
+.fd-pick b { font-size: 15px; font-weight: 600; line-height: 1.25; }
+.fd-pick .fd-effort { margin-top: auto !important; }
+.fd-pick button[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--text); }
+.fd-pick button > i { position: absolute; top: 9px; right: 9px; display: grid; place-items: center; width: 27px; height: 27px; border-radius: 50%; background: #2b1810; color: #faf3e6; }
+.fd-build form { display: flex; gap: 10px; margin-top: 16px; }
+.fd-when { padding: 14px 0; border-bottom: 1px solid var(--border); }
+.fd-when > p:first-child { display: flex; align-items: center; gap: 12px; margin-bottom: 11px !important; font-size: 17px !important; }
+.fd-when > p:first-child .fd-pic { flex: none; width: 38px; height: 38px; border-radius: 10px; }
+.fd-when > p:first-child b { flex: 1; font-weight: 600; }
+.fd-days.fd-chips button, .fd-days .fd-chips button { min-width: 50px; padding: 8px 10px; text-align: center; }
+div.fd-days:not(.fd-chips) { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.fd-opts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 20px; margin-top: 11px; }
+.fd-when > .wk-quiet { margin-top: 8px !important; }
+.fd-day { margin-top: 14px; padding: 13px 15px; border-radius: 14px; background: var(--bg-2); }
+.fd-day > b { display: block; margin-bottom: 9px; font-size: 15.5px; font-weight: 600; }
+.fd-day .fd-chips button:not([aria-pressed="true"]) { background: var(--card-bg); }
+.fd-switch { display: grid; gap: 10px; }
+.fd-switch .fd-chips button { padding: 6px 12px; font-size: 14.5px; }
+.wk-side .fd-switch input, .wk-side .fd-build form input { width: 100%; min-height: 44px; padding: 9px 13px; font: 400 16px/1.4 var(--font-body); }
+.fd-plus { display: block; }
+.fd-row > p.fd-also { justify-content: flex-start; }
+@media (max-width: 640px) { .fd-pick { grid-template-columns: 1fr 1fr; } }
+
+.wk .fd .fd-prep, .fd-prep { margin-bottom: 16px !important; padding: 18px 20px; border-radius: 18px; background: var(--card-bg); }
+.fd .fd-prep h2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; margin-bottom: 14px; font-size: 19px; font-weight: 600; letter-spacing: -.01em; }
+.fd-prep h2 small { font-weight: 400; letter-spacing: 0; color: var(--text-2); }
+.fd-prep > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px 24px; }
+.fd-prep p { display: flex; align-items: flex-start; gap: 12px; font-size: 15.5px !important; color: var(--text-2); }
+.fd-prep .fd-pic { flex: none; width: 42px; height: 42px; border-radius: 11px; }
+.fd-prep b { display: block; font-weight: 600; color: var(--text); }
+.fd-prep small { display: block; }
+.fd-cost { margin: -8px 0 22px !important; font-size: 16.5px !important; }
+.fd-cost small { display: block; margin-top: 3px; color: var(--text-2); }
+.fd-recipe .fd-by .fd-chips { margin: 0; }
+.wk-side .fd-build section > h3:first-child { margin-top: 24px !important; }
+@media (max-width: 768px) { .fd-build footer { bottom: calc(60px + env(safe-area-inset-bottom)); padding-bottom: 14px; box-shadow: 0 70px 0 var(--card-bg); } }

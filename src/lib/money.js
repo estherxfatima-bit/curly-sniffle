@@ -114,6 +114,14 @@ export function byCategory(mine, limits) {
 }
 
 export const byDay = (list, month, starts = 1, now = new Date()) => byDayIn(list, rangeOf(month, starts), now)
+// How a budget is going: over, nearly gone, going faster than the days are, or fine.
+export function budgetState({ spent, limit }, { isNow, today, days }) {
+  const used = spent / limit, gone = isNow ? today / days : 1
+  if (Math.round(spent) > Math.round(limit)) return { id: 'over', says: `${pounds(spent - limit)} over` }
+  const left = `${pounds(limit - spent)} left`
+  if (!isNow) return { id: 'fine', says: left }
+  return used >= .85 ? { id: 'near', says: left, note: 'Nearly gone' } : used >= .4 && used > gone + .2 ? { id: 'near', says: left, note: 'Going fast' } : { id: 'fine', says: left, note: spent ? 'On track' : '' }
+}
 export function byDayIn(list, { first, last }, now = new Date()) {
   const all = spending(list), weeks = []
   for (let d = first; d <= last; d = addDays(d, 1)) {
