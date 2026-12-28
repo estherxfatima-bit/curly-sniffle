@@ -44,7 +44,7 @@ function StartDay({ starts, onSave, onClose }) {
   return <Form fields={[{ key: 'starts', label: 'My budget starts again on', type: 'select', options: STARTS.map(s => s[1]), hint: 'Pick the day you get paid. Each person has their own.' }]} start={{ starts: STARTS.find(s => s[0] === starts)[1] }} onSave={row => onSave(STARTS.find(s => s[1] === row.starts)[0])} onClose={onClose} />
 }
 
-function Went({ cats, t, surplus, outside, setOutside, limits, monthLimits, budgets, month, week, money, now, starts, setStarts }) {
+function Went({ cats, t, amount, surplus, outside, setOutside, limits, monthLimits, budgets, month, week, money, now, starts, setStarts }) {
   const [open, setOpen] = useState(null), [every, setEvery] = useState(false), [editing, setEditing] = useState(false), [paid, setPaid] = useState(false)
   const mine = cats.filter(c => c.limit), rest = cats.filter(c => !c.limit), shown = cats.find(c => c.name === open), most = Math.max(1, ...rest.map(c => c.spent))
   if (editing) return <Limits monthly={monthLimits} outside={outside} setOutside={setOutside} budgets={budgets} month={month} week={week} add={money.add} change={money.change} onClose={() => setEditing(false)} />
@@ -56,7 +56,7 @@ function Went({ cats, t, surplus, outside, setOutside, limits, monthLimits, budg
           <Ring pct={Math.round((c.spent / c.limit) * 100)} size={84} /><span><em>{c.name}</em><b>{st.says}</b><small>{pounds(c.spent)} of {pounds(c.limit)}{st.note && `. ${st.note}`}</small></span>
         </button>) })}</div>}
       {shown && mine.includes(shown) && <div className="mo-in"><h3>{shown.name}</h3>{shown.items.length ? <Items dates items={shown.items} all={money.data.variable_expenses} money={money} /> : <p className="wk-quiet">Nothing here yet.</p>}</div>}
-      {rest.length > 0 && <>{mine.length > 0 && <h3 className="mo-nob">No budget set</h3>}{(every ? rest : rest.slice(0, 5)).map(c => (
+      {rest.length > 0 && <>{mine.length > 0 && <><h3 className="mo-nob mo-nob-sum">No budget set<b>{pounds(rest.reduce((n, c) => n + c.spent, 0))}</b></h3>{amount > 0 && <p className="wk-quiet">{now ? 'Already taken off' : 'Counted in'} your {pounds(amount)} for the {week ? 'week' : 'month'}.</p>}</>}{(every ? rest : rest.slice(0, 5)).map(c => (
         <div className="mo-cat" key={c.name}>
           <button type="button" aria-expanded={open === c.name} onClick={() => setOpen(open === c.name ? null : c.name)}><span>{c.name}</span><b>{pounds(c.spent)}</b></button>
           {!mine.length && <Bar pct={(c.spent / most) * 100} colour="var(--text-3)" label="No budget set" />}
@@ -133,7 +133,7 @@ export default function Month({ data, pots, surplus, outside, setOutside, month,
       <div className="mo-split">
         <section>
           <div className="mo-switch" role="group" aria-label="Show spending"><button aria-pressed={view === 'went'} onClick={() => setView('went')}>Where it went</button>{!week && <button aria-pressed={view === 'weeks'} onClick={() => setView('weeks')}>Week by week</button>}<button aria-pressed={view === 'days'} onClick={() => setView('days')}>Day by day</button></div>
-          {view === 'weeks' && !week ? <Weeks key={range.from} list={data.variable_expenses} range={range} limits={monthLimits} amount={amount} money={money} /> : view !== 'days' ? <Went key={range.from} t={t} surplus={surplus} outside={outside} setOutside={setOutside} cats={cats} limits={limits} monthLimits={monthLimits} budgets={data.budgets} month={month} week={week} money={money} now={t.isNow} starts={starts} setStarts={setStarts} /> : <Days key={range.from} list={data.variable_expenses} range={range} week={week} allowed={t.allowed} money={money} now={t.isNow} />}
+          {view === 'weeks' && !week ? <Weeks key={range.from} list={data.variable_expenses} range={range} limits={monthLimits} amount={amount} money={money} /> : view !== 'days' ? <Went key={range.from} t={t} amount={week ? toWeek(amount) : amount} surplus={surplus} outside={outside} setOutside={setOutside} cats={cats} limits={limits} monthLimits={monthLimits} budgets={data.budgets} month={month} week={week} money={money} now={t.isNow} starts={starts} setStarts={setStarts} /> : <Days key={range.from} list={data.variable_expenses} range={range} week={week} allowed={t.allowed} money={money} now={t.isNow} />}
         </section>
         <div>
           {tip && (!week || t.isNow) && <section className="mo-tip"><h2>{tip.name} is pushing it up</h2><p>{tip.times} times this month, about {pounds(tip.each)} each{tip.days ? `, mostly ${tip.days}` : ''}. {tip.over ? `That’s ${pounds(tip.over)} over your budget.` : tip.more >= 10 ? `That’s ${pounds(tip.more)} more than usual by now.` : ''}</p>
