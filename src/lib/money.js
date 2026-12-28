@@ -127,11 +127,13 @@ export function weeksOf(list, r, now = new Date()) {
 export const isOutside = (v, outside = []) => outside.length > 0 && (!!v.is_one_off || outside.includes(catOf(v)))
 export const withoutOutside = (limits, outside = []) => ({ ...limits, cats: Object.fromEntries(Object.entries(limits.cats).map(([c, n]) => [c, outside.includes(c) ? 0 : n])) })
 // How a budget is going: over, nearly gone, going faster than the days are, or fine.
-export function budgetState({ spent, limit }, { isNow, today, days }) {
+// A budget can't have more left than there is altogether, whatever it was spent on.
+export function budgetState({ spent, limit }, { isNow, today, days, left: overall }) {
   const used = spent / limit, gone = isNow ? today / days : 1
   if (Math.round(spent) > Math.round(limit)) return { id: 'over', says: `${pounds(spent - limit)} over` }
   const left = `${pounds(limit - spent)} left`
   if (!isNow) return { id: 'fine', says: left }
+  if (overall != null && Math.round(overall) < Math.round(limit - spent)) return overall >= .5 ? { id: 'near', says: `${pounds(overall)} left`, note: 'That’s all you have left overall' } : { id: 'near', says: 'Nothing left', note: 'Other spending used it' }
   return used >= .85 ? { id: 'near', says: left, note: 'Nearly gone' } : used >= .4 && used > gone + .2 ? { id: 'near', says: left, note: 'Going fast' } : { id: 'fine', says: left, note: spent ? 'On track' : '' }
 }
 export function byDayIn(list, { first, last }, now = new Date()) {
