@@ -229,3 +229,8 @@ button.mo-row:hover b, .mo-cat > button:hover span, .mo-debt > button:hover span
 .mo-wk .mo-in h3 { display: flex; justify-content: space-between; }
 @media (max-width: 640px) { .wk .mo-switch { flex-wrap: wrap; gap: 4px 18px; } .wk .mo-switch button { font-size: 19px; } }
 .mo-wk + .wk-quiet { margin-top: 16px !important; }
+
+.mo-out { display: flex; flex-wrap: wrap; gap: 7px; margin: 10px 0 22px; }
+.wk .mo-out button { padding: 7px 14px; border: 0; border-radius: 99px; background: var(--bg-2); font-size: 15px; font-weight: 500; color: var(--text); }
+.wk .mo-out button[aria-pressed="true"] { background: var(--text); color: var(--bg); }
+.wk .mo-spare { width: 100%; margin-top: 10px; }

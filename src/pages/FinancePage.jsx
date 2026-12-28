@@ -8,7 +8,7 @@ import { useAuth } from '../hooks/useAuth'
 import { useMoney } from '../hooks/useMoney'
 import { useStored } from '../hooks/useStored'
 import { toMonthly } from '../lib/financeUtils'
-import { allowance as work, byCategory, comingUp, debtMinimum, exact, history, interestThisMonth, limitsFor, monthOf, monthTotals, openDebts, payOff, pounds, rangeOf, toWeek, totals, weekLimits, weekOf, when } from '../lib/money'
+import { allowance as work, byCategory, comingUp, debtMinimum, exact, history, interestThisMonth, limitsFor, monthOf, monthTotals, openDebts, payOff, pounds, rangeOf, toWeek, totals, weekLimits, weekOf, when, isOutside, withoutOutside, monthPlan, spending } from '../lib/money'
 import ImportTransactions from '../components/finance/ImportTransactions'
 import ImportsHistory from '../components/finance/ImportsHistory'
 import AddLine from '../components/money/AddLine'
@@ -35,14 +35,19 @@ export default function FinancePage() {
 
   // Settings are only ever added to what was there, and never saved if they failed to load.
   const keep = async patch => { if (kept.failed) throw new Error('Your settings didn’t load. Refresh the page and try again.'); await kept.save([{ ...mine, ...patch }]) }
-  const now = new Date(), isNow = month === thisMonth, limits = limitsFor(data.budgets, month), debts = openDebts(data.debts)
+  const now = new Date(), isNow = month === thisMonth, outside = mine.outside || [], limits = withoutOutside(limitsFor(data.budgets, month), outside), inside = data.variable_expenses.filter(v => !isOutside(v, outside)), everyday = { ...data, variable_expenses: inside }, debts = openDebts(data.debts)
   const monthly = Number(mine.monthly) > 0 ? Number(mine.monthly) : Math.max(debtMinimum(data.debts), sum(debts, d => d.target_monthly_payment)), order = mine.order || 'interest'
   const allowance = work({ limits, income: data.income_sources, bills: data.fixed_expenses, debts: data.debts, savings: data.savings_allocations, taxRate: data.taxRate, monthly })
-  const t = monthTotals(data.variable_expenses, month, allowance.amount, starts), coming = comingUp({ bills: data.fixed_expenses, debts: data.debts, owed: data.money_owed })
-  const w = week ? totals(data.variable_expenses, range, toWeek(allowance.amount)) : null, first = parseISO(`${month}-01`), span = rangeOf(month, starts), here = rangeOf(thisMonth, starts), owe = sum(debts, d => d.current_balance), saved = sum(data.savings_accounts, a => a.current_balance), invested = sum(data.investments, i => i.current_value)
+  const t = monthTotals(inside, month, allowance.amount, starts), coming = comingUp({ bills: data.fixed_expenses, debts: data.debts, owed: data.money_owed })
+  const w = week ? totals(inside, range, toWeek(allowance.amount)) : null, first = parseISO(`${month}-01`), span = rangeOf(month, starts), here = rangeOf(thisMonth, starts), owe = sum(debts, d => d.current_balance), saved = sum(data.savings_accounts, a => a.current_balance), invested = sum(data.investments, i => i.current_value)
   const stale = mine.checked !== thisMonth && [...debts, ...data.savings_accounts, ...data.investments].some(x => (x.updated_at || x.created_at || '').slice(0, 10) < here.from)
 
   const view = week ? w : t, over = view.isNow ? byCategory(view.mine, week ? weekLimits(limits) : limits).filter(c => Math.round(c.over) > 0) : []
+
+  // What's left once everything planned is taken off, and what the things outside the budget have used of it.
+  const others = spending(data.variable_expenses).filter(v => isOutside(v, outside) && v.date >= span.from && v.date <= span.to)
+  const plan = monthPlan({ income: data.income_sources, bills: data.fixed_expenses, debts: data.debts, savings: data.savings_allocations, taxRate: data.taxRate, monthly, spend: limits.total || (allowance.from === 'limits' ? allowance.amount : 0) })
+  const surplus = outside.length ? { items: others, spent: sum(others, v => v.amount), rest: plan.comes > 0 ? plan.rest : null } : null
 
   let head
   if (week && (tab === 'month' || tab === 'overview')) {
@@ -89,8 +94,8 @@ export default function FinancePage() {
 
       {(tab === 'overview' || tab === 'month') && over.length > 0 && <p className="mo-over" role="status"><b>{over.map(c => `${c.name} is ${pounds(c.over)} over`).join(', ')}</b> {week ? 'this week' : 'this month'}.</p>}
       {(tab === 'overview' || (tab === 'month' && (week ? w.isNow : isNow))) && <AddLine data={data} add={money.add} remove={money.remove} onUpload={() => setSide('upload')} onWait={row => money.add('money_waits', row)} />}
-      {tab === 'overview' && <Overview data={data} week={week ? w : null} month={thisMonth} starts={starts} limits={limits} allowance={allowance} monthly={monthly} order={order} coming={coming} go={go} />}
-      {tab === 'month' && <Month data={data} month={month} week={week} range={week ? range : span} t={week ? w : t} amount={allowance.amount} starts={starts} setStarts={async n => { await keep({ starts: n }); setMonth(null) }} limits={week ? weekLimits(limits) : limits} monthLimits={limits} monthly={monthly} order={order} coming={coming} money={money} go={go} openWaits={!!params.get('wait')} />}
+      {tab === 'overview' && <Overview data={everyday} outside={surplus} week={week ? w : null} month={thisMonth} starts={starts} limits={limits} allowance={allowance} monthly={monthly} order={order} coming={coming} go={go} />}
+      {tab === 'month' && <Month data={everyday} surplus={surplus} outside={outside} setOutside={list => keep({ outside: list })} month={month} week={week} range={week ? range : span} t={week ? w : t} amount={allowance.amount} starts={starts} setStarts={async n => { await keep({ starts: n }); setMonth(null) }} limits={week ? weekLimits(limits) : limits} monthLimits={limits} monthly={monthly} order={order} coming={coming} money={money} go={go} openWaits={!!params.get('wait')} />}
       {tab === 'bills' && <Bills data={data} coming={coming} money={money} />}
       {tab === 'debts' && <Debts data={data} money={money} monthly={monthly} order={order} setPlan={keep} wanted={params.get('open')} />}
       {tab === 'savings' && <Savings data={data} money={money} wanted={params.get('open')} />}

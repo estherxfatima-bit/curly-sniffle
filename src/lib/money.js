@@ -120,6 +120,11 @@ export function weeksOf(list, r, now = new Date()) {
   for (let d = weekOf(r.first).first; d <= r.last; d = addDays(d, 7)) { const w = weekOf(d); if (w.from <= day(now)) out.push({ ...w, ...totals(list, w, null, now) }) }
   return out.reverse()
 }
+// Some things, like a haircut, aren't part of the everyday budget. They come out
+// of what's left over each month. outside is the categories someone keeps that way;
+// once they've chosen any, their one-offs count that way too.
+export const isOutside = (v, outside = []) => outside.length > 0 && (!!v.is_one_off || outside.includes(catOf(v)))
+export const withoutOutside = (limits, outside = []) => ({ ...limits, cats: Object.fromEntries(Object.entries(limits.cats).map(([c, n]) => [c, outside.includes(c) ? 0 : n])) })
 // How a budget is going: over, nearly gone, going faster than the days are, or fine.
 export function budgetState({ spent, limit }, { isNow, today, days }) {
   const used = spent / limit, gone = isNow ? today / days : 1
