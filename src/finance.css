@@ -222,3 +222,10 @@ button.mo-row:hover b, .mo-cat > button:hover span, .mo-debt > button:hover span
 .wk .mo-nob { margin: 22px 0 0 !important; font-size: 16px; font-weight: 600; }
 .mo-over { margin-bottom: 18px !important; padding: 13px 18px; border: 2px solid var(--danger); border-radius: 14px; font-size: 16.5px !important; }
 .mo-over b { color: var(--danger); }
+
+.mo-in > .mo-by { display: inline-flex !important; margin: 10px 0 8px; background: var(--bg-2); }
+.mo-in > .mo-by + .wk-quiet { margin-bottom: 14px !important; }
+.mo-wk .mo-in section { margin: 0 0 16px !important; }
+.mo-wk .mo-in h3 { display: flex; justify-content: space-between; }
+@media (max-width: 640px) { .wk .mo-switch { flex-wrap: wrap; gap: 4px 18px; } .wk .mo-switch button { font-size: 19px; } }
+.mo-wk + .wk-quiet { margin-top: 16px !important; }

@@ -114,6 +114,12 @@ export function byCategory(mine, limits) {
 }
 
 export const byDay = (list, month, starts = 1, now = new Date()) => byDayIn(list, rangeOf(month, starts), now)
+// Every Monday to Sunday that touches a month, with what went in each.
+export function weeksOf(list, r, now = new Date()) {
+  const out = []
+  for (let d = weekOf(r.first).first; d <= r.last; d = addDays(d, 7)) { const w = weekOf(d); if (w.from <= day(now)) out.push({ ...w, ...totals(list, w, null, now) }) }
+  return out.reverse()
+}
 // How a budget is going: over, nearly gone, going faster than the days are, or fine.
 export function budgetState({ spent, limit }, { isNow, today, days }) {
   const used = spent / limit, gone = isNow ? today / days : 1

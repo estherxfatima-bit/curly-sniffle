@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { addDays, addMonths, format, parseISO } from 'date-fns'
 import { VARIABLE_CATS } from '../../lib/financeUtils'
-import { budgetState, byCategory, byDayIn, catOf, exact, fromWeek, insight, openDebts, payOff, pounds, rangeOf, startName, weekOf, when } from '../../lib/money'
+import { budgetState, byCategory, byDayIn, catOf, exact, fromWeek, insight, openDebts, payOff, pounds, rangeOf, startName, toWeek, weekLimits, weekOf, weeksOf, when } from '../../lib/money'
 import { useSave } from '../../hooks/useSave'
 import Ring from '../ui/Ring'
 import { Bar, Form } from './bits'
@@ -18,21 +18,29 @@ export function Items({ items, change, remove, dates }) {
     : <button type="button" className="mo-item" key={v.id} onClick={() => setOpen(v.id)}><span>{v.name}{dates && <small>{format(parseISO(v.date), 'EEE d MMM')}</small>}</span><b>{exact(v.amount)}</b></button>)
 }
 
-function Limits({ limits, spent, budgets, month, week, add, change, onClose }) {
-  const [every, setEvery] = useState(true)
-  const fields = [{ key: 'total', label: week ? 'Everything together, each week' : 'Everything together', type: 'money' }, ...VARIABLE_CATS.map(c => ({ key: c, label: c, type: 'money', hint: spent[c] ? `${pounds(spent[c])} so far` : '' }))]
-  const start = { total: limits.total || '', ...Object.fromEntries(VARIABLE_CATS.map(c => [c, limits.cats[c] || ''])) }
+// Kept as monthly amounts, but you can type them for a week or a month.
+function Limits({ monthly, budgets, month, week, add, change, onClose }) {
+  const [by, setBy] = useState(week ? 'week' : 'month'), [every, setEvery] = useState(true), show = n => (n ? String(by === 'week' ? toWeek(n) : n) : '')
+  const fields = [{ key: 'total', label: 'Everything together', type: 'money' }, ...VARIABLE_CATS.map(c => ({ key: c, label: c, type: 'money' }))]
+  const start = { total: show(monthly.total), ...Object.fromEntries(VARIABLE_CATS.map(c => [c, show(monthly.cats[c])])) }
   const save = async row => {
     for (const key of Object.keys(row)) {
-      if (week && Number(row[key] || 0) === Number(start[key] || 0)) continue // left alone, so its monthly amount stays exact
-      const category = key === 'total' ? null : key, amount = week ? fromWeek(row[key] || 0) : row[key] || 0
+      if (Number(row[key] || 0) === Number(start[key] || 0)) continue // left alone, so it stays exact
+      const category = key === 'total' ? null : key, amount = by === 'week' ? fromWeek(row[key] || 0) : row[key] || 0
       for (const month_year of every ? [month, 'default'] : [month]) {
         const had = budgets.find(b => b.month_year === month_year && b.category === category)
-        if (had ? Number(had.amount) !== amount : amount > 0 || (month_year === month && Number(start[key]) > 0)) await (had ? change('budgets', had.id, { amount }) : add('budgets', { category, amount, month_year }))
+        if (had ? Number(had.amount) !== amount : true) await (had ? change('budgets', had.id, { amount }) : add('budgets', { category, amount, month_year }))
       }
     }
   }
-  return <Form fields={fields} start={start} say="Save budgets" onSave={save} onClose={onClose}>{week ? <p className="wk-quiet">Amounts for one week. They carry on every week until you change them.</p> : <label className="mo-check"><input type="checkbox" checked={every} onChange={e => setEvery(e.target.checked)} />Use these for the months after this too</label>}</Form>
+  return (
+    <div className="mo-in">
+      <h3>These budgets are for</h3>
+      <div className="mo-by" role="group" aria-label="Budgets are for">{[['week', 'A week'], ['month', 'A month']].map(([id, name]) => <button key={id} type="button" aria-pressed={by === id} onClick={() => setBy(id)}>{name}</button>)}</div>
+      <p className="wk-quiet">{by === 'week' ? 'Set £30 a week and Month shows £130, because some months have more than four weeks.' : 'Set £130 a month and Week shows £30.'}</p>
+      <Form key={by} fields={fields} start={start} say="Save budgets" onSave={save} onClose={onClose}><label className="mo-check"><input type="checkbox" checked={every} onChange={e => setEvery(e.target.checked)} />Use these for the months after this too</label></Form>
+    </div>
+  )
 }
 
 // Which day your money starts again.
@@ -42,10 +50,10 @@ function StartDay({ starts, onSave, onClose }) {
   return <Form fields={[{ key: 'starts', label: 'My budget starts again on', type: 'select', options: STARTS.map(s => s[1]), hint: 'Pick the day you get paid. Each person has their own.' }]} start={{ starts: STARTS.find(s => s[0] === starts)[1] }} onSave={row => onSave(STARTS.find(s => s[1] === row.starts)[0])} onClose={onClose} />
 }
 
-function Went({ cats, t, limits, budgets, month, week, money, now, starts, setStarts }) {
+function Went({ cats, t, limits, monthLimits, budgets, month, week, money, now, starts, setStarts }) {
   const [open, setOpen] = useState(null), [every, setEvery] = useState(false), [editing, setEditing] = useState(false), [paid, setPaid] = useState(false)
   const mine = cats.filter(c => c.limit), rest = cats.filter(c => !c.limit), shown = cats.find(c => c.name === open), most = Math.max(1, ...rest.map(c => c.spent))
-  if (editing) return <Limits limits={limits} spent={Object.fromEntries(cats.map(c => [c.name, c.spent]))} budgets={budgets} month={month} week={week} add={money.add} change={money.change} onClose={() => setEditing(false)} />
+  if (editing) return <Limits monthly={monthLimits} budgets={budgets} month={month} week={week} add={money.add} change={money.change} onClose={() => setEditing(false)} />
   return (
     <>
       {!cats.length && <p className="wk-quiet">Nothing logged {now ? (week ? 'this week yet' : 'yet') : week ? 'that week' : 'that month'}.</p>}
@@ -62,6 +70,22 @@ function Went({ cats, t, limits, budgets, month, week, money, now, starts, setSt
         </div>))}</>}
       <p className="mo-links">{rest.length > 5 && <button className="wk-link" onClick={() => setEvery(!every)}>{every ? 'Show fewer' : `See all ${rest.length}`}</button>}<button className="wk-link" onClick={() => setEditing(true)}>{limits.total || mine.length ? 'Change budgets' : 'Set budgets'}</button>{!week && !paid && <button className="wk-link" onClick={() => setPaid(true)}>Budget starts on {startName(starts)}</button>}</p>
       {paid && <StartDay starts={starts} onSave={setStarts} onClose={() => setPaid(false)} />}
+    </>
+  )
+}
+
+// The month as its weeks, each against a week's budget.
+function Weeks({ list, range, limits, amount, money }) {
+  const [on, setOn] = useState(null), weeks = weeksOf(list, range), per = toWeek(amount), lim = weekLimits(limits), most = Math.max(1, ...weeks.map(w => w.spent))
+  return (
+    <>
+      {weeks.map(w => { const over = per > 0 && Math.round(w.spent) > per, open = on === w.from, cats = byCategory(w.mine, lim).filter(c => c.spent); return (
+        <div className="mo-cat mo-wk" key={w.from}>
+          <button type="button" aria-expanded={open} onClick={() => setOn(open ? null : w.from)}><span>{w.isNow ? 'This week' : `${format(w.first, 'd MMM')} to ${format(w.last, 'd MMM')}`}</span><b className={over ? 'mo-danger' : ''}>{per > 0 ? `${pounds(w.spent)} of ${pounds(per)}${over ? `, ${pounds(w.spent - per)} over` : ''}` : pounds(w.spent)}</b></button>
+          <Bar pct={(w.spent / (per > 0 ? per : most)) * 100} colour={over ? 'var(--danger)' : 'var(--mo-fill)'} label={per > 0 ? `${Math.round((w.spent / per) * 100)}% of a week’s budget` : pounds(w.spent)} />
+          {open && <div className="mo-in">{cats.length ? cats.map(c => <section key={c.name}><h3>{c.name}<b className={c.over ? 'mo-danger' : ''}>{c.limit ? `${pounds(c.spent)} of ${pounds(c.limit)}` : pounds(c.spent)}</b></h3><Items dates items={c.items} change={money.change} remove={money.remove} /></section>) : <p className="wk-quiet">Nothing logged.</p>}</div>}
+        </div>) })}
+      <p className="wk-quiet">Weeks run Monday to Sunday, so the first and last can include days from the month next door.</p>
     </>
   )
 }
@@ -97,7 +121,7 @@ function Waits({ waits, money }) {
   )
 }
 
-export default function Month({ data, month, week, range, t, starts, setStarts, limits, monthLimits, monthly, order, coming, money, go, openWaits }) {
+export default function Month({ data, month, week, range, t, amount, starts, setStarts, limits, monthLimits, monthly, order, coming, money, go, openWaits }) {
   const [view, setView] = useState('went'), [more, setMore] = useState(openWaits ? 'wait' : null)
   const cats = byCategory(t.mine, limits), waits = data.money_waits
   const tip = insight(data.variable_expenses, month, monthLimits, starts), debts = openDebts(data.debts)
@@ -110,8 +134,8 @@ export default function Month({ data, month, week, range, t, starts, setStarts, 
     <>
       <div className="mo-split">
         <section>
-          <div className="mo-switch" role="group" aria-label="Show spending"><button aria-pressed={view === 'went'} onClick={() => setView('went')}>Where it went</button><button aria-pressed={view === 'days'} onClick={() => setView('days')}>Day by day</button></div>
-          {view === 'went' ? <Went key={range.from} t={t} cats={cats} limits={limits} budgets={data.budgets} month={month} week={week} money={money} now={t.isNow} starts={starts} setStarts={setStarts} /> : <Days key={range.from} list={data.variable_expenses} range={range} week={week} allowed={t.allowed} money={money} now={t.isNow} />}
+          <div className="mo-switch" role="group" aria-label="Show spending"><button aria-pressed={view === 'went'} onClick={() => setView('went')}>Where it went</button>{!week && <button aria-pressed={view === 'weeks'} onClick={() => setView('weeks')}>Week by week</button>}<button aria-pressed={view === 'days'} onClick={() => setView('days')}>Day by day</button></div>
+          {view === 'weeks' && !week ? <Weeks key={range.from} list={data.variable_expenses} range={range} limits={monthLimits} amount={amount} money={money} /> : view !== 'days' ? <Went key={range.from} t={t} cats={cats} limits={limits} monthLimits={monthLimits} budgets={data.budgets} month={month} week={week} money={money} now={t.isNow} starts={starts} setStarts={setStarts} /> : <Days key={range.from} list={data.variable_expenses} range={range} week={week} allowed={t.allowed} money={money} now={t.isNow} />}
         </section>
         <div>
           {tip && (!week || t.isNow) && <section className="mo-tip"><h2>{tip.name} is pushing it up</h2><p>{tip.times} times this month, about {pounds(tip.each)} each{tip.days ? `, mostly ${tip.days}` : ''}. {tip.over ? `That’s ${pounds(tip.over)} over your budget.` : tip.more >= 10 ? `That’s ${pounds(tip.more)} more than usual by now.` : ''}</p>
