@@ -4,8 +4,11 @@
 // Keeps CLAUDE_API_KEY server-only; the frontend never talks to api.anthropic.com directly.
 // GET                                                  — { configured: boolean }
 // POST { model, max_tokens, system, messages }          — forwarded as-is to Anthropic
+// POST { read_link }                                   — a recipe page's words and picture
+// POST { find_pictures }                               — a few free pictures
 // Header: Authorization: Bearer <supabase access token>
 import { createClient } from '@supabase/supabase-js'
+import { findPictures, readLink } from './_lib/readLink.js'
 
 const supabase = createClient(
   process.env.VITE_SUPABASE_URL,
@@ -27,6 +30,10 @@ export default async function handler(req, res) {
   if (req.method === 'GET') {
     return res.status(200).json({ configured: !!process.env.CLAUDE_API_KEY })
   }
+
+  // Recipe links are opened here too, because this plan only allows so many functions.
+  if (req.body?.read_link) return res.status(200).json(await readLink(String(req.body.read_link).slice(0, 2000)))
+  if (req.body?.find_pictures) return res.status(200).json({ pictures: await findPictures(String(req.body.find_pictures).slice(0, 80)) })
 
   if (!process.env.CLAUDE_API_KEY) {
     return res.status(500).json({ error: 'CLAUDE_API_KEY is not configured on the server' })

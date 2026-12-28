@@ -15,6 +15,7 @@ import PartnersPage from './pages/PartnersPage'
 import AILogPage from './pages/AILogPage'
 import FinancePage from './pages/FinancePage'
 import WellnessPage from './pages/WellnessPage'
+import FoodPage from './pages/FoodPage'
 import SettingsPage from './pages/SettingsPage'
 import BooksPage from './pages/BooksPage'
 import BucketListPage from './pages/BucketListPage'
@@ -63,6 +64,7 @@ function AppRoutes() {
             <Route path="/ai-log"   element={<AILogPage />} />
             <Route path="/finance"  element={<FinancePage />} />
             <Route path="/wellness" element={<WellnessPage />} />
+            <Route path="/food" element={<FoodPage />} />
             <Route path="/books" element={<BooksPage />} />
             <Route path="/learning" element={<LearningPage />} />
             <Route path="/reflections" element={<ReflectionsPage />} />
