@@ -4,11 +4,12 @@ import { ENERGY, candidates, leftoversFor, planDish, spread } from '../../lib/fo
 import { useSave } from '../../hooks/useSave'
 import { Side } from '../money/bits'
 import { Chips, Effort, Facts, Pic, Switch } from './bits'
+import Look from './Look'
 
 // Picking one meal: three that suit, three more, anything by name, or nothing at all.
 export default function Choose({ spot, rows, days, data, counts, people, today, cooks, nextMonday, taste, onPick, onRemove, onRow, onClose }) {
   const { day, slot, row } = spot, { meals, tastes } = data, { busy, note, run } = useSave()
-  const [energy, setEnergy] = useState('normal'), [on, setOn] = useState([spot.day]), [seen, setSeen] = useState(0), [text, setText] = useState(''), [useRest, setUseRest] = useState(true)
+  const [energy, setEnergy] = useState('normal'), [on, setOn] = useState([spot.day]), [seen, setSeen] = useState(0), [text, setText] = useState(''), [useRest, setUseRest] = useState(true), [look, setLook] = useState(null)
   // The order is shuffled once for each energy, so it doesn't jump about while you look.
   const [mix] = useState(() => Object.fromEntries(meals.map(m => [m.id, Math.random()])))
   const { list, stretched } = useMemo(() => {
@@ -30,9 +31,10 @@ export default function Choose({ spot, rows, days, data, counts, people, today, 
   const card = m => (
     <article key={m.id} className="fd-choice">
       <button type="button" disabled={busy} onClick={() => choose(m)}><Pic meal={m} size={34} /><b>{m.name}</b><Facts meal={m} more={m.serves > 1 ? `makes ${m.serves}` : ''} /><Effort level={m.effort} /></button>
-      <p><button type="button" className="wk-link" disabled={busy} onClick={() => run(() => taste(m.id, { skip_until: nextMonday }))}>Not this week</button><button type="button" className="wk-link" disabled={busy} onClick={() => run(() => taste(m.id, { never: true }))}>Don’t suggest again</button></p>
+      <p><button type="button" className="wk-link" onClick={() => setLook(m)}>{m.source_url ? 'Watch or read it' : 'See the recipe'}</button><button type="button" className="wk-link" disabled={busy} onClick={() => run(() => taste(m.id, { skip_until: nextMonday }))}>Not this week</button><button type="button" className="wk-link" disabled={busy} onClick={() => run(() => taste(m.id, { never: true }))}>Don’t suggest again</button></p>
     </article>
   )
+  if (look) return <Side title={look.name} onClose={onClose}><Look meal={look} onBack={() => setLook(null)}>{note}<button type="button" className="btn btn-career" disabled={busy} onClick={() => choose(look)}>Have this</button></Look></Side>
   return (
     <Side title={`${format(parseISO(day), 'EEEE')} ${slot}`} onClose={onClose}>
       <div className="fd-choose">

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Beef, CookingPot, Drumstick, EggFried, Fish, Salad, Sandwich, Soup } from 'lucide-react'
 import { EFFORT, SWITCHES, timeText } from '../../lib/food'
 import { COST, costOf } from '../../lib/foodCost'
+import { energyText } from '../../lib/foodMatch'
 
 // What stands in when a recipe has no picture yet.
 const LOOKS = [[/muffin|bagel|wrap|sandwich|toast|bread|burger/i, Sandwich, '#e9b98f'], [/soup|hotpot|broth|noodle|ramen/i, Soup, '#ecd595'], [/salmon|fish|cod|tuna|mackerel|prawn|shrimp|sardine/i, Fish, '#f0b79c'], [/egg|omelette/i, EggFried, '#efd79a'], [/salad|tofu|bean|veg|couscous|halloumi/i, Salad, '#c9d3a4'], [/chicken|turkey|wings/i, Drumstick, '#e0a084'], [/beef|steak|mince|lamb|taco|potato/i, Beef, '#dba66b'], [/chia|oat|yog|berry|pancake|banana/i, CookingPot, '#e3b9c4']]
@@ -25,6 +26,9 @@ export function Switch({ slot, meal, extras, busy, onChange }) {
 }
 
 // "20 min, ££"
-export const Facts = ({ meal, more }) => { const c = costOf(meal); return <small>{[timeText(meal.minutes), more].filter(Boolean).join(', ')}{c && <span aria-label={`Cost ${c} of 3`}>{timeText(meal.minutes) || more ? ', ' : ''}{COST[c]}</span>}</small> }
+export const Facts = ({ meal, more }) => { const c = costOf(meal), energy = energyText(meal); return <>{energy && <small className="fd-kcal">{energy}</small>}<small>{[timeText(meal.minutes), more].filter(Boolean).join(', ')}{c && <span aria-label={`Cost ${c} of 3`}>{timeText(meal.minutes) || more ? ', ' : ''}{COST[c]}</span>}</small></> }
+// The figures for one portion, when there are any.
+const FIGURES = [['kcal', 'kcal', ''], ['protein', 'protein', 'g'], ['carbs', 'carbs', 'g'], ['fat', 'fat', 'g'], ['fibre', 'fibre', 'g']]
+export const Nutrition = ({ meal }) => { const n = meal.nutrition || {}, on = FIGURES.filter(([k]) => n[k] != null); return on.length > 0 && <div className="fd-figures"><p>{on.map(([k, name, g]) => <span key={k}><b>{n[k]}{g}</b>{name}</span>)}</p><small>For one portion, from whoever made the recipe.</small></div> }
 // The week's shop, roughly, against what you'd like to spend.
 export const Rough = ({ cost, budget }) => { const r = Math.round(cost); return <>Roughly £{r} of shopping{budget ? (r > budget ? <b className="mo-danger">, about £{r - budget} over your £{budget}</b> : `, within your £${budget}`) : ''}</> }

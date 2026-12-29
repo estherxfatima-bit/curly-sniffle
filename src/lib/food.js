@@ -1,5 +1,6 @@
 // The thinking behind Food. Nothing here talks to the database, so every
 // suggestion and amount can be checked on its own.
+import { alwaysIn, stapleOf } from './foodMatch.js'
 import { addDays, differenceInCalendarDays, format, parseISO } from 'date-fns'
 
 export const SLOTS = ['breakfast', 'lunch', 'dinner', 'snack']
@@ -48,7 +49,7 @@ const AISLES = [
   ['Fridge', /\b(eggs?|egg whites?|milk|butter|yog\w*|cheese|cheddar|mozzarella|feta|halloumi|parmesan|cream|tofu|kefir|hummus|tzatziki)\b/],
   ['Frozen', /\bfrozen\b/],
 ]
-const FIRST = [['Tins and cupboard', /\b(tinned|tins? of|(chicken|beef|vegetable|veg|fish|bone) (stock|broth)|fish sauce|oyster sauce|coconut milk|butter beans|peanut butter|egg noodles|olive oil|soy sauce|tomato (sauce|paste|puree)|chipotle peppers?)\b/], ['Herbs and spices', /\b(black pepper|white pepper|lemon pepper|salt|bouillon|\w+ seasoning)\b/], ['Fridge', /\b(soy milk|oat milk|almond milk)\b/], ['Fruit and veg', /\b(pomegranate seeds|green beans|spring onions?|bean sprouts|sweetcorn|bell pepper|red pepper|green pepper|chilli pepper)\b/]]
+const FIRST = [['Tins and cupboard', /\b(tinned|tins? of|(chicken|beef|vegetable|veg|fish|bone) (stock|broth)|fish sauce|oyster sauce|coconut milk|butter beans|peanut butter|egg noodles|olive oil|soy sauce|tomato (sauce|paste|puree)|chipotle peppers?)\b/], ['Herbs and spices', /\b(black pepper|white pepper|lemon pepper|salt|bouillon|\w+ seasoning)\b/], ['Fridge', /\b(soy milk|oat milk|almond milk)\b/], ['Fruit and veg', /\b(pomegranate seeds|green beans|spring onions?|bean sprouts|sweetcorn|(bell|red|green|yellow|orange|roasted|chilli) pepper)\b/]]
 export const AISLE_ORDER = ['Fruit and veg', 'Meat and fish', 'Fridge', 'Bread', 'Tins and cupboard', 'Herbs and spices', 'Frozen', 'Added by you']
 export const aisleOf = name => { const n = bare(name); return [...FIRST, ...AISLES].find(([, re]) => re.test(n))?.[0] || 'Fruit and veg' }
 
@@ -72,7 +73,7 @@ export const leftoversOf = (row, rows) => (row.kind === 'meal' ? rows.filter(r =
 
 // Spices, oils and tins you had in last time are still in, until you say otherwise.
 const LASTS = ['Tins and cupboard', 'Herbs and spices']
-export function shoppingList(rows, meals, marks = [], earlier = []) {
+export function shoppingList(rows, meals, marks = [], earlier = [], fridge = []) {
   const items = {}, by = Object.fromEntries(meals.map(m => [m.id, m])), mark = Object.fromEntries(marks.map(m => [m.item_key, m])), kept = Object.fromEntries([...earlier].sort((a, b) => (a.week_start < b.week_start ? -1 : 1)).map(m => [m.item_key, m.have]))
   for (const row of rows) {
     const meal = row.kind === 'meal' && by[row.meal_id], times = meal ? batches(row, rows, meal) : 1
@@ -89,7 +90,7 @@ export function shoppingList(rows, meals, marks = [], earlier = []) {
     const u = { ...x.units }
     if (x.key === 'garlic' && u.clove && u.tsp) { u.clove += Math.ceil(u.tsp); delete u.tsp } // a clove is about a teaspoon
     if (u.tsp && u.tbsp) { u.tbsp += u.tsp / 3; delete u.tsp } else if (u.tsp >= 6) { u.tbsp = u.tsp / 3; delete u.tsp }
-    return { key: x.key, name: x.name, aisle: x.aisle, units: u, amount: Object.entries(u).map(([k, n]) => amountText(k, n)).join(' and '), meals: [...x.meals], done: !!mark[x.key]?.done, have: mark[x.key] ? !!mark[x.key].have : LASTS.includes(x.aisle) && !!kept[x.key] }
+    return { key: x.key, name: x.name, aisle: x.aisle, units: u, amount: Object.entries(u).map(([k, n]) => amountText(k, n)).join(' and '), meals: [...x.meals], done: !!mark[x.key]?.done, have: mark[x.key] ? !!mark[x.key].have : (LASTS.includes(x.aisle) && !!kept[x.key]) || (!alwaysIn(x.name) && fridge.includes(stapleOf(x.name))) }
   })
   marks.filter(m => m.label).forEach(m => list.push({ key: m.item_key, id: m.id, name: m.label, aisle: 'Added by you', amount: '', meals: [], done: m.done, have: false, mine: true }))
   return AISLE_ORDER.map(aisle => ({ aisle, items: list.filter(i => i.aisle === aisle).sort((a, b) => a.name.localeCompare(b.name)) })).filter(a => a.items.length)

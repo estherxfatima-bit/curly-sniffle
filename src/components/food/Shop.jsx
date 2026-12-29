@@ -8,7 +8,7 @@ import { Rough } from './bits'
 
 export default function Shop({ rows, data, food, budget, setBudget }) {
   const [asking, setAsking] = useState(false)
-  const { note, run, busy } = useSave(), [text, setText] = useState(''), aisles = shoppingList(rows, data.meals, data.marks, data.earlier)
+  const { note, run, busy } = useSave(), [text, setText] = useState(''), aisles = shoppingList(rows, data.meals, data.marks, data.earlier, data.fridge)
   const all = aisles.flatMap(a => a.items), need = all.filter(i => !i.have), got = need.filter(i => i.done).length, have = all.filter(i => i.have), bare = rows.filter(r => r.kind === 'own' || (r.kind === 'meal' && !data.meals.find(m => m.id === r.meal_id)?.ingredients?.length))
   const mark = (i, patch) => run(() => food.mark(data.shopHome, i.key, { done: i.done, have: i.have, ...patch }, i.mine ? i.name : undefined))
   const add = e => { e.preventDefault(); const label = text.trim(); if (label) run(async () => { await food.mark(data.shopHome, `own:${label.toLowerCase()}`, { done: false }, label); setText('') }) }

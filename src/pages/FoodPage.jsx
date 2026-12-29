@@ -22,7 +22,7 @@ import Recipes from '../components/food/Recipes'
 import Shop from '../components/food/Shop'
 import Share from '../components/food/Share'
 
-const TABS = [['week', 'This week'], ['recipes', 'Recipes'], ['shop', 'Shopping list']], CARD = ['name', 'image_url', 'ingredients', 'extras', 'steps', 'meals', 'effort', 'minutes', 'serves', 'keeps_days', 'source_url', 'cost']
+const TABS = [['week', 'This week'], ['recipes', 'Recipes'], ['shop', 'Shopping list']], CARD = ['name', 'image_url', 'ingredients', 'extras', 'steps', 'meals', 'effort', 'minutes', 'serves', 'keeps_days', 'source_url', 'cost', 'nutrition']
 
 export default function FoodPage() {
   const { user } = useAuth(), [params, setParams] = useSearchParams(), tab = TABS.some(t => t[0] === params.get('tab')) ? params.get('tab') : 'week'
@@ -94,7 +94,7 @@ export default function FoodPage() {
       {tab === 'recipes' && <Recipes data={data} me={user.id} onPictures={list => setSide({ kind: 'pictures', list })} onOpen={m => setSide({ kind: 'recipe', meal: m.id })} onAdd={() => setSide({ kind: 'edit' })} />}
       {tab === 'shop' && <Shop rows={shopRows} data={data} food={food} budget={habit.budget} setBudget={budget => setHabit({ budget })} />}
 
-      {side?.kind === 'build' && <Build days={days} today={now} rows={week} data={data} counts={counts} people={people} habit={habit} setHabit={setHabit} saved={ahead.length} cleared={cleared} onClear={clear} onUnclear={unclear} note={note} onSave={async add => { await food.change({ add }); setCleared(null) }} onClose={() => setSide(null)} />}
+      {side?.kind === 'build' && <Build days={days} today={now} rows={week} data={data} counts={counts} people={people} habit={habit} setHabit={setHabit} saved={ahead.length} cleared={cleared} setFridge={x => food.fridge(data.shopHome, x)} shared={inTeam.join(' and ')} onClear={clear} onUnclear={unclear} note={note} onSave={async add => { await food.change({ add }); setCleared(null) }} onClose={() => setSide(null)} />}
       {side?.kind === 'choose' && <Choose key={cookOf(side.spot)} spot={side.spot} rows={rows} days={days} data={data} counts={counts} people={people} today={now} cooks={habit.cooks} onRow={editRow} nextMonday={iso(addDays(first, 7))} taste={food.taste} onPick={put(side.spot)} onRemove={row => drop(withRest(row))} onClose={() => setSide(null)} />}
       {side?.kind === 'recipe' && openMeal && <Recipe meal={openMeal} row={live} rows={rows} data={data} me={user.id} food={food} days={days} today={now} cooks={habit.cooks} onMore={add => put({})(add)} onRow={editRow} onEdit={() => setSide({ kind: 'edit', meal: openMeal })} onSwap={() => setSide({ kind: 'choose', spot: { ...side.spot, row: live } })} onRemove={row => drop(withRest(row))} onCopy={async () => { const x = await food.saveMeal(Object.fromEntries(CARD.map(k => [k, openMeal[k]]))); setSide({ kind: 'recipe', meal: x.id }) }} onClose={() => setSide(null)} />}
       {side?.kind === 'edit' && <EditRecipe meal={side.meal} userId={user.id} saveMeal={food.saveMeal} onSaved={m => { setSide({ kind: 'recipe', meal: m.id }) }} onClose={() => setSide(null)} />}
