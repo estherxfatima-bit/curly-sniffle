@@ -23,6 +23,7 @@ async function callClaudeProxy(body) {
 
 // Opens a pasted recipe link, or finds a few free pictures. No AI in either.
 export const readRecipeLink = link => callClaudeProxy({ read_link: link })
+export const readPictureLink = link => callClaudeProxy({ read_picture: link })
 export const findRecipePictures = words => callClaudeProxy({ find_pictures: words })
 
 // Turns a caption, a page or a screenshot into a recipe card.

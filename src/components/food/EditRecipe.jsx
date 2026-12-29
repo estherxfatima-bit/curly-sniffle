@@ -7,6 +7,7 @@ import { num, useSave } from '../../hooks/useSave'
 import { Side } from '../money/bits'
 import { Chips } from './bits'
 import PickPicture from './PickPicture'
+import PictureLink from './PictureLink'
 
 const lines = t => t.split('\n').map(s => s.trim()).filter(Boolean)
 const shrink = file => new Promise((done, stop) => { // small enough to read, whatever the phone made
@@ -22,7 +23,7 @@ const fromMeal = m => ({ ...blank, ...m, nutrition: m.nutrition || {}, minutes: 
 
 // Adding or changing a recipe. The first box takes a link, a caption, or just a name.
 export default function EditRecipe({ meal, userId, saveMeal, onSaved, onClose }) {
-  const [form, setForm] = useState(meal ? fromMeal(meal) : null), [text, setText] = useState(''), [doing, setDoing] = useState(''), [tell, setTell] = useState(''), [choices, setChoices] = useState(false)
+  const [form, setForm] = useState(meal ? fromMeal(meal) : null), [text, setText] = useState(''), [doing, setDoing] = useState(''), [tell, setTell] = useState(''), [choices, setChoices] = useState(null)
   const { busy, note, run } = useSave(), shot = useRef(null), photo = useRef(null), set = patch => setForm(f => ({ ...f, ...patch }))
 
   const fill = (card, more = {}) => {
@@ -51,7 +52,7 @@ export default function EditRecipe({ meal, userId, saveMeal, onSaved, onClose })
   const readShot = file => run(async () => {
     try { setDoing('Reading your picture…'); const card = await readRecipe({ image: await shrink(file) }); if (!card.name) throw new Error('There wasn’t a recipe in that picture. Try a clearer one, or type the name.'); fill(card) } finally { setDoing('') }
   })
-  const addPhoto = file => run(async () => { try { setDoing('Adding your photo…'); set({ image_url: (await uploadPicture(userId, file, 'recipes', 1200, 'meal-images')).url }); setChoices(false) } finally { setDoing('') } })
+  const addPhoto = file => run(async () => { try { setDoing('Adding your photo…'); set({ image_url: (await uploadPicture(userId, file, 'recipes', 1200, 'meal-images')).url }); setChoices(null) } finally { setDoing('') } })
   const save = e => { e.preventDefault(); run(async () => onSaved(await saveMeal({
     name: form.name.trim(), meals: form.meals, effort: form.effort || 2, minutes: num(form.minutes), serves: num(form.serves), keeps_days: Number(form.keeps_days), ingredients: lines(form.ingredients), extras: lines(form.extras), steps: lines(form.steps), source_url: form.source_url || null, image_url: form.image_url || null, nutrition: figures(form.nutrition),
   }, meal?.id))) }
@@ -72,9 +73,10 @@ export default function EditRecipe({ meal, userId, saveMeal, onSaved, onClose })
         <form className="fd-form" onSubmit={save}>
           {tell && <p className="fd-tell">{tell}</p>}
           <div className="fd-photo">{form.image_url ? <span className="fd-pic"><img src={form.image_url} alt="" /></span> : <span className="fd-pic none"><ImagePlus size={30} aria-hidden="true" /></span>}</div>
-          <p className="fd-photo-links"><button type="button" className="wk-link" disabled={busy} onClick={() => photo.current.click()}>{form.image_url ? 'Change photo' : 'Add your photo'}</button><button type="button" className="wk-link" disabled={busy || !form.name.trim()} onClick={() => setChoices(c => !c)}>Find a picture for me</button>{form.image_url && <button type="button" className="wk-link" onClick={() => set({ image_url: null })}>Remove</button>}{doing && <span>{doing}</span>}</p>
+          <p className="fd-photo-links"><button type="button" className="wk-link" disabled={busy} onClick={() => photo.current.click()}>{form.image_url ? 'Change photo' : 'Add your photo'}</button><button type="button" className="wk-link" disabled={busy} aria-expanded={choices === 'link'} onClick={() => setChoices(c => (c === 'link' ? null : 'link'))}>Paste a picture link</button><button type="button" className="wk-link" disabled={busy || !form.name.trim()} aria-expanded={choices === 'find'} onClick={() => setChoices(c => (c === 'find' ? null : 'find'))}>Find a picture for me</button>{form.image_url && <button type="button" className="wk-link" onClick={() => set({ image_url: null })}>Remove</button>}{doing && <span>{doing}</span>}</p>
           <input ref={photo} type="file" accept="image/*" hidden onChange={e => { if (e.target.files[0]) addPhoto(e.target.files[0]); e.target.value = '' }} />
-          {choices && <PickPicture name={form.name} busy={busy} onPick={addPhoto} />}
+          {choices === 'link' && <PictureLink busy={busy} onPick={addPhoto} />}
+          {choices === 'find' && <PickPicture name={form.name} busy={busy} onPick={addPhoto} />}
           <label>Name<input required maxLength={120} value={form.name} onChange={e => set({ name: e.target.value })} /></label>
           <div><p>When you’d eat it</p><Chips label="When you’d eat it" options={[...SLOTS, 'side'].map(s => [s, cap(s)])} on={form.meals} pick={s => set({ meals: form.meals.includes(s) ? form.meals.filter(x => x !== s) : [...form.meals, s] })} /></div>
           <div><p>Effort</p><Chips label="Effort" options={Object.entries(EFFORT).map(([n, name]) => [Number(n), name])} on={form.effort} pick={effort => set({ effort })} /></div>

@@ -5,11 +5,12 @@
 // GET                                                  — { configured: boolean }
 // POST { max_tokens, system, messages }                 — a question for Claude
 // POST { read_link }                                   — a recipe page's words and picture
+// POST { read_picture }                                — the picture at a link
 // POST { find_pictures }                               — a few free pictures
 // Header: Authorization: Bearer <supabase access token>
 import { createClient } from '@supabase/supabase-js'
 import { askClaude } from './_lib/askClaude.js'
-import { findPictures, readLink } from './_lib/readLink.js'
+import { findPictures, readLink, readPicture } from './_lib/readLink.js'
 
 const supabase = createClient(
   process.env.VITE_SUPABASE_URL,
@@ -34,6 +35,7 @@ export default async function handler(req, res) {
 
   // Recipe links are opened here too, because this plan only allows so many functions.
   if (req.body?.read_link) return res.status(200).json(await readLink(String(req.body.read_link).slice(0, 2000)))
+  if (req.body?.read_picture) return res.status(200).json(await readPicture(String(req.body.read_picture).slice(0, 4000)))
   if (req.body?.find_pictures) return res.status(200).json({ pictures: await findPictures(String(req.body.find_pictures).slice(0, 80)) })
 
   if (!process.env.CLAUDE_API_KEY) {
