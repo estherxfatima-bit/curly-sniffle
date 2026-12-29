@@ -241,10 +241,17 @@ div.fd-days:not(.fd-chips) { display: flex; flex-wrap: wrap; align-items: center
 .fd-figures p { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-bottom: 6px !important; }
 .fd-figures span { display: grid; font-size: 14px; color: var(--text-2); }
 .fd-figures b { font-size: 20px; font-weight: 700; letter-spacing: -.02em; color: var(--text); }
-.fd-how { margin: -6px 0 14px !important; }
 .fd-fridge section h3 { margin: 22px 0 10px !important; }
 .fd-chips .fd-rest { background: none !important; text-decoration: underline; text-underline-offset: 3px; }
 .fd-more-form summary { font-size: 15.5px; font-weight: 500; cursor: pointer; }
 .fd-more-form .fd-nums { grid-template-columns: repeat(3, 1fr); margin-top: 10px; }
 .fd-pick .fd-peek .fd-pic svg { transform: translateY(-13px); }
 .fd-by > span { flex: none; }
+.fd-filters { margin: 12px 0 18px; }
+.fd-filters > p { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; font-size: 15px !important; }
+.fd-filters-on { display: flex; align-items: center; gap: 8px; min-height: 42px; padding: 8px 16px; border: 1.5px solid var(--text); border-radius: 99px; background: none; font-size: 15.5px; font-weight: 500; color: var(--text); }
+.fd-filters-on[aria-expanded="true"] { background: var(--text); color: var(--bg); }
+.fd-filters > div { margin-top: 10px; padding: 4px 16px 12px; border-radius: 14px; background: var(--card-bg); }
+.wk-side .fd-filters > div { padding: 0; background: none; }
+.fd-filters .fd-by { align-items: flex-start; margin: 10px 0; }
+.fd-filters .fd-by > span { width: 78px; padding-top: 5px; }

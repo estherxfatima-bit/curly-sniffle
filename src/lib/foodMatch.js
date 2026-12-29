@@ -1,5 +1,6 @@
 // What a recipe is good for, and how much of it you've already got in.
 import { aisleOf, keyOf, readLine } from './food.js'
+import { costOf } from './foodCost.js'
 
 // "Red onion" and "onion" are the same thing when you're looking in the fridge.
 const SAME = [
@@ -32,17 +33,31 @@ const MEAT = /\b(chicken|beef|turkey|pork|lamb|mince|sausages?|chipolatas?|bacon
 const PROTEIN = /\b(chicken|beef|turkey|pork|lamb|mince|salmon|cod|tuna|mackerel|sardines?|prawns?|shrimps?|steak|tofu|cottage cheese|skyr)\b/
 const CARBS = /\b(rice(?! (vinegar|wine))|pasta|fusilli|spaghetti|orzo|noodles?|vermicelli|potato(es)?|bread|breadcrumbs|sourdough|toast|crackers|croutons|wraps?|tortillas?|bagels?|muffins?|buns?|pitt?as?|wrappers|oats?|couscous|quinoa|bulgur|grains|plantains?|bananas?|dates|granola|lentils?|chickpeas?|beans(?! sprouts)|flour|maple syrup)\b/
 const FIBRE = /\b(lentils?|chickpeas?|butter beans|black beans|kidney beans|oats?|chia|bulgur|quinoa|wholegrain|wholemeal|edamame)\b/
-export const GOOD_FOR = [['protein', 'High protein'], ['carbs', 'Low carb'], ['fibre', 'High fibre'], ['veg', 'No meat or fish']]
+export const GOOD_FOR = [['protein', 'High protein'], ['carbs', 'Low carb'], ['fibre', 'High fibre'], ['kcal', 'Under 500 kcal'], ['quick', '30 minutes or less'], ['fav', 'Favourites']]
+const POULTRY = /\b(chicken|turkey)\b/, RED = /\b(beef|pork|lamb|steak|bacon|ham|mince|sausages?|chipolatas?)\b/, SEA = /\b(salmon|cod|tuna|mackerel|sardines?|prawns?|shrimps?|bass|tilapia|smoked fish)\b/
+export const MAINS = [['poultry', 'Chicken or turkey'], ['red', 'Beef, pork or lamb'], ['sea', 'Fish'], ['veg', 'No meat or fish']]
+const STOCK = /\b(chicken|beef|turkey|fish|bone|oyster) (bone broth|stock|broth|sauce|seasoning|bouillon)[a-z ]*/g
+export function isMadeWith(meal, id) {
+  const text = (meal.ingredients || []).map(plain).join('\n')
+  if (id === 'veg') return !!text && !MEAT.test(text)
+  return ({ poultry: POULTRY, red: RED, sea: SEA })[id].test(id === 'red' ? text.replace(STOCK, '').replace(/\b(chicken|turkey)[a-z ]*/g, '') : text.replace(STOCK, ''))
+}
 const light = m => !(m.meals || []).some(s => s === 'lunch' || s === 'dinner')
 // The recipe's own figures come first. Without them it goes by what's in it.
-export function isGoodFor(meal, id) {
-  const n = meal.nutrition || {}, text = (meal.ingredients || []).map(l => plain(l).replace(/kelp noodles|cornflour|(chicken|beef|vegetable) (stock|seasoning)( seasoning)?/g, id === 'veg' ? '$&' : '')).join('\n')
-  if (!text && id !== 'protein') return false
-  if (id === 'veg') return !MEAT.test(text)
-  if (id === 'protein') return n.protein != null ? n.protein >= (light(meal) ? 15 : 25) : PROTEIN.test(text)
-  if (id === 'carbs') return n.carbs != null ? n.carbs <= 20 : !CARBS.test(text)
-  return n.fibre != null ? n.fibre >= 8 : FIBRE.test(text)
+export function isGoodFor(meal, id, tastes = {}) {
+  const n = meal.nutrition || {}
+  if (id === 'fav') return !!tastes[meal.id]?.favourite
+  if (id === 'kcal') return n.kcal != null && n.kcal < 500
+  if (id === 'quick') return meal.minutes != null && meal.minutes > 0 && meal.minutes <= 30
+  if (id === 'protein' && n.protein != null) return n.protein >= (light(meal) ? 15 : 25)
+  if (id === 'carbs' && n.carbs != null) return n.carbs <= 20
+  if (id === 'fibre' && n.fibre != null) return n.fibre >= 8
+  const text = (meal.ingredients || []).map(l => plain(l).replace(/kelp noodles|cornflour/g, '').replace(STOCK, '')).join('\n')
+  if (!text) return false
+  return id === 'protein' ? PROTEIN.test(text) : id === 'carbs' ? !CARBS.test(text) : FIBRE.test(text)
 }
-export const fits = (meal, ids) => ids.every(id => isGoodFor(meal, id))
+export const NO_FILTER = { cost: [], effort: [], main: [], good: [] }
+export const howMany = f => Object.values(f).reduce((n, l) => n + l.length, 0)
+export const fits = (meal, f, tastes) => (!f.cost.length || f.cost.includes(costOf(meal))) && (!f.effort.length || f.effort.includes(meal.effort)) && (!f.main.length || f.main.some(id => isMadeWith(meal, id))) && f.good.every(id => isGoodFor(meal, id, tastes))
 // "464 kcal, 53g protein"
 export const energyText = m => [m?.nutrition?.kcal && `${m.nutrition.kcal} kcal`, m?.nutrition?.protein && `${m.nutrition.protein}g protein`].filter(Boolean).join(', ')
