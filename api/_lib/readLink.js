@@ -99,6 +99,36 @@ export async function readLink(link) {
   }
 }
 
+// What a file really is, whatever the site calls it.
+export function pictureType(b) {
+  if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'image/jpeg'
+  if (b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return 'image/png'
+  if (b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP') return 'image/webp'
+  if (/^ftypavi[fs]/.test(b.toString('latin1', 4, 12))) return 'image/avif'
+  return b.toString('latin1', 0, 4) === 'GIF8' ? 'image/gif' : null
+}
+const BIG = 3.2e6 // what fits in one answer
+// The picture at a link: the picture itself, or the main one on a page such as a pin.
+export async function readPicture(link) {
+  let url = checkLink(link)
+  const inside = url && /(^|\.)google\.[a-z.]+$/.test(url.hostname) && url.searchParams.get('imgurl') // Google Images keeps the real address in here
+  if (inside) url = checkLink(inside)
+  if (!url) return { error: 'That doesn’t look like a link. Copy the picture’s address and try again.' }
+  try {
+    let got = await get(url.href, { max: BIG, accept: 'image/webp,image/jpeg,image/png,text/html;q=0.8' }), type = pictureType(got.body)
+    if (!type && /html/.test(got.type)) {
+      if (/(^|\.)google\.[a-z.]+$/.test(new URL(got.url).hostname)) return { error: 'That’s a Google search page. Open the picture, press and hold or right-click it, and copy the image address.' }
+      const { image } = readPage(got.body.toString())
+      if (!image) return { error: 'There’s no picture at that link. Press and hold or right-click the picture, and copy the image address.' }
+      got = await get(new URL(image, got.url).href, { max: BIG, accept: 'image/webp,image/jpeg,image/png' }); type = pictureType(got.body)
+    }
+    return type ? { picture: { type, data: got.body.toString('base64') } } : { error: 'That link isn’t a picture. Copy the image address, or save the picture and add it as a photo.' }
+  } catch (e) {
+    console.error('[read picture]', url.hostname, e.message)
+    return { error: e.message === 'too big' ? 'That picture is too big to fetch. Save it and add it as a photo.' : `${url.hostname.replace(/^www\./, '')} won’t share that picture. Save it or screenshot it, then add it as a photo.` }
+  }
+}
+
 // A full recipe name is too particular to find anything, so the search gets
 // simpler until there's enough to pick from.
 export function searches(words) {
