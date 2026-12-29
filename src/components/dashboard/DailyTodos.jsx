@@ -3,6 +3,7 @@ import { supabase } from '../../lib/supabase'
 import { withNetworkRetry, friendlyErrorMessage } from '../../lib/network'
 import { useAuth } from '../../hooks/useAuth'
 import { useTimer } from '../../hooks/useTimer'
+import useConfetti from '../../hooks/useConfetti'
 import { format, subDays, addDays, startOfWeek, getDay, parseISO } from 'date-fns'
 import { parseTimeAllocationToMinutes, priorityRank, priorityFilterOptions, PRIORITY_COLORS, DEFAULT_TODO_CATEGORIES, TODO_CATEGORY_COLOR_PALETTE, getQuarterFromDate } from '../../lib/constants'
 import PriorityDot from '../shared/PriorityDot'
@@ -41,6 +42,7 @@ const FALLBACK_CAT_COLOR = 'var(--career)'
 
 export default function DailyTodos({ compact = false, date = null, onDateChange = null }) {
   const { user, session } = useAuth()
+  const { burst, confettiNode } = useConfetti()
   const today     = format(new Date(), 'yyyy-MM-dd')
   const yesterday = format(subDays(new Date(), 1), 'yyyy-MM-dd')
   const weekStartStr = format(startOfWeek(new Date(), { weekStartsOn: 1 }), 'yyyy-MM-dd')
@@ -378,8 +380,9 @@ export default function DailyTodos({ compact = false, date = null, onDateChange 
     inputRef.current?.focus()
   }
 
-  async function toggle(todo) {
+  async function toggle(todo, e) {
     const newVal = !todo.complete
+    if (newVal && e) burst(e.clientX, e.clientY)
     await supabase.from('daily_todos').update({ complete: newVal }).eq('id', todo.id)
     setTodos(prev => prev.map(t => t.id === todo.id ? { ...t, complete: newVal } : t))
     if (newVal && todo.weekly_task_ref_id && autoCompleteLinked) {
@@ -570,6 +573,7 @@ export default function DailyTodos({ compact = false, date = null, onDateChange 
 
   return (
     <div>
+      {confettiNode}
       {/* Header — tapping it opens the full-screen drawer on mobile */}
       <div className="flex items-center justify-between mb-3 wrap todos-card-header" onClick={() => setDrawerOpen(true)}>
         <div>
@@ -852,7 +856,7 @@ export default function DailyTodos({ compact = false, date = null, onDateChange 
                 catColor={catColor}
                 goals={quarterGoals}
                 isTimerRunning={timerCtx?.timer?.todoId === todo.id}
-                onToggle={() => toggle(todo)}
+                onToggle={e => toggle(todo, e)}
                 onRemove={() => remove(todo)}
                 onPushTomorrow={() => pushToTomorrow(todo)}
                 onPushYesterday={() => pushToYesterday(todo)}
@@ -1005,7 +1009,7 @@ function TodoItem({ todo, categories, catColor, goals, isTimerRunning, onToggle,
 
         {/* Toggle dot */}
         <div className={`toggle-dot ${todo.complete ? 'done' : ''}`}
-          onClick={() => { onToggle(); if (!todo.complete) setShowNoteInput(true) }}
+          onClick={e => { onToggle(e); if (!todo.complete) setShowNoteInput(true) }}
           style={{ borderColor: todo.complete ? 'var(--success)' : cc, flexShrink: 0, cursor: 'pointer', marginTop: 2 }}>
           {todo.complete && <Check size={10} color="white" strokeWidth={3} />}
         </div>

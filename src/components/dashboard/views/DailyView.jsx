@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { Check, CheckCircle, Droplets, Star, Calendar as CalendarIcon, Target, LayoutGrid } from 'lucide-react'
+import useConfetti from '../../../hooks/useConfetti'
 import { Link } from 'react-router-dom'
 import { supabase } from '../../../lib/supabase'
 import ArcRing from '../../ui/ArcRing'
@@ -54,6 +55,7 @@ export default function DailyView({
   editing, onResize, onRemoveCard, onAddCard,
 }) {
   const order = (cardOrder?.length ? cardOrder : DEFAULT_ORDER)
+  const { burst, confettiNode } = useConfetti()
 
   // Focus mode: narrow the whole dashboard down to just the one priority and
   // today's to-dos, with everything else a tap away instead of on screen.
@@ -128,7 +130,7 @@ export default function DailyView({
                   {group.habits.map(h => (
                     <div key={h.id} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                       <div
-                        onClick={e => { e.stopPropagation(); onToggleHabit(h) }}
+                        onClick={e => { e.stopPropagation(); if (!h.done) burst(e.clientX, e.clientY); onToggleHabit(h) }}
                         className={`toggle-dot ${h.done ? 'done' : ''}`}
                         style={{ borderColor: h.done ? 'var(--success)' : 'var(--personal)', cursor: 'pointer' }}
                       >
@@ -235,6 +237,7 @@ export default function DailyView({
 
   return (
     <div>
+      {confettiNode}
       <div className="flex items-center justify-end mb-3" onClick={e => e.stopPropagation()}>
         <button
           className={`btn btn-sm ${focusMode ? 'btn-career' : 'btn-ghost'}`}
