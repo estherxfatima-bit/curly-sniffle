@@ -2,11 +2,11 @@ import { useState } from 'react'
 import { SlidersHorizontal } from 'lucide-react'
 import { EFFORT } from '../../lib/food'
 import { COST } from '../../lib/foodCost'
-import { GOOD_FOR, MAINS, NO_FILTER, howMany } from '../../lib/foodMatch'
+import { GOOD_FOR, HEAT, MAINS, NO_FILTER, howMany } from '../../lib/foodMatch'
 import { Chips } from './bits'
 
 const flip = (list, id) => (list.includes(id) ? list.filter(x => x !== id) : [...list, id])
-const ROWS = [['cost', 'Cost', Object.entries(COST).map(([n, t]) => [Number(n), t])], ['effort', 'Effort', Object.entries(EFFORT).map(([n, t]) => [Number(n), t])], ['main', 'Made with', MAINS], ['good', 'Good for', GOOD_FOR]]
+const ROWS = [['cost', 'Cost', Object.entries(COST).map(([n, t]) => [Number(n), t])], ['effort', 'Effort', Object.entries(EFFORT).map(([n, t]) => [Number(n), t])], ['main', 'Made with', MAINS], ['heat', 'Heat', HEAT], ['good', 'Good for', GOOD_FOR]]
 
 // Every way to narrow the recipes, behind one button. Two in a row means either;
 // everything in Good for has to be true.

@@ -56,8 +56,12 @@ export function isGoodFor(meal, id, tastes = {}) {
   if (!text) return false
   return id === 'protein' ? PROTEIN.test(text) : id === 'carbs' ? !CARBS.test(text) : FIBRE.test(text)
 }
-export const NO_FILTER = { cost: [], effort: [], main: [], good: [] }
+// Anything with real chilli heat in it, or in its name. Sweet chilli and paprika don't count.
+const HOT = /\b(chill?i(es|s)?|sriracha|gochujang|gochugaru|jalapenos?|harissa|cayenne|peri[- ]peri|jerk|hot sauce|hot honey|hot pepper|chipotle|berbere|scotch bonnet|buffalo|spicy|nduja|kimchi|sambal|serrano)\b/
+export const HEAT = [['hot', 'Spicy'], ['mild', 'Not spicy']]
+export const isSpicy = m => HOT.test([m.name, ...(m.ingredients || [])].map(plain).join('\n').replace(/sweet chill?i/g, ''))
+export const NO_FILTER = { cost: [], effort: [], main: [], heat: [], good: [] }
 export const howMany = f => Object.values(f).reduce((n, l) => n + l.length, 0)
-export const fits = (meal, f, tastes) => (!f.cost.length || f.cost.includes(costOf(meal))) && (!f.effort.length || f.effort.includes(meal.effort)) && (!f.main.length || f.main.some(id => isMadeWith(meal, id))) && f.good.every(id => isGoodFor(meal, id, tastes))
+export const fits = (meal, f, tastes) => (!f.cost.length || f.cost.includes(costOf(meal))) && (!f.effort.length || f.effort.includes(meal.effort)) && (!f.main.length || f.main.some(id => isMadeWith(meal, id))) && (!f.heat.length || f.heat.includes(isSpicy(meal) ? 'hot' : 'mild')) && f.good.every(id => isGoodFor(meal, id, tastes))
 // "464 kcal, 53g protein"
 export const energyText = m => [m?.nutrition?.kcal && `${m.nutrition.kcal} kcal`, m?.nutrition?.protein && `${m.nutrition.protein}g protein`].filter(Boolean).join(', ')
