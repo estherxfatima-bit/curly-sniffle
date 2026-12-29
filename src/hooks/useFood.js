@@ -17,13 +17,13 @@ export function useFood(user, monday) {
       const team = group ? members.filter(m => m.group_id === group.id) : [], joined = team.filter(m => m.joined).map(m => m.user_id)
       const home = group?.together ? group.created_by : me, shopHome = group?.created_by || me, eaters = group?.together ? [home] : joined.length ? joined : [me]
       const people = [...new Set([...links.map(l => l.partner_id), ...members.map(m => m.user_id), ...groups.map(g => g.created_by)])].filter(id => id !== me)
-      const [meals, tastes, plan, marks, names, known] = await Promise.all([
+      const [meals, tastes, plan, marks, fridge, names, known] = await Promise.all([
         supabase.from('saved_meals').select('*').in('user_id', joined.length ? joined : [me]).order('created_at').then(must), supabase.from('food_tastes').select('*').eq('user_id', me).then(must),
         supabase.from('food_plan').select('*').in('user_id', eaters).gte('day', iso(addDays(parseISO(monday), -56))).lte('day', iso(addDays(parseISO(monday), 6))).order('day').then(must),
-        supabase.from('food_shop').select('*').eq('user_id', shopHome).gte('week_start', iso(addDays(parseISO(monday), -84))).lte('week_start', monday).then(must), people.length ? supabase.from('profiles').select('id, display_name, email').in('id', people).then(must) : [],
+        supabase.from('food_shop').select('*').eq('user_id', shopHome).gte('week_start', iso(addDays(parseISO(monday), -84))).lte('week_start', monday).then(must), supabase.from('food_fridge').select('item').eq('user_id', shopHome).order('created_at').then(must), people.length ? supabase.from('profiles').select('id, display_name, email').in('id', people).then(must) : [],
         people.length ? supabase.from('business_members').select('user_id, display_name').in('user_id', people).then(r => r.data || []) : [], // the name they use in a shared business
       ])
-      return { monday, meals, plan, marks: marks.filter(m => m.week_start === monday), earlier: marks.filter(m => m.week_start < monday && !m.label), group, team, invites, groups, home, shopHome, joined, partners: links.map(l => l.partner_id), tastes: Object.fromEntries(tastes.map(t => [t.meal_id, t])), names: Object.fromEntries(names.map(p => [p.id, p.display_name || known.find(k => k.user_id === p.id && k.display_name)?.display_name || p.email?.split('@')[0]])) }
+      return { monday, fridge: fridge.map(f => f.item), meals, plan, marks: marks.filter(m => m.week_start === monday), earlier: marks.filter(m => m.week_start < monday && !m.label), group, team, invites, groups, home, shopHome, joined, partners: links.map(l => l.partner_id), tastes: Object.fromEntries(tastes.map(t => [t.meal_id, t])), names: Object.fromEntries(names.map(p => [p.id, p.display_name || known.find(k => k.user_id === p.id && k.display_name)?.display_name || p.email?.split('@')[0]])) }
     } catch (e) { console.error('[food]', e.message); return null }
   }, [me, monday])
   const refresh = useCallback(async () => { const got = await load(); if (got) setData(got); setFailed(!got) }, [load])
@@ -48,6 +48,12 @@ export function useFood(user, monday) {
         setData(d => ({ ...d, marks: [...d.marks.filter(m => m.item_key !== item_key), x] }))
       },
       async unmark(id) { must(await supabase.from('food_shop').delete().eq('id', id).select()); setData(d => ({ ...d, marks: d.marks.filter(m => m.id !== id) })) },
+      // What's in the kitchen, kept in the same place as the shopping list.
+      async fridge(user_id, { in: got = [], out = [] }) {
+        if (got.length) must(await supabase.from('food_fridge').upsert(got.map(item => ({ user_id, item })), { onConflict: 'user_id,item', ignoreDuplicates: true }))
+        if (out.length) must(await supabase.from('food_fridge').delete().eq('user_id', user_id).in('item', out))
+        setData(d => ({ ...d, fridge: [...new Set([...d.fridge, ...got])].filter(x => !out.includes(x)) }))
+      },
       async saveMeal(meal, id) {
         const [x] = must(id ? await supabase.from('saved_meals').update(meal).eq('id', id).select() : await supabase.from('saved_meals').insert({ ...meal, user_id: me }).select())
         if (!x) throw new Error(NOPE)

@@ -15,8 +15,10 @@ const shrink = file => new Promise((done, stop) => { // small enough to read, wh
   img.onerror = () => { URL.revokeObjectURL(src); stop(new Error('That picture won’t open. Try a screenshot, JPG or PNG.')) }
   img.src = src
 })
-const blank = { name: '', meals: [], effort: null, minutes: '', serves: '', keeps_days: 2, ingredients: '', extras: '', steps: '', source_url: null, image_url: null }
-const fromMeal = m => ({ ...blank, ...m, minutes: m.minutes ?? '', serves: m.serves ?? '', ingredients: (m.ingredients || []).join('\n'), extras: (m.extras || []).join('\n'), steps: (m.steps || []).join('\n') })
+const FIGURES = [['kcal', 'Calories'], ['protein', 'Protein, g'], ['carbs', 'Carbs, g'], ['fat', 'Fat, g'], ['fibre', 'Fibre, g']]
+const figures = n => { const on = Object.entries(n || {}).filter(([, v]) => v !== '' && v != null).map(([k, v]) => [k, Number(v)]); return on.length ? Object.fromEntries(on) : null }
+const blank = { name: '', meals: [], effort: null, minutes: '', serves: '', keeps_days: 2, ingredients: '', extras: '', steps: '', source_url: null, image_url: null, nutrition: {} }
+const fromMeal = m => ({ ...blank, ...m, nutrition: m.nutrition || {}, minutes: m.minutes ?? '', serves: m.serves ?? '', ingredients: (m.ingredients || []).join('\n'), extras: (m.extras || []).join('\n'), steps: (m.steps || []).join('\n') })
 
 // Adding or changing a recipe. The first box takes a link, a caption, or just a name.
 export default function EditRecipe({ meal, userId, saveMeal, onSaved, onClose }) {
@@ -25,7 +27,7 @@ export default function EditRecipe({ meal, userId, saveMeal, onSaved, onClose })
 
   const fill = (card, more = {}) => {
     const list = x => (Array.isArray(x) ? x.filter(s => typeof s === 'string') : []), ingredients = list(card.ingredients), steps = list(card.steps)
-    setForm({ ...blank, name: String(card.name || '').slice(0, 120), meals: list(card.meals).filter(m => SLOTS.includes(m)), minutes: card.minutes || '', serves: card.serves || '', ingredients: ingredients.join('\n'), extras: list(card.extras).join('\n'), steps: steps.join('\n'), effort: guessEffort({ minutes: card.minutes, steps, ingredients }), ...more })
+    setForm({ ...blank, name: String(card.name || '').slice(0, 120), meals: list(card.meals).filter(m => SLOTS.includes(m)), minutes: card.minutes || '', serves: card.serves || '', ingredients: ingredients.join('\n'), extras: list(card.extras).join('\n'), steps: steps.join('\n'), effort: guessEffort({ minutes: card.minutes, steps, ingredients }), nutrition: Object.fromEntries(FIGURES.map(([k]) => [k, Math.round(Number(card.nutrition?.[k])) || '']).filter(([, v]) => v)), ...more })
     setTell([ingredients.some(i => /^about /i.test(i)) && 'Amounts starting with “about” are a guess.', card.steps_guessed && 'The steps weren’t given, so they’re a suggestion.', !steps.length && !ingredients.length && 'Only the name came through. Add the rest whenever you like.'].filter(Boolean).join(' '))
   }
   const keepPicture = async p => { if (!p) return null; setDoing('Saving the picture…'); try { return (await uploadPicture(userId, toFile(p), 'recipes', 1200, 'meal-images')).url } catch { return null } }
@@ -51,7 +53,7 @@ export default function EditRecipe({ meal, userId, saveMeal, onSaved, onClose })
   })
   const addPhoto = file => run(async () => { try { setDoing('Adding your photo…'); set({ image_url: (await uploadPicture(userId, file, 'recipes', 1200, 'meal-images')).url }); setChoices(false) } finally { setDoing('') } })
   const save = e => { e.preventDefault(); run(async () => onSaved(await saveMeal({
-    name: form.name.trim(), meals: form.meals, effort: form.effort || 2, minutes: num(form.minutes), serves: num(form.serves), keeps_days: Number(form.keeps_days), ingredients: lines(form.ingredients), extras: lines(form.extras), steps: lines(form.steps), source_url: form.source_url || null, image_url: form.image_url || null,
+    name: form.name.trim(), meals: form.meals, effort: form.effort || 2, minutes: num(form.minutes), serves: num(form.serves), keeps_days: Number(form.keeps_days), ingredients: lines(form.ingredients), extras: lines(form.extras), steps: lines(form.steps), source_url: form.source_url || null, image_url: form.image_url || null, nutrition: figures(form.nutrition),
   }, meal?.id))) }
   const digits = key => e => set({ [key]: e.target.value.replace(/\D/g, '').slice(0, 3) })
 
@@ -80,6 +82,7 @@ export default function EditRecipe({ meal, userId, saveMeal, onSaved, onClose })
           <label>Ingredients, one on each line<textarea rows={7} placeholder={'2 eggs\n200g tomato sauce'} value={form.ingredients} onChange={e => set({ ingredients: e.target.value })} /></label>
           <label>Sometimes<textarea rows={2} placeholder="Extras you only add now and then" value={form.extras} onChange={e => set({ extras: e.target.value })} /></label>
           <label>Steps, one on each line<textarea rows={6} value={form.steps} onChange={e => set({ steps: e.target.value })} /></label>
+          <details className="fd-more-form" open={Object.keys(form.nutrition).length > 0}><summary>Calories and protein, if you know them</summary><p className="wk-quiet">For one portion.</p><div className="fd-nums">{FIGURES.map(([k, name]) => <label key={k}>{name}<input inputMode="numeric" value={form.nutrition[k] ?? ''} onChange={e => set({ nutrition: { ...form.nutrition, [k]: e.target.value.replace(/\D/g, '').slice(0, 4) } })} /></label>)}</div></details>
           {note}
           <footer><button className="btn btn-career" disabled={busy || !form.name.trim()}>Save recipe</button><button type="button" className="wk-link" onClick={onClose}>Cancel</button>{!form.meals.length && <span className="wk-quiet">Pick when you’d eat it, or it won’t be suggested.</span>}</footer>
         </form>
