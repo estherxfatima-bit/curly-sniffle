@@ -6,6 +6,7 @@ import { useSave } from '../../hooks/useSave'
 import { Side } from '../money/bits'
 import { Chips } from '../food/bits'
 import PictureLink from '../food/PictureLink'
+import About from './About'
 import { Cover, PageNow, Stars } from './bits'
 
 function Words({ label, value, hint, rows, save }) {
@@ -14,7 +15,7 @@ function Words({ label, value, hint, rows, save }) {
 }
 
 // Everything about one book.
-export default function Book({ book, userId, finished, onChange, onRemove, onClose }) {
+export default function Book({ book, userId, finished, then, onThen, onChange, onRemove, onClose }) {
   const { busy, note, run } = useSave(), [sure, setSure] = useState(false), [link, setLink] = useState(false), photo = useRef(), done = book.status === 'completed', today = iso(new Date())
   const put = patch => run(() => onChange(patch))
   const picture = file => run(async () => { const { url } = await uploadPicture(userId, file, 'books', 900); await onChange({ cover_url: url }); setLink(false) })
@@ -29,7 +30,9 @@ export default function Book({ book, userId, finished, onChange, onRemove, onClo
         {done && <section><h3>How was it?</h3><Stars on={book.rating || 0} size={32} pick={rating => put({ rating })} /></section>}
         {!finished && <Chips label="Where it is" options={STATES} on={book.status} pick={s => s !== book.status && put(moveTo(book, s))} />}
         {note}
+        {finished && then && <div className="bk-then"><Cover book={then} /><p><small>Next on your plan</small><b>{then.title}</b></p><button type="button" className="btn btn-career" disabled={busy} onClick={onThen}>Start it</button></div>}
         {['reading', 'paused'].includes(book.status) && <PageNow book={book} onSave={put} />}
+        {!finished && <About book={book} onChange={onChange} />}
         {done && <Words label="What I’m taking from it" rows={4} hint="One line is plenty" value={book.review} save={t => onChange({ review: t.trim() || null })} />}
         <Words label="Notes" rows={5} hint={book.status === 'wishlist' ? 'Who told you about it, or why you want to read it' : 'Lines you liked, thoughts to keep'} value={book.notes} save={t => onChange({ notes: t.trim() || null })} />
         {book.status !== 'wishlist' && <div className="bk-days"><label>Started<input type="date" max={book.finished_at || today} value={book.started_at || ''} disabled={busy} onChange={e => day('started_at', e.target.value)} /></label>{done && <label>Finished<input type="date" min={book.started_at || undefined} max={today} value={book.finished_at || ''} disabled={busy} onChange={e => day('finished_at', e.target.value)} /></label>}</div>}

@@ -29,3 +29,9 @@ export function PageNow({ book, onSave }) {
   const enter = e => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur() } }
   return <p className="bk-page"><span>Page</span><input inputMode="numeric" aria-label="Page you’re on" placeholder="0" value={now} onChange={digits(setNow)} onBlur={save} onKeyDown={enter} /><span>of</span><input inputMode="numeric" aria-label="Pages in the book" placeholder="?" value={all} onChange={digits(setAll)} onBlur={save} onKeyDown={enter} /></p>
 }
+
+// "Thriller, 336 pages": the narrowest genres we have, and how long it is.
+export function Tags({ book }) {
+  const g = book.genres || [], kinds = g.length > 1 ? g.filter(x => x !== 'Fiction' && x !== 'Non-fiction') : g
+  return kinds.length || book.pages ? <span className="bk-tags">{kinds.slice(0, 2).map(k => <i key={k}>{k}</i>)}{book.pages && <em>{book.pages} pages</em>}</span> : null
+}

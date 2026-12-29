@@ -1,10 +1,13 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { fillIn } from '../lib/openLibrary'
 
 const NOPE = 'That didn’t save. Check your connection and try again.'
 const must = ({ data, error }) => { if (error) throw new Error(NOPE); return data }
-const looked = new Set() // once a visit is enough
+const KEYS = ['cover_url', 'pages', 'about', 'genres'], KEY = 'lifeos-books-looked', WEEK = 6048e5
+// Books that had nothing to find aren't asked about again for a week.
+const looked = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {} } catch { return {} } })()
+const remember = id => { looked[id] = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(looked)) } catch { /* private window */ } }
 
 export function useBooks(user) {
   const me = user.id, [books, setBooks] = useState(null), [failed, setFailed] = useState(false)
@@ -18,16 +21,21 @@ export function useBooks(user) {
     async remove(id) { must(await supabase.from('books').delete().eq('id', id).select()); setBooks(l => l.filter(b => b.id !== id)) },
   }), [me])
 
-  // Quietly look up covers that are missing, and how long the book you're reading is.
+  // Quietly look up what's missing, one book at a time, and never over something you've typed.
+  const latest = useRef(books), going = useRef(false)
+  useEffect(() => { latest.current = books }, [books])
   useEffect(() => {
-    const gaps = (books || []).filter(b => !looked.has(b.id) && (!b.cover_url || (b.status === 'reading' && !b.pages)))
-    if (!gaps.length) return
-    gaps.forEach(b => looked.add(b.id))
+    if (going.current || !books) return
+    const next = () => latest.current.find(b => !(Date.now() - looked[b.id] < WEEK) && KEYS.some(k => b[k] == null)), first = next()
+    if (!first) return
+    going.current = true
     ;(async () => {
-      for (const b of gaps) {
-        const got = await fillIn(b), patch = { ...(!b.cover_url && got.cover_url ? { cover_url: got.cover_url } : {}), ...(!b.pages && got.pages ? { pages: got.pages } : {}) }
-        if (Object.keys(patch).length) await acts.change(b.id, patch).catch(() => looked.delete(b.id))
+      for (let b = first; b; b = next()) {
+        remember(b.id)
+        const got = await fillIn(b), now = latest.current.find(x => x.id === b.id), patch = now && Object.fromEntries(KEYS.filter(k => got[k] != null && now[k] == null).map(k => [k, got[k]]))
+        if (patch && Object.keys(patch).length) await acts.change(b.id, patch).catch(() => {})
       }
+      going.current = false
     })()
   }, [books, acts])
 
