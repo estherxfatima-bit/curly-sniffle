@@ -24,11 +24,12 @@ import TaskCarryoverModal from './TaskCarryoverModal'
 import TimeBlockModal from './TimeBlockModal'
 import TimerWidget from './TimerWidget'
 import TodoOpen, { Pick } from './TodoOpen'
+import useConfetti from '../../hooks/useConfetti'
 
 let askedOn = null // the day we last asked about what's left, so changing day and back doesn't ask again
 
 export default function DailyTodos({ date, weekTasks = [], onDateChange, onWeekChange }) {
-  const { user, session } = useAuth(), timing = useTimer()?.timer?.todoId, { spaces } = useBusinessSpaces()
+  const { user, session } = useAuth(), timing = useTimer()?.timer?.todoId, { spaces } = useBusinessSpaces(), { burst, confettiNode } = useConfetti()
   const today = format(new Date(), 'yyyy-MM-dd'), week = format(startOfWeek(parseISO(date), { weekStartsOn: 1 }), 'yyyy-MM-dd')
   const [held, setHeld] = useState({ date: null, list: [] }), [failed, setFailed] = useState(false), [problem, setProblem] = useState('')
   const [text, setText] = useState(''), [row, setRow] = useState({ category: null, priority_level: null }), [typing, setTyping] = useState(false), [busy, setBusy] = useState(false)
@@ -156,7 +157,7 @@ export default function DailyTodos({ date, weekTasks = [], onDateChange, onWeekC
   const choices = here.filter(t => !t.complete && !t.pinned), spare = saved.length ? saved : cats
   const actions = { update, main, timer: todo => setPanel({ kind: 'timer', todo }), move, toBusiness: spaces.length ? todo => setPanel({ kind: 'send', todo }) : null, remove }
   const inside = t => open === t.id && <TodoOpen key={t.id} todo={t} cats={cats} goals={goals} timing={timing === t.id} today={today} actions={actions} />
-  const tick = t => <button type="button" className="wk-tick" aria-pressed={!!t.complete} aria-label={`${t.complete ? 'Not finished after all' : 'Done'}: ${t.text}`} onClick={() => update(t, { complete: !t.complete })}><Mark state={t.complete ? 'done' : ''} /></button>
+  const tick = t => <button type="button" className="wk-tick" aria-pressed={!!t.complete} aria-label={`${t.complete ? 'Not finished after all' : 'Done'}: ${t.text}`} onClick={e => { if (!t.complete) burst(e.clientX, e.clientY); update(t, { complete: !t.complete }) }}><Mark state={t.complete ? 'done' : ''} /></button>
   const about = t => {
     const subs = t.subtasks || [], bits = [timing === t.id && 'Timing now', t.archived && 'Moved to another day', t.scheduled_time && `At ${t.scheduled_time}`, t.duration_minutes && T.lengthOf(t.duration_minutes), subs.length > 0 && `${subs.filter(s => s.complete).length} of ${subs.length} steps`,
       t.carried_from && !t.archived && `Left from ${T.dayName(t.carried_from, today)}`, t.from_nudge && 'From a nudge', t.weekly_task_ref_id && 'On this week’s list', t.business_item_id && 'Also in Business', t.is_private && !t.business_item_id && 'Only you see this'].filter(Boolean)
@@ -166,6 +167,7 @@ export default function DailyTodos({ date, weekTasks = [], onDateChange, onWeekC
 
   return (
     <div className="wk td">
+      {confettiNode}
       <header>
         <div><h2>{heading}</h2>{ready && here.length > 0 && <p>{done.length} of {here.length} done{urgent ? `, ${urgent} urgent` : ''}</p>}</div>
         {ready && here.length > 0 && <Ring pct={Math.round((done.length / here.length) * 100)} size={92} />}
