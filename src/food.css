@@ -228,3 +228,5 @@ div.fd-days:not(.fd-chips) { display: flex; flex-wrap: wrap; align-items: center
 .fd-recipe .fd-by .fd-chips { margin: 0; }
 .wk-side .fd-build section > h3:first-child { margin-top: 24px !important; }
 @media (max-width: 768px) { .fd-build footer { bottom: calc(60px + env(safe-area-inset-bottom)); padding-bottom: 14px; box-shadow: 0 70px 0 var(--card-bg); } }
+.fd-saved { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; margin: 12px 0 16px !important; padding: 12px 16px; border-radius: 12px; background: var(--bg-2); font-size: 15.5px !important; }
+.fd-acts { flex-wrap: wrap; align-items: center; }
