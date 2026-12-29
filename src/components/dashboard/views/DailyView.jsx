@@ -25,6 +25,7 @@ import BusinessCard from '../../business/BusinessCard'
 import { useBusinessSpaces } from '../../../hooks/useBusinessSpaces'
 import { groupHabitsByTimeOfDay } from '../../../lib/habitUtils'
 import { StreakFlame, HabitName } from '../../shared/Drawn'
+import useConfetti from '../../../hooks/useConfetti'
 
 export const CARD_LABELS = {
   quote: 'Daily quote',
@@ -69,6 +70,7 @@ export default function DailyView({
 }) {
   const { look } = useLook()
   const isMember = useBusinessSpaces().spaces.length > 0
+  const { burst, confettiNode } = useConfetti()
   // One priority is part of the to-do card now.
   const order = (cardOrder?.length ? cardOrder : DEFAULT_ORDER).filter(c => c.id !== 'priority')
   const groups = groupHabitsByTimeOfDay(habits), habitsDone = habits.filter(h => h.done).length
@@ -108,7 +110,7 @@ export default function DailyView({
         {groups.map(group => <section key={group.key}>
           {groups.length > 1 && <h3>{group.label}</h3>}
           <div className="td-tiles">{group.habits.map(h => (
-            <button type="button" key={h.id} data-find={h.id} aria-pressed={h.done} onClick={e => { e.stopPropagation(); onToggleHabit(h) }}><HabitName habit={h} size={34} />{h.done && h.streak >= 3 && <small><StreakFlame /> {h.streak}</small>}<Mark state={h.done ? 'done' : ''} /></button>
+            <button type="button" key={h.id} data-find={h.id} aria-pressed={h.done} onClick={e => { e.stopPropagation(); if (!h.done) burst(e.clientX, e.clientY); onToggleHabit(h) }}><HabitName habit={h} size={34} />{h.done && h.streak >= 3 && <small><StreakFlame /> {h.streak}</small>}<Mark state={h.done ? 'done' : ''} /></button>
           ))}</div>
         </section>)}
         <RoutinesToday userId={user.id} date={today} />
@@ -204,6 +206,7 @@ export default function DailyView({
 
   return (
     <div>
+      {confettiNode}
       {focusMode ? (
         <div style={{ maxWidth: 680, margin: '0 auto' }}>{CARDS.todos}</div>
       ) : (

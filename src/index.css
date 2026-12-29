@@ -758,6 +758,12 @@ input[type="range"]::-webkit-slider-thumb {
   100% { transform: translateY(110vh) rotate(800deg) scale(0.7); opacity: 0; }
 }
 
+/* Small click-point burst (useConfetti) — distinct from the full-screen confettiFall rain above */
+@keyframes confetti-piece {
+  0%   { transform: translate(0, 0) rotate(0deg); opacity: 1; }
+  100% { transform: translate(var(--dx), var(--dy)) rotate(var(--rot)); opacity: 0; }
+}
+
 /* ── Drag handle ── */
 .drag-handle { color: var(--text-3); cursor: grab; }
 .drag-handle:active { cursor: grabbing; }
