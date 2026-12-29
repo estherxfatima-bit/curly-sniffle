@@ -10,15 +10,18 @@ import { Chips, Effort, Facts, Pic, Rough, Switch } from './bits'
 const short = d => format(parseISO(d), 'EEE'), long = d => format(parseISO(d), 'EEEE')
 const HOW_MANY = { breakfast: 1, lunch: 1, dinner: 2 } // what "Choose for me" ticks
 
+const NONE = { breakfast: [], lunch: [], dinner: [], snack: [] }
+
 // First pick what you fancy, then say when. Nothing goes in the week until you save it.
-export default function Build({ days, today, rows, data, counts, people, habit, setHabit, onSave, onClose }) {
+export default function Build({ days, today, rows, data, counts, people, habit, setHabit, saved, cleared, onClear, onUnclear, note: problem, onSave, onClose }) {
   const { meals, tastes } = data, { busy, note, run } = useSave()
   const [step, setStep] = useState('pick'), [slot, setSlot] = useState('breakfast'), [effort, setEffort] = useState(0), [text, setText] = useState('')
-  const [picks, setPicks] = useState({ breakfast: [], lunch: [], dinner: [], snack: [] }) // recipe ids, or { own: 'Mince' }
+  const [picks, setPicks] = useState(NONE) // recipe ids, or { own: 'Mince' }
   const [when, setWhen] = useState({}), [fresh, setFresh] = useState([]), [extras, setExtras] = useState({}), [open, setOpen] = useState(null)
   const free = s => days.filter(d => d >= today && !rows.some(r => r.day === d && r.slot === s)), mealOf = id => meals.find(m => m.id === id), nameOf = id => mealOf(id)?.name || id
   const share = next => setWhen(Object.fromEntries(SLOTS.map(s => [s, shareDays(next[s], free(s))])))
   const change = next => { setPicks(next); share(next) }, flip = id => change({ ...picks, [slot]: picks[slot].includes(id) ? picks[slot].filter(x => x !== id) : [...picks[slot], id] })
+  const restart = () => { setPicks(NONE); setWhen({}); setFresh([]); setExtras({}); setOpen(null); setText(''); setStep('pick') }
   const own = () => { const t = text.trim(); if (!t) return; const known = meals.find(m => m.name.toLowerCase() === t.toLowerCase())?.id || t; if (!picks[slot].includes(known)) flip(known); setText('') }
   const choose = () => {
     const energy = { 0: 'normal', 1: 'low', 2: 'normal', 3: 'up' }[effort], next = { ...picks }
@@ -36,6 +39,9 @@ export default function Build({ days, today, rows, data, counts, people, habit, 
     <Side title="Build my week" onClose={onClose}>
       <div className="fd-fill fd-build">
         <p className="wk-quiet">Tick what you fancy. One pick means the same thing all week. Two or more share the days.</p>
+        {cleared ? <p className="fd-saved" role="status"><span>Cleared. You’re starting from an empty week.</span><button type="button" className="wk-link" onClick={() => { restart(); onUnclear() }}>Undo</button></p>
+          : saved > 0 && <p className="fd-saved"><span>{saved} {saved === 1 ? 'meal is' : 'meals are'} already planned. New picks go in the gaps.</span><button type="button" className="wk-link" onClick={() => { restart(); onClear() }}>Clear and start over</button></p>}
+        {problem}
         <Chips label="Meal" options={SLOTS.map(s => [s, `${cap(s)}${picks[s].length ? ` (${picks[s].length})` : ''}`])} on={slot} pick={setSlot} />
         {!free(slot).length ? <p className="wk-quiet">{cap(slot)} is already full for the rest of this week.</p> : <>
           <div className="fd-by"><span>Effort</span><Chips label="Effort" options={[[0, 'Any'], ...Object.entries(EFFORT).map(([n, name]) => [Number(n), name])]} on={effort} pick={setEffort} /></div>
@@ -44,7 +50,7 @@ export default function Build({ days, today, rows, data, counts, people, habit, 
           {!list.length && <p className="wk-quiet">Nothing like that for {slot}. Try another effort, or type something below.</p>}
           <form onSubmit={e => { e.preventDefault(); own() }}><input aria-label="Add something else" placeholder="Something else, like chicken mince" maxLength={120} value={text} onChange={e => setText(e.target.value)} />{text.trim() && <button className="btn fd-more">Add</button>}</form>
         </>}
-        <footer><button type="button" className="btn btn-career" disabled={!all} onClick={() => setStep('when')}>{all ? `Choose the days (${all} picked)` : 'Choose the days'}</button><button type="button" className="wk-link" onClick={choose}>Choose for me</button></footer>
+        <footer><button type="button" className="btn btn-career" disabled={!all} onClick={() => setStep('when')}>{all ? `Choose the days (${all} picked)` : 'Choose the days'}</button><button type="button" className="wk-link" onClick={choose}>Choose for me</button>{all > 0 && <button type="button" className="wk-link" onClick={restart}>Clear my picks</button>}</footer>
       </div>
     </Side>
   )
@@ -69,7 +75,7 @@ export default function Build({ days, today, rows, data, counts, people, habit, 
           )
         })}</section>)}
         {note}
-        <footer><button type="button" className="btn btn-career" disabled={busy || !made.length} onClick={() => run(async () => { await onSave(made); onClose() })}>Save my week</button><button type="button" className="wk-link" onClick={choose}>Choose again for me</button></footer>
+        <footer><button type="button" className="btn btn-career" disabled={busy || !made.length} onClick={() => run(async () => { await onSave(made); onClose() })}>Save my week</button><button type="button" className="wk-link" onClick={choose}>Choose again for me</button><button type="button" className="wk-link" onClick={restart}>Start over</button></footer>
         <p className="wk-quiet">{made.filter(r => r.kind === 'meal').length} to cook{made.some(r => r.kind === 'leftovers') ? `, ${made.filter(r => r.kind === 'leftovers').length} already made by then` : ''}. {made.length > 0 && <><Rough cost={shopCost(shoppingList([...rows, ...made], meals, data.marks, data.earlier))} budget={habit.budget} />.</>}</p>
       </div>
     </Side>
