@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react'
+import '../habits.css'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../hooks/useAuth'
 import { format, startOfWeek, addDays, subDays, startOfMonth, addMonths, subMonths, isSameWeek } from 'date-fns'
@@ -110,9 +111,10 @@ export default function HabitsPage() {
   }
 
   async function deleteHabit(id) {
-    if (!confirm('Delete this habit?')) return
+    if (!confirm("Delete this habit? It'll remove its whole history too — this can't be undone.")) return
     await supabase.from('habits').delete().eq('id', id)
     setHabits(prev => prev.filter(h => h.id !== id))
+    if (editing?.id === id) { setShowModal(false); setEditing(null) }
   }
 
   async function toggleLog(habit, dateStr) {
@@ -258,6 +260,8 @@ export default function HabitsPage() {
           logsByHabit={logsByHabit}
           sims={sims}
           onToggleLog={toggleLog}
+          onEdit={h => { setEditing(h); setShowModal(true) }}
+          onDelete={deleteHabit}
         />
       ) : view === 'week' ? (
         <div>
@@ -295,11 +299,13 @@ export default function HabitsPage() {
           onPrevMonth={() => setMonthDate(prev => subMonths(prev, 1))}
           onNextMonth={() => setMonthDate(prev => addMonths(prev, 1))}
           onToggleLog={toggleLog}
+          onEdit={h => { setEditing(h); setShowModal(true) }}
+          onDelete={deleteHabit}
         />
       )}
 
       {showModal && (
-        <HabitModal habit={editing} onClose={() => { setShowModal(false); setEditing(null) }} onSave={saveHabit} />
+        <HabitModal habit={editing} onClose={() => { setShowModal(false); setEditing(null) }} onSave={saveHabit} onDelete={deleteHabit} />
       )}
     </div>
   )

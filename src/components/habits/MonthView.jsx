@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { format, isSameMonth, startOfMonth, endOfMonth, startOfWeek, addDays, subDays } from 'date-fns'
-import { ChevronLeft, ChevronRight, Check, Snowflake } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Check, Snowflake, Edit2, Trash2 } from 'lucide-react'
 import ArcRing from '../ui/ArcRing'
 import { habitColor, monthStats, dayStatus, DAY_NAMES } from '../../lib/habitUtils'
-import { StreakFlame, HabitPicture } from '../shared/Drawn'
+import { StreakFlame, HabitName } from '../shared/Drawn'
 
 const CELL = 18
 const HEATMAP_WEEKS = 13 // ~3 months
@@ -87,12 +87,12 @@ function CompletionHeatmap({ habits, logsByHabit, today }) {
   )
 }
 
-export default function MonthView({ habits, logsByHabit, sims, monthDate, today, onPrevMonth, onNextMonth, onToggleLog }) {
+export default function MonthView({ habits, logsByHabit, sims, monthDate, today, onPrevMonth, onNextMonth, onToggleLog, onEdit, onDelete }) {
   const [tab, setTab] = useState('overview')
   const isCurrentMonth = isSameMonth(monthDate, today)
 
   if (habits.length === 0) {
-    return <div className="empty-state"><p>No habits yet.</p></div>
+    return <div className="empty-state"><p>No habits yet. Add your first one above.</p></div>
   }
 
   const monthStart = startOfMonth(monthDate)
@@ -147,12 +147,15 @@ export default function MonthView({ habits, logsByHabit, sims, monthDate, today,
           return (
             <div key={habit.id} className="card" style={{ padding: 14 }}>
               <div className="flex items-center justify-between gap-2 wrap mb-3">
-                <div className="flex items-center gap-2">
-                  <HabitPicture emoji={habit.emoji} size={34} />
-                  <span style={{ fontSize: 13, fontWeight: 600 }}>{habit.name}</span>
-                  <span style={{ width: 9, height: 9, borderRadius: '50%', background: color, display: 'inline-block' }} />
+                <div className="flex items-center gap-2" style={{ minWidth: 0 }}>
+                  <HabitName habit={habit} size={34} />
+                  <span style={{ width: 9, height: 9, borderRadius: '50%', background: color, display: 'inline-block', flexShrink: 0 }} />
                 </div>
-                <ArcRing value={stats.completionPct} max={100} size={36} strokeWidth={4} color={color} label={`${stats.completionPct}%`} fontSize={8} />
+                <div className="flex items-center gap-1" style={{ flexShrink: 0 }}>
+                  <ArcRing value={stats.completionPct} max={100} size={36} strokeWidth={4} color={color} label={`${stats.completionPct}%`} fontSize={8} />
+                  <button className="btn-icon btn" onClick={() => onEdit(habit)}><Edit2 size={12} /></button>
+                  <button className="btn-icon btn" onClick={() => onDelete(habit.id)}><Trash2 size={13} /></button>
+                </div>
               </div>
 
               {/* Calendar grid: Mon-Sun rows, weeks across */}

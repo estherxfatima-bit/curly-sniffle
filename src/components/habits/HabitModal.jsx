@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
-import { X } from 'lucide-react'
+import { Trash2, X } from 'lucide-react'
 import { DAY_NAMES } from '../../lib/habitUtils'
 import useLockBodyScroll from '../../hooks/useLockBodyScroll'
 import { HABIT_PICTURES } from '../../lib/drawn'
@@ -22,7 +22,7 @@ const TIME_OF_DAY_OPTIONS = [
   { value: 'pm', label: 'PM' },
 ]
 
-export default function HabitModal({ habit, onClose, onSave }) {
+export default function HabitModal({ habit, onClose, onSave, onDelete }) {
   useLockBodyScroll()
   const isNew = !habit?.id
   const [form, setForm] = useState({
@@ -154,11 +154,14 @@ export default function HabitModal({ habit, onClose, onSave }) {
           </div>
         </div>
 
-        <div className="flex gap-2 justify-end mt-2">
-          <button className="btn btn-ghost" onClick={onClose}>Cancel</button>
-          <button className="btn btn-personal" style={{ color: '#fff' }} onClick={save} disabled={saving}>
-            {saving ? 'Saving…' : isNew ? 'Add habit' : 'Save changes'}
-          </button>
+        <div className="flex items-center justify-between gap-2 mt-2">
+          {!isNew && onDelete && <button type="button" className="btn btn-ghost btn-sm" onClick={() => onDelete(habit.id)}><Trash2 size={13} /> Delete</button>}
+          <div className="flex gap-2 justify-end" style={{ marginLeft: 'auto' }}>
+            <button className="btn btn-ghost" onClick={onClose}>Cancel</button>
+            <button className="btn btn-personal" style={{ color: '#fff' }} onClick={save} disabled={saving}>
+              {saving ? 'Saving…' : isNew ? 'Add habit' : 'Save changes'}
+            </button>
+          </div>
         </div>
       </div>
     </div>,
