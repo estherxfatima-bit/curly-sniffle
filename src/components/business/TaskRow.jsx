@@ -3,14 +3,16 @@ import { format, parseISO } from 'date-fns'
 import { Check, ExternalLink, CalendarPlus, Flame, Lock, Flag, Repeat, ListChecks } from 'lucide-react'
 import { EFFORT, areaStyle, isPressing } from '../../lib/business'
 import { PRIORITY_LABELS, PRIORITY_COLORS } from '../../lib/constants'
+import useTaskContextMenu from '../../hooks/useTaskContextMenu'
 import PriorityDot from '../shared/PriorityDot'
 import DueLabel from './DueLabel'
 import Face from './Face'
 import GiveTo from './GiveTo'
 
 // One task: a table row in the task list, or a shorter line (brief) in a widget.
-export default function TaskRow({ item, area, members, onToggle, onEdit, onPull, pulled, showArea, waitingOn = [], onPriority, brief, selected, onSelect, onGive, project, colour }) {
+export default function TaskRow({ item, area, members, onToggle, onEdit, onPull, pulled, showArea, waitingOn = [], onPriority, brief, selected, onSelect, onGive, project, colour, onDuplicate, onFollowUp }) {
   const [menu, setMenu] = useState(false)
+  const { onContextMenu, menu: contextMenu } = useTaskContextMenu(item, { onToggle, onDuplicate, onFollowUp })
   const owner = members.find(m => m.user_id === item.owner_id)
   const others = (item.collaborator_ids || []).map(id => members.find(m => m.user_id === id)).filter(Boolean)
   const inToday = pulled?.today.includes(item.id), inWeek = pulled?.week.includes(item.id)
@@ -34,7 +36,8 @@ export default function TaskRow({ item, area, members, onToggle, onEdit, onPull,
   ].filter(Boolean)
 
   return (
-    <div className={`business-task ${brief ? 'brief' : ''}`}>
+    <div className={`business-task ${brief ? 'brief' : ''}`} onContextMenu={onContextMenu}>
+      {contextMenu}
       <div className="business-task-tick">
         {onSelect && <input type="checkbox" checked={selected} onChange={() => onSelect(item.id)} aria-label={`Select ${item.title}`} />}
         <button className={`toggle-dot ${item.done ? 'done' : ''}`} onClick={() => onToggle(item)} aria-label={item.done ? `Reopen ${item.title}` : `Mark ${item.title} as done`}>

@@ -319,6 +319,28 @@ function BusinessView({ chosen, spaces, onSwitch, onNewSpace }) {
   }
   const toggle = item => move(item, item.done ? 'todo' : 'done')
 
+  async function duplicate(item) {
+    const { data: saved, error: err } = await supabase.from('business_items').insert({
+      space_id: item.space_id, area_id: item.area_id, kind: item.kind, title: `${item.title} (copy)`,
+      detail: item.detail, url: item.url, owner_id: item.owner_id, collaborator_ids: item.collaborator_ids || [],
+      section_id: item.section_id, project_id: item.project_id, labels: item.labels || [],
+      start_date: item.start_date, due_date: item.due_date, effort: item.effort, is_milestone: item.is_milestone,
+      priority_level: item.priority_level, repeats: item.repeats, meeting_id: item.meeting_id,
+      subtasks: (item.subtasks || []).map(s => ({ ...s, complete: false })),
+      created_by: user.id,
+    }).select().single()
+    if (err) { setError(`Couldn't duplicate it: ${err.message}`); return }
+    patchData('items', list => [...list, saved])
+    setNotice({ text: `Duplicated: ${item.title}`, undo: () => { patchData('items', list => list.filter(i => i.id !== saved.id)); supabase.from('business_items').delete().eq('id', saved.id) } })
+  }
+
+  // Opens it prefilled, same as any new task — nothing's created until it's saved.
+  const followUp = item => add({
+    area_id: item.area_id, project_id: item.project_id, section_id: item.section_id,
+    title: `Follow up: ${item.title}`, owner_id: item.owner_id, priority_level: item.priority_level,
+    due_date: format(addDays(new Date(), 1), 'yyyy-MM-dd'),
+  })
+
   async function pull(item, to) {
     const { error: err } = await pullBusinessItem(item, { to, date: planDates()[to], userId: user.id, spaceName: spaceOf(item).name })
     if (err) { setError(`Couldn't pull it in: ${err.message}`); return }
@@ -476,6 +498,7 @@ function BusinessView({ chosen, spaces, onSwitch, onNewSpace }) {
       key={`${area?.id || space.id}${project?.id}${params.get('view')}`} userId={user.id} quick={project ? '' : params.get('view')} project={project} projects={area && !project ? projects.filter(p => p.area_id === area.id) : projects}
       items={items} blockers={blockers} sections={sections} areas={areas} members={members} pulled={pulled} areaId={project ? null : area?.id}
       onAdd={add} onEdit={setModal} onToggle={toggle} onPull={pull} onPatch={patchTasks} onTemplates={() => setTemplatesFor(area)} onNewProject={newProject} onLook={lookProject} onSections={{ add: addSection, rename: renameSection, arrange: arrangeSections, remove: removeSection }}
+      onDuplicate={duplicate} onFollowUp={followUp}
     />
   )
   const notes = <NotesView key={`notes-${area?.id || space.id}`} space={space} area={area} userId={user.id} data={data} openId={params.get('id')} onAdd={add} onEdit={setModal} onToggle={toggle} onChanged={load} onError={fail} />
