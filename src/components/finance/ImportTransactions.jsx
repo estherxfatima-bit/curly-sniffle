@@ -249,12 +249,15 @@ export default function ImportTransactions({ userId, myName, categoryRules, exis
       for (const r of spendRows) {
         const splitGroupId = (r.showSplit && r.splits?.length > 1) ? crypto.randomUUID() : null
         const parts = splitGroupId ? r.splits : [{ amount: r.amount, category: r.category }]
+        const factor = r.is_shared ? (Number(r.shared_pct) || 100) / 100 : 1
         for (const part of parts) {
+          const full = parseFloat(part.amount) || 0
           toInsert.push({
-            user_id: userId, name: r.description, amount: parseFloat(part.amount) || 0,
+            user_id: userId, name: r.description, amount: Math.round(full * factor * 100) / 100,
             category: part.category, date: r.date,
             import_id: importId, import_hash: splitGroupId ? null : r.source_hash,
             is_transfer: r.is_transfer, is_shared: r.is_shared, shared_note: r.shared_note || null,
+            shared_total_amount: r.is_shared ? full : null,
             split_group_id: splitGroupId, account_label: accountLabel || null,
           })
         }
@@ -479,6 +482,7 @@ function ReviewRow({ row: r, idx, debts, updateRow, toggleSplit, updateSplitPart
             {r.bill ? `, already in your Bills as ${r.bill}` : ''}
             {r.is_transfer ? ', your own money moving, not counted' : ''}
             {r.is_debt_payment ? `, paying off ${debts.find(d => d.id === r.debt_id)?.name || 'a debt'}` : ''}
+            {r.is_shared ? `, your share only — £${((Number(r.amount) || 0) * (Number(r.shared_pct) || 100) / 100).toFixed(2)} of £${Number(r.amount).toFixed(2)}` : ''}
           </p>
         </div>
         <span style={{ fontSize: 15, fontWeight: 500, whiteSpace: 'nowrap' }}>£{Number(r.amount).toFixed(2)}</span>
@@ -522,11 +526,21 @@ function ReviewRow({ row: r, idx, debts, updateRow, toggleSplit, updateSplitPart
           )}
 
           <label className="flex items-center gap-2" style={{ fontSize: 15 }}>
-            <input type="checkbox" checked={r.is_shared} onChange={e => updateRow(idx, { is_shared: e.target.checked })} />
+            <input type="checkbox" checked={r.is_shared} onChange={e => updateRow(idx, { is_shared: e.target.checked, shared_pct: e.target.checked ? (Number(r.shared_pct) && Number(r.shared_pct) !== 100 ? r.shared_pct : 50) : r.shared_pct })} />
             Shared, or someone’s paying me back
           </label>
           {r.is_shared && (
-            <input placeholder="Note (e.g. split with housemate)" value={r.shared_note || ''} onChange={e => updateRow(idx, { shared_note: e.target.value })} style={{ fontSize: 15 }} />
+            <>
+              <input placeholder="Note (e.g. split with housemate)" value={r.shared_note || ''} onChange={e => updateRow(idx, { shared_note: e.target.value })} style={{ fontSize: 15 }} />
+              <label className="flex items-center gap-2" style={{ fontSize: 15 }}>
+                Your share
+                <input type="number" min={1} max={100} value={r.shared_pct ?? 50} onChange={e => updateRow(idx, { shared_pct: Math.min(100, Math.max(1, Number(e.target.value) || 0)) })} style={{ fontSize: 15, width: 60 }} />
+                %
+              </label>
+              <p style={{ fontSize: 14, color: 'var(--text-3)' }}>
+                You pay £{((Number(r.amount) || 0) * (Number(r.shared_pct) || 0) / 100).toFixed(2)} of £{Number(r.amount).toFixed(2)}
+              </p>
+            </>
           )}
 
           {!r.is_debt_payment && (
