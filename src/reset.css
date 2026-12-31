@@ -1,0 +1,15 @@
+/* The Sunday reset on the dashboard */
+.rs.wk { max-width: none; }
+.rs-card { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; padding: 20px 22px 20px 26px; border-radius: 18px; background: var(--card-bg); }
+.wk .rs-card h2 { font-size: 22px; font-weight: 600; letter-spacing: -.02em; }
+.wk .rs-card p { margin-top: 4px; font-size: 16px; color: var(--text-2); }
+.rs-card > span { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; }
+.rs-steps { margin: 14px 0 22px; padding: 0; list-style: none; }
+.rs-steps li { display: flex; align-items: center; gap: 14px; padding: 16px 0; border-bottom: 1px solid var(--border); }
+.rs-steps li > div { flex: 1; min-width: 0; }
+.rs-steps b { display: block; font-size: 18px; font-weight: 600; }
+.rs-steps small { display: block; margin-top: 2px; font-size: 15px; line-height: 1.35; color: var(--text-2); }
+.rs-steps .done b { color: var(--text-2); }
+.rs-tick { display: grid; place-items: center; flex: none; width: 36px; height: 36px; padding: 0; border: 2.5px solid var(--border); border-radius: 50%; background: none; color: #fff; }
+.done .rs-tick { border-color: var(--career); background: var(--career); }
+@media (max-width: 600px) { .rs-card > span { width: 100%; justify-content: space-between; } }

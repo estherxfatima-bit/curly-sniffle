@@ -5,7 +5,7 @@ import { Effort, Chips, Pic, Facts } from './bits'
 import Filters from './Filters'
 
 export default function Recipes({ data, me, onOpen, onAdd, onPictures }) {
-  const [meal, setMeal] = useState('all'), [filter, setFilter] = useState(NO_FILTER), [q, setQ] = useState(''), { meals, tastes } = data, bare = meals.filter(m => m.user_id === me && !m.image_url)
+  const [meal, setMeal] = useState('all'), [filter, setFilter] = useState(NO_FILTER), [q, setQ] = useState(''), { tastes } = data, meals = [...new Map([...data.meals, ...data.given].map(m => [m.id, m])).values()], bare = meals.filter(m => m.user_id === me && !m.image_url)
   const kinds = [['all', 'All'], ...[...SLOTS, 'side'].filter(s => meals.some(m => m.meals?.includes(s))).map(s => [s, cap(s)]), ...(Object.values(tastes).some(t => t.favourite) ? [['fav', 'Favourites']] : [])]
   const list = meals.filter(m => (meal === 'all' || (meal === 'fav' ? tastes[m.id]?.favourite : m.meals?.includes(meal))) && fits(m, filter, tastes) && m.name.toLowerCase().includes(q.trim().toLowerCase())).sort((a, b) => a.name.localeCompare(b.name))
   if (!meals.length) return <div className="fd-none"><h2>Start with what you already eat</h2><p>Paste a TikTok or recipe link, add a screenshot, or just type a name.</p><button type="button" className="btn btn-career" onClick={onAdd}>Add a recipe</button></div>

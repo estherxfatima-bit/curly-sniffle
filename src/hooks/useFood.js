@@ -11,19 +11,22 @@ export function useFood(user, monday) {
   const me = user.id, [data, setData] = useState(null), [failed, setFailed] = useState(false)
   const load = useCallback(async () => {
     try {
-      const [members, links] = await Promise.all([supabase.from('food_members').select('*').then(must), supabase.from('accountability_partners').select('partner_id').eq('user_id', me).eq('status', 'accepted').then(must)])
+      const [members, shares, links] = await Promise.all([supabase.from('food_members').select('*').then(must), supabase.from('partner_shares').select('owner_id, viewer_id').eq('kind', 'recipes').then(r => r.data || []), supabase.from('accountability_partners').select('partner_id').eq('user_id', me).eq('status', 'accepted').then(must)])
       const mine = members.find(m => m.user_id === me && m.joined), invites = members.filter(m => m.user_id === me && !m.joined)
       const groups = members.length ? await supabase.from('food_groups').select('*').then(must) : [], group = mine ? groups.find(g => g.id === mine.group_id) : null
       const team = group ? members.filter(m => m.group_id === group.id) : [], joined = team.filter(m => m.joined).map(m => m.user_id)
       const home = group?.together ? group.created_by : me, shopHome = group?.created_by || me, eaters = group?.together ? [home] : joined.length ? joined : [me]
-      const people = [...new Set([...links.map(l => l.partner_id), ...members.map(m => m.user_id), ...groups.map(g => g.created_by)])].filter(id => id !== me)
-      const [meals, tastes, plan, marks, fridge, names, known] = await Promise.all([
-        supabase.from('saved_meals').select('*').in('user_id', joined.length ? joined : [me]).order('created_at').then(must), supabase.from('food_tastes').select('*').eq('user_id', me).then(must),
+      const from = shares.filter(s => s.viewer_id === me && !joined.includes(s.owner_id)).map(s => s.owner_id)
+      const people = [...new Set([...from, ...links.map(l => l.partner_id), ...members.map(m => m.user_id), ...groups.map(g => g.created_by)])].filter(id => id !== me)
+      const [own, given, tastes, plan, marks, fridge, names, known] = await Promise.all([
+        supabase.from('saved_meals').select('*').in('user_id', joined.length ? joined : [me]).order('created_at').then(must), from.length ? supabase.from('saved_meals').select('*').in('user_id', from).order('created_at').then(must) : [], supabase.from('food_tastes').select('*').eq('user_id', me).then(must),
         supabase.from('food_plan').select('*').in('user_id', eaters).gte('day', iso(addDays(parseISO(monday), -56))).lte('day', iso(addDays(parseISO(monday), 6))).order('day').then(must),
         supabase.from('food_shop').select('*').eq('user_id', shopHome).gte('week_start', iso(addDays(parseISO(monday), -84))).lte('week_start', monday).then(must), supabase.from('food_fridge').select('item').eq('user_id', shopHome).order('created_at').then(must), people.length ? supabase.from('profiles').select('id, display_name, email').in('id', people).then(must) : [],
         people.length ? supabase.from('business_members').select('user_id, display_name').in('user_id', people).then(r => r.data || []) : [], // the name they use in a shared business
       ])
-      return { monday, fridge: fridge.map(f => f.item), meals, plan, marks: marks.filter(m => m.week_start === monday), earlier: marks.filter(m => m.week_start < monday && !m.label), group, team, invites, groups, home, shopHome, joined, partners: links.map(l => l.partner_id), tastes: Object.fromEntries(tastes.map(t => [t.meal_id, t])), names: Object.fromEntries(names.map(p => [p.id, p.display_name || known.find(k => k.user_id === p.id && k.display_name)?.display_name || p.email?.split('@')[0]])) }
+      // Recipes someone shared can go in your week, unless the week is joint: the other person couldn't open them.
+      const meals = group ? own : [...own, ...given]
+      return { given, monday, fridge: fridge.map(f => f.item), meals, plan, marks: marks.filter(m => m.week_start === monday), earlier: marks.filter(m => m.week_start < monday && !m.label), group, team, invites, groups, home, shopHome, joined, partners: links.map(l => l.partner_id), tastes: Object.fromEntries(tastes.map(t => [t.meal_id, t])), names: Object.fromEntries(names.map(p => [p.id, p.display_name || known.find(k => k.user_id === p.id && k.display_name)?.display_name || p.email?.split('@')[0]])) }
     } catch (e) { console.error('[food]', e.message); return null }
   }, [me, monday])
   const refresh = useCallback(async () => { const got = await load(); if (got) setData(got); setFailed(!got) }, [load])

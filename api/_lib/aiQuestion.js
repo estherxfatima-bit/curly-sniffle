@@ -30,7 +30,7 @@ async function buildContext(userId) {
   const [goalsRes, tasksRes, habitsRes, logsRes, moodRes, varRes, budgetRes, todos] = await Promise.all([
     supabaseAdmin.from('goals').select('category, primary_goal').eq('user_id', userId).eq('quarter', quarter).eq('year', year),
     supabaseAdmin.from('weekly_tasks').select('area, specific_task, complete, carried_forward').eq('user_id', userId).eq('week_start', weekStart),
-    supabaseAdmin.from('habits').select('id, name').eq('user_id', userId),
+    supabaseAdmin.from('habits').select('id, name').eq('user_id', userId).eq('resting', false),
     supabaseAdmin.from('habit_logs').select('habit_id, log_date').eq('user_id', userId).gte('log_date', days[0]),
     supabaseAdmin.from('mood_logs').select('mood_score').eq('user_id', userId).gte('log_date', weekStart),
     supabaseAdmin.from('variable_expenses').select('amount, category').eq('user_id', userId).gte('date', monthStart),

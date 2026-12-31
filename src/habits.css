@@ -1,14 +1,87 @@
-/* Habit tiles for the Today view, matching the look of the Habits card on
-   the Daily dashboard (daily.css's .td-tiles) rather than inline styles. */
-.hb-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 10px; }
-.hb-tile { position: relative; }
-.hb-tile .hb-toggle { display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; padding: 11px 36px 11px 13px; border: 0; border-radius: 14px; background: var(--bg-2); text-align: left; font-size: 16px; font-weight: 500; line-height: 1.3; color: var(--text); }
-.hb-tile .habit-name { flex: 1; min-width: 0; }
-.hb-tile small { display: inline-flex; align-items: center; gap: 2px; font-size: 14px; color: var(--text-2); white-space: nowrap; }
-.hb-menu-btn { position: absolute; top: 8px; right: 8px; opacity: 0; transition: opacity 0.15s; }
-.hb-tile:hover .hb-menu-btn, .hb-tile:focus-within .hb-menu-btn, .hb-menu-btn[aria-expanded="true"] { opacity: 1; }
-.hb-menu { position: absolute; top: 34px; right: 8px; z-index: 20; padding: 6px; display: flex; flex-direction: column; gap: 2px; min-width: 120px; }
-@media (max-width: 600px) {
-  .hb-tiles { grid-template-columns: minmax(0, 1fr); }
-  .hb-menu-btn { opacity: 1; }
+/* ── Habits ── */
+.wk-head.hb-head { min-height: 168px; }
+.wk-head.hb-head > div { flex-direction: row; align-items: flex-end; gap: 24px; padding: 26px 30px 28px; }
+.hb-head > div > div { flex: 1; min-width: 0; container-type: inline-size; }
+.wk .hb-head > div > div p { margin: 0 0 8px; }
+.wk .hb-head .hb-run { flex: none; margin: 0; text-align: right; }
+.hb-run span, .hb-run b { display: block; color: inherit; }
+.hb-run b { font-size: 32px; font-weight: 700; line-height: 1.1; letter-spacing: -.03em; white-space: nowrap; }
+
+.hb-first { display: flex; align-items: center; gap: 28px; }
+.hb-coin { display: grid; place-items: center; flex: none; width: 136px; height: 136px; border-radius: 50%; background: var(--bg); }
+.hb-first > div { flex: 1; min-width: 0; container-type: inline-size; }
+.wk .hb-first p { margin: 0; }
+.wk .wk-head.hb-back h1 { margin: 6px 0 10px; font-size: clamp(2.2rem, 10cqi, 4.2rem); }
+.wk .hb-go { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; margin: 4px 0 0; }
+.wk .wk-head.hb-back .hb-main { background: var(--bg); color: var(--text); font-size: 18px; font-weight: 600; }
+.wk .mo-card.hb-wait { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
+
+.wk .mo-card.hb-wait > button { display: inline; width: auto; text-decoration: underline; }
+.wk .mo-card.hb-card > .btn { display: inline-block; align-self: flex-start; width: auto; padding: 12px 22px; background: var(--career); color: #fff; }
+.wk .hb-hint { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 24px; margin: -8px 0 22px; font-size: 16px; color: var(--text-2); }
+.hb-hint span + span { display: flex; gap: 20px; }
+.hb-group { margin-bottom: 26px; }
+.wk .hb-group h2, .wk .hb-resting h2 { margin-bottom: 12px; font-size: 19px; font-weight: 600; letter-spacing: -.015em; }
+.hb-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(238px, 1fr)); gap: 14px; }
+.hb-tile { position: relative; display: flex; flex-direction: column; gap: 14px; min-width: 0; padding: 20px; border-radius: 20px; background: var(--card-bg); }
+.hb-ring { position: relative; display: grid; place-items: center; flex: none; width: 92px; height: 92px; padding: 0; border: 3px solid var(--border); border-radius: 50%; background: none; }
+.wk .hb-ring:disabled { opacity: 1; }
+.hb-tile.done .hb-ring { border-color: var(--career); background: var(--bg-3); }
+.hb-ring > span { position: absolute; right: -4px; bottom: -4px; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--career); color: #fff; }
+@media (prefers-reduced-motion: no-preference) { .hb-tile.done .hb-ring > span { animation: hb-pop .28s ease-out; } @keyframes hb-pop { from { transform: scale(.3); } 65% { transform: scale(1.18); } } }
+.wk .hb-tile h3 { padding-right: 18px; font-size: 18.5px; font-weight: 600; line-height: 1.22; letter-spacing: -.01em; }
+.hb-tile small { display: block; margin-top: 4px; font-size: 15.5px; color: var(--text-2); }
+.hb-tile > p { display: flex; align-items: center; min-height: 38px; margin-top: auto !important; font-size: 15.5px !important; }
+.hb-low { padding: 8px 15px; border: 0; border-radius: 99px; background: var(--bg-3); font-size: 15px; font-weight: 500; line-height: 1.25; text-align: left; color: var(--text); }
+.hb-more { position: absolute; top: 12px; right: 8px; display: grid; place-items: center; width: 40px; height: 40px; border: 0; background: none; color: var(--text-2); }
+.hb-menu { position: absolute; top: 50px; right: 12px; z-index: 20; display: grid; min-width: 180px; padding: 6px; border: 1px solid var(--border); border-radius: 14px; background: var(--bg); box-shadow: var(--shadow-lg); }
+.hb-menu button { display: flex; align-items: center; gap: 10px; padding: 11px 12px; border: 0; border-radius: 9px; background: none; font-size: 15.5px; text-align: left; color: var(--text); }
+.hb-menu button:hover { background: var(--bg-2); }
+
+.hb-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); align-items: start; gap: 16px; }
+.hb-card header { display: flex; align-items: baseline; justify-content: space-between; gap: 6px 20px; flex-wrap: wrap; }
+.wk .mo-card.hb-card h2, .wk .mo-card.hb-nums h2, .wk .hb-wait h2 { font-size: 21px; font-weight: 600; letter-spacing: -.02em; }
+.hb-stamps { display: grid; grid-template-columns: repeat(10, 1fr); gap: 8px; margin: 18px 0 14px; }
+.hb-stamps i { display: grid; place-items: center; aspect-ratio: 1; border: 2px dashed var(--border); border-radius: 50%; }
+.hb-stamps .on { border: 0; background: var(--bg-3); }
+.hb-stamps img { width: 62% !important; height: auto !important; }
+.hb-treat { margin-top: 14px; }
+.hb-treat form { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.wk .hb-treat input { flex: 1; min-width: 200px; font-size: 16px; }
+.hb-nums dl { display: flex; flex-wrap: wrap; gap: 16px 34px; margin: 18px 0 16px; }
+.hb-nums dt { font-size: 15.5px; color: var(--text-2); }
+.hb-nums dd { margin: 2px 0 0; font-size: 29px; font-weight: 700; line-height: 1.15; letter-spacing: -.03em; }
+
+.hb-resting { margin-top: 34px; }
+.hb-resting ul, .hb-pick { margin: 0; padding: 0; list-style: none; }
+.hb-resting ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 0 32px; }
+.hb-resting li, .hb-pick label { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+:is(.hb-resting, .hb-pick) span { flex: 1; min-width: 0; }
+:is(.hb-resting, .hb-pick) b { display: block; font-size: 16.5px; font-weight: 600; line-height: 1.25; }
+:is(.hb-resting, .hb-pick) small { font-size: 15px; color: var(--text-2); }
+.hb-pick label { cursor: pointer; }
+.hb-foot { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 18px; font-size: 16px; }
+.wk.hb .btn-icon { padding: 6px; }
+.hb-nav { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; font-size: 17px; }
+.hb-nav button:not(.wk-link) { display: grid; place-items: center; width: 40px; height: 40px; border: 0; background: none; color: var(--text); }
+.hb-nav .wk-link { margin-left: 10px; }
+
+@media (max-width: 700px) {
+  .wk-head.hb-head > div { flex-direction: column; align-items: stretch; padding: 20px; }
+  .wk .hb-head .hb-run { display: flex; align-items: baseline; gap: 10px; text-align: left; }
+  .hb-run b { font-size: 22px; }
+  .hb-first { flex-direction: column; align-items: flex-start; gap: 18px; }
+  .hb-first > div { width: 100%; }
+  .hb-coin { width: 104px; height: 104px; }
+  .hb-tiles { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .hb-tile { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 2px 16px; align-items: center; padding: 14px 40px 14px 14px; }
+  .hb-ring { grid-row: 1 / 3; width: 74px; height: 74px; }
+  .hb-ring img { width: 42px !important; height: 42px !important; }
+  .hb-ring > span { width: 28px; height: 28px; }
+  .hb-tile > p { min-height: 0; margin-top: 6px !important; }
+  .hb-tile > div:not(.hb-menu) { align-self: end; }
+  .hb-tile > div:only-of-type:has(+ p:empty) { grid-row: 1 / 3; align-self: center; }
+  .hb-stamps { gap: 6px; }
+  .hb-nums dl { gap: 14px 26px; }
+  .hb-nums dd { font-size: 25px; }
 }
