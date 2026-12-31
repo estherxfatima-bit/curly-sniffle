@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { useLocation } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { format, parseISO, startOfWeek } from 'date-fns'
 import '../../weekly.css'
 import '../../daily.css'
@@ -9,6 +9,7 @@ import { useAuth } from '../../hooks/useAuth'
 import { useTimer } from '../../hooks/useTimer'
 import { useStored } from '../../hooks/useStored'
 import { useBusinessSpaces } from '../../hooks/useBusinessSpaces'
+import { paths } from '../../lib/business'
 import { PRIORITY_LABELS, PRIORITY_LEVELS, getQuarterFromDate, priorityRank } from '../../lib/constants'
 import { deleteCalendarEvent } from '../../lib/googleCalendar'
 import { autoPullToday } from '../../lib/businessPull'
@@ -102,6 +103,20 @@ export default function DailyTodos({ date, weekTasks = [], onDateChange, onWeekC
   const setTodos = change => setHeld(h => (h.date === date ? { date, list: change(h.list) } : h))
   const say = (what, e) => setProblem(`${what}: ${e.message}`)
 
+  // So a to-do pulled from Business can link back to it — just its area_id, fetched once per task.
+  const [bizAreas, setBizAreas] = useState({})
+  const bizIds = [...new Set(todos.filter(t => t.business_item_id).map(t => t.business_item_id))].join(',')
+  useEffect(() => {
+    const need = bizIds ? bizIds.split(',').filter(id => !(id in bizAreas)) : []
+    if (!need.length) return
+    let here = true
+    supabase.from('business_items').select('id, area_id').in('id', need).then(({ data }) => {
+      if (here && data) setBizAreas(prev => ({ ...prev, ...Object.fromEntries(data.map(r => [r.id, r.area_id])) }))
+    })
+    return () => { here = false }
+  }, [bizIds, bizAreas])
+  const bizLink = t => t.business_item_id && bizAreas[t.business_item_id] && <Link to={paths.task({ id: t.business_item_id, area_id: bizAreas[t.business_item_id] })} className="wk-link td-biz" title="Open in Business" onClick={e => e.stopPropagation()}>Open in Business</Link>
+
   // The list changes at once and goes back if it didn't save.
   async function update(todo, patch) {
     const was = Object.fromEntries(Object.keys(patch).map(k => [k, todo[k]])), put = p => setTodos(list => list.map(t => (t.id === todo.id ? { ...t, ...p } : t))), ticked = 'complete' in patch
@@ -194,7 +209,7 @@ export default function DailyTodos({ date, weekTasks = [], onDateChange, onWeekC
 
   const item = t => (
     <article key={t.id} data-find={t.id} className={`${t.complete ? 'done' : ''} ${t.archived ? 'moved' : ''} ${open === t.id ? 'is-open' : ''}`}>
-    <div className="td-row">{tick(t)}<button type="button" className="wk-name" aria-expanded={open === t.id} onClick={() => setOpen(open === t.id ? null : t.id)}><b>{t.text}</b>{about(t)}</button>{!t.complete && <High task={t} />}{size(t)}{pill(t)}</div>
+    <div className="td-row">{tick(t)}<button type="button" className="wk-name" aria-expanded={open === t.id} onClick={() => setOpen(open === t.id ? null : t.id)}><b>{t.text}</b>{about(t)}</button>{!t.complete && <High task={t} />}{size(t)}{pill(t)}{bizLink(t)}</div>
     {inside(t)}
     </article>)
 
@@ -208,7 +223,7 @@ export default function DailyTodos({ date, weekTasks = [], onDateChange, onWeekC
 
       {top ? (
         <div className={`td-main ${colours ? 'colour' : ''} ${top.complete ? 'done' : ''}`} data-find={top.id} style={colourVars(catOf(top).colour)}>
-          <div className="td-row">{tick(top)}<button type="button" className="wk-name" aria-expanded={open === top.id} onClick={() => setOpen(open === top.id ? null : top.id)}><small>Most important</small><b>{top.text}</b>{about(top)}</button><High task={top} />{size(top)}{pill(top)}</div>
+          <div className="td-row">{tick(top)}<button type="button" className="wk-name" aria-expanded={open === top.id} onClick={() => setOpen(open === top.id ? null : top.id)}><small>Most important</small><b>{top.text}</b>{about(top)}</button><High task={top} />{size(top)}{pill(top)}{bizLink(top)}</div>
           {inside(top)}
         </div>
       ) : ready && choices.length + fromWeek.length > 0 && date >= today && (
