@@ -46,6 +46,7 @@ export default function Requests({ businessOnly, onChanged }) {
           priority: t.priority_level,
           plan: async when => await put({ asked_by: null }) || (await pullBusinessItem(t, { ...when, userId: user.id, spaceName: space?.name })).error,
           giveBack: async why => await put({ owner_id: asker ? t.asked_by : null }) || (why ? (await supabase.from('business_comments').insert({ space_id: t.space_id, item_id: t.id, user_id: user.id, body: why })).error : null),
+          alreadyDone: () => put({ asked_by: null, done: true }),
           answer: { to_user_id: t.asked_by, type: 'business_task', link: paths.task(t), space_id: t.space_id },
         }
       }),
@@ -95,6 +96,7 @@ export default function Requests({ businessOnly, onChanged }) {
   }
   const yes = (ask, work) => reply(ask, work, `${ask.me} accepted your task`, ask.title)
   const no = (ask, why) => reply(ask, () => ask.giveBack(why), `${ask.me} can't take this one`, why ? `${ask.title}: ${why}` : ask.title)
+  const done = ask => reply(ask, ask.alreadyDone, `${ask.me} already did this`, ask.title)
 
   return (
     <section className={`business-requests ${businessOnly ? '' : 'everywhere'}`} aria-label="Task requests" data-find="requests">
@@ -117,6 +119,7 @@ export default function Requests({ businessOnly, onChanged }) {
           ) : (
             <div className="flex gap-2 wrap">
               <button className="btn btn-sm btn-business" disabled={busy === ask.id} onClick={() => setSaidYes(ask.id)}>Accept</button>
+              {ask.alreadyDone && <button className="btn btn-sm btn-ghost" disabled={busy === ask.id} onClick={() => done(ask)}>Already done</button>}
               <button className="btn btn-sm btn-ghost" disabled={busy === ask.id} onClick={() => setReturning({ id: ask.id, why: '' })}>Can't do it</button>
             </div>
           )}
