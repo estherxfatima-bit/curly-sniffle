@@ -233,12 +233,14 @@ export function perMonth(gap, date, now = new Date()) {
 }
 
 // ── Bringing in a bank file ──
+const CARD_PAYMENT_RE = /\b(credit card (payment|bill)|card repayment)\b/
+
 // Paying off your own card or moving money to your own account or pot isn't
 // spending. Money to a named person might be, so that's never assumed.
 export function isOwnMove(text, accounts = [], from = '', me = '') {
   const t = text.toLowerCase(), first = me.trim().toLowerCase().split(/\s+/)[0]
   if (first && new RegExp(`^(to |from |mr |mrs |ms |miss )?${first.replace(/[^a-z' -]/g, '.')}( [a-z'-]+){1,2}$`).test(t.trim())) return true // sent to yourself at another bank
-  if (/\b(credit card (payment|bill)|card repayment|payment received|payment,? thank you|to (a |your |my )?(savings|pot)|pot transfer|round ?up|top[- ]?up (to|from) pot|internal transfer|own account)\b/.test(t)) return true
+  if (CARD_PAYMENT_RE.test(t) || /\b(payment received|payment,? thank you|to (a |your |my )?(savings|pot)|pot transfer|round ?up|top[- ]?up (to|from) pot|internal transfer|own account)\b/.test(t)) return true
   return accounts.some(a => a.name && a.name !== from && a.name.trim().length >= 4 && t.includes(a.name.trim().toLowerCase()))
 }
 
@@ -251,6 +253,18 @@ export function billFor(text, amount, bills = []) {
     const near = [1, 2].some(n => Math.abs(amount - Number(b.amount) * n) <= Number(b.amount) * n * 0.1)
     return near && b.name.toLowerCase().split(/[^a-z0-9]+/).some(w => w.length >= 5 && !PLAIN.includes(w) && t.includes(w))
   }) || null
+}
+
+// A payment that's actually paying off a debt, so it should reduce that
+// debt's balance instead of landing in a spending category. Matched by the
+// debt's own name if it's mentioned, or — when there's only one open debt —
+// by the generic "credit card payment" wording a bank statement uses.
+export function debtFor(text, debts = []) {
+  const open = debts.filter(d => !d.settled_at), t = text.toLowerCase()
+  const named = open.find(d => d.name && d.name.toLowerCase().split(/[^a-z0-9]+/).some(w => w.length >= 4 && t.includes(w)))
+  if (named) return named
+  if (open.length === 1 && CARD_PAYMENT_RE.test(t)) return open[0]
+  return null
 }
 
 // What you had at the end of each day it changed, ending with today.

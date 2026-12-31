@@ -105,7 +105,7 @@ export default function FinancePage() {
 
       {side === 'check' && <Side title="Your balances" onClose={close}><CheckIn data={data} money={money} onDone={async () => { await keep({ checked: thisMonth }); close() }} /></Side>}
       {side === 'past' && <Side title="Past uploads" onClose={close}><ImportsHistory userId={user.id} onUndone={money.refresh} /></Side>}
-      {side === 'upload' && <ImportTransactions userId={user.id} myName={user.user_metadata?.full_name || ''} categoryRules={data.expense_category_rules} existingExpenses={data.variable_expenses} bills={data.fixed_expenses} accounts={mine.accounts || []} onAccounts={accounts => keep({ accounts }).catch(e => { setProblem(e.message); throw e })} onPast={() => setSide('past')} onCommitted={money.refresh} onClose={close} />}
+      {side === 'upload' && <ImportTransactions userId={user.id} myName={user.user_metadata?.full_name || ''} categoryRules={data.expense_category_rules} existingExpenses={data.variable_expenses} bills={data.fixed_expenses} debts={debts} onPayDebt={money.pay} accounts={mine.accounts || []} onAccounts={accounts => keep({ accounts }).catch(e => { setProblem(e.message); throw e })} onPast={() => setSide('past')} onCommitted={money.refresh} onClose={close} />}
     </div>
   )
 }
