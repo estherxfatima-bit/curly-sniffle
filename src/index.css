@@ -1342,14 +1342,17 @@ button.business-give:hover { border-color: var(--border-light); background: var(
 .bell.mobile { flex: 1; flex-direction: column; gap: 3px; padding: 8px 0; background: transparent; font-family: var(--font-mono); font-size: 10px; letter-spacing: .04em; text-transform: uppercase; }
 .bell.mobile b { position: absolute; top: -8px; right: -14px; }
 
-.alert-popup { position: fixed; top: 24px; left: 50%; z-index: 1090; width: min(520px, calc(100vw - 24px)); padding: 22px 24px; transform: translateX(-50%); border: 2px solid var(--career); border-radius: var(--radius-lg); background: var(--card-bg); box-shadow: var(--shadow-lg); animation: alert-in .25s ease-out; }
+.alert-popup { position: fixed; top: 24px; left: 50%; z-index: 1090; width: min(520px, calc(100vw - 24px)); max-height: calc(100vh - 48px); overflow-y: auto; padding: 22px 24px; transform: translateX(-50%); border: 2px solid var(--career); border-radius: var(--radius-lg); background: var(--card-bg); box-shadow: var(--shadow-lg); animation: alert-in .25s ease-out; }
 @keyframes alert-in { from { opacity: 0; transform: translate(-50%, -14px); } }
 @media (prefers-reduced-motion: reduce) { .alert-popup { animation: none; } }
 .alert-popup h2 { font-family: var(--font-body); font-size: 20px; font-style: normal; font-weight: 700; line-height: 1.25; letter-spacing: -.01em; overflow-wrap: anywhere; }
 .alert-popup small { font-size: 13.5px; color: var(--text-2); }
-.alert-popup > p { margin: 12px 0 0; font-size: 18px; line-height: 1.45; color: var(--text); overflow-wrap: anywhere; white-space: pre-line; }
-.alert-popup > div, .alert-popup > form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 18px; }
-.alert-popup form input { flex: 1 1 100%; }
+.alert-popup-count { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 0 0 14px; padding-bottom: 12px; border-bottom: 1px solid var(--border); font-size: 15px; color: var(--text-2); }
+.alert-popup-count h2 { font-size: 16px; font-weight: 600; }
+.alert-item + .alert-item { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--border); }
+.alert-item > p { margin: 12px 0 0; font-size: 18px; line-height: 1.45; color: var(--text); overflow-wrap: anywhere; white-space: pre-line; }
+.alert-item > div, .alert-item > form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 18px; }
+.alert-item form input { flex: 1 1 100%; }
 .alert-later { margin-left: auto; padding: 6px 2px; background: none; font-size: 14px; color: var(--text-2); text-decoration: underline; text-underline-offset: 3px; }
 @media (max-width: 768px) { .alert-popup { top: calc(12px + env(safe-area-inset-top)); padding: 18px; } }
 
@@ -1420,9 +1423,8 @@ button.business-give:hover { border-color: var(--border-light); background: var(
 .find-gone { position: fixed; bottom: 96px; left: 50%; z-index: 1080; width: max-content; max-width: calc(100vw - 32px); padding: 14px 20px; transform: translateX(-50%); border-radius: var(--radius); background: var(--text); color: var(--bg); font-size: 16px; }
 .you-said { display: block; margin-top: 12px; padding-left: 12px; border-left: 3px solid var(--border-2, var(--border)); font-size: 15px; line-height: 1.4; color: var(--text-2); overflow-wrap: anywhere; }
 .you-said b { font-weight: 600; }
-.alert-popup > .alert-next { display: flex; justify-content: space-between; gap: 12px;  margin: 0 0 14px; padding-bottom: 12px; border-bottom: 1px solid var(--border); font-size: 15px; color: var(--text-2); }
 .alert-sent { position: fixed; top: calc(16px + env(safe-area-inset-top)); left: 50%; z-index: 1090; padding: 12px 20px; transform: translateX(-50%); border-radius: var(--radius); background: var(--text); color: var(--bg); font-size: 16px; }
-.alert-popup > .nudge-task { margin-top: 14px; }
+.alert-item > .nudge-task { margin-top: 14px; }
 .nudge-task { display: block; font-size: 15px; }
 .nudge-task .btn { display: inline-flex; align-items: center; gap: 6px; }
 .nudge-task p { margin: 0; font-size: 15px; color: var(--text-2); }
@@ -1439,7 +1441,7 @@ button.business-give:hover { border-color: var(--border-light); background: var(
 .shared-day { margin: 12px 0 0; padding: 16px 0 0; border: 0; border-top: 1px solid var(--border); }
 .shared-day legend { float: left; width: 100%; margin-bottom: 4px; font-size: 16px; font-weight: 600; }
 .shared-day p { clear: both; margin: 0 0 6px; font-size: 14px; line-height: 1.45; color: var(--text-2); }
-.alert-popup:has(.nudge-task form) > div:not(.nudge-task) { display: none; }
+.alert-item:has(.nudge-task form) > div:not(.nudge-task) { display: none; }
 /* Adding Life OS to a phone, and turning alerts on the first time it opens there */
 .phone-alerts { flex-wrap: wrap; }
 .phone-alerts > div { min-width: 200px; }
