@@ -208,13 +208,29 @@ function BusinessView({ chosen, spaces, onSwitch, onNewSpace }) {
     }).catch(() => {})) // it's saved either way
   }
 
+  // A plain history of what happened on a task, like Asana's activity log. Never
+  // blocks the action it's logging — if it fails to save, the task change still stands.
+  const LOGGED_FIELDS = ['title', 'owner_id', 'due_date', 'priority_level']
+  function logActivity(item, kind, detail = {}) {
+    supabase.from('business_activity').insert({ space_id: item.space_id, item_id: item.id, user_id: user.id, kind, detail }).then(() => {})
+  }
+
   async function saveItem(values, blockedBy) {
     const before = modal
+    const isNew = !before.id
     const query = before.id
       ? supabase.from('business_items').update(values).eq('id', before.id)
       : supabase.from('business_items').insert({ ...values, space_id: spaceOf(before).id, meeting_id: before.meeting_id || null, created_by: user.id })
     const { data: saved, error: err } = await query.select().single()
     if (err) return `Couldn't save: ${err.message}`
+    if (isNew) {
+      logActivity(saved, 'created')
+    } else {
+      const changes = LOGGED_FIELDS.filter(f => (before[f] || null) !== (values[f] || null)).map(f => ({ field: f, from: before[f] || null, to: values[f] || null }))
+      if (changes.length) logActivity(saved, 'edited', { changes })
+      if (!before.done && saved.done) logActivity(saved, 'completed')
+      else if (before.done && !saved.done) logActivity(saved, 'reopened')
+    }
     if (before.dump_id) await supabase.from('business_dumps').update({ sorted_at: new Date().toISOString() }).eq('id', before.dump_id)
     const old = blockers.filter(b => b.item_id === saved.id).map(b => b.blocked_by)
     const add = blockedBy.filter(id => !old.includes(id)), drop = old.filter(id => !blockedBy.includes(id))
@@ -314,6 +330,7 @@ function BusinessView({ chosen, spaces, onSwitch, onNewSpace }) {
     const { data: saved, error: err } = await supabase.from('business_items').update({ stage }).eq('id', item.id).select().single()
     if (err) { await load(); fail(`That didn't save, so it's been put back: ${err.message}`, () => move(item, stage)); return }
     fail('')
+    if (saved.done !== item.done) logActivity(saved, saved.done ? 'completed' : 'reopened')
     if (saved.done && !item.repeats) setNotice({ text: `Done: ${item.title}`, undo: () => move(saved, item.stage === 'done' ? 'todo' : item.stage) })
     load() // checklists, repeats and day plans may have moved with it
   }
@@ -330,6 +347,7 @@ function BusinessView({ chosen, spaces, onSwitch, onNewSpace }) {
       created_by: user.id,
     }).select().single()
     if (err) { setError(`Couldn't duplicate it: ${err.message}`); return }
+    logActivity(saved, 'duplicated', { from: item.title })
     patchData('items', list => [...list, saved])
     setNotice({ text: `Duplicated: ${item.title}`, undo: () => { patchData('items', list => list.filter(i => i.id !== saved.id)); supabase.from('business_items').delete().eq('id', saved.id) } })
   }

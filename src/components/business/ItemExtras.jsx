@@ -4,6 +4,7 @@ import { Paperclip, X, Send } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../hooks/useAuth'
 import { mentioned, pieces, typing } from '../../lib/mentions'
+import { PRIORITY_LABELS } from '../../lib/constants'
 
 const BUCKET = 'business-files'
 const MAX_MB = 10
@@ -60,6 +61,52 @@ export function ItemComments({ item, members, onCommented }) {
         <button type="submit" className="btn btn-business btn-sm" aria-label="Send comment"><Send size={13} /></button>
       </form>
       {error && <p role="alert" style={{ color: 'var(--danger)', fontSize: 12 }}>{error}</p>}
+    </section>
+  )
+}
+
+const FIELD_LABELS = { title: 'the title', owner_id: 'the owner', due_date: 'the due date', priority_level: 'the priority' }
+const fmtVal = (field, v, members) => {
+  if (v == null) return field === 'owner_id' ? 'no owner' : field === 'priority_level' ? 'no priority' : 'nothing'
+  if (field === 'owner_id') return members.find(m => m.user_id === v)?.display_name || 'someone who left'
+  if (field === 'due_date') return format(parseISO(v), 'd MMM')
+  if (field === 'priority_level') return PRIORITY_LABELS[v] || v
+  return v
+}
+
+function describe(entry, members) {
+  const who = members.find(m => m.user_id === entry.user_id)?.display_name || 'Someone who left'
+  if (entry.kind === 'created') return `${who} created this task`
+  if (entry.kind === 'completed') return `${who} marked this complete`
+  if (entry.kind === 'reopened') return `${who} reopened this`
+  if (entry.kind === 'duplicated') return `${who} duplicated this from “${entry.detail.from}”`
+  if (entry.kind === 'edited') {
+    return `${who} changed ${entry.detail.changes.map(c => `${FIELD_LABELS[c.field] || c.field} to ${fmtVal(c.field, c.to, members)}`).join(', ')}`
+  }
+  return `${who} changed this`
+}
+
+// A plain history of the task: created, edited, completed, reopened, duplicated.
+export function ItemActivity({ item, members }) {
+  const [entries, setEntries] = useState([])
+
+  useEffect(() => {
+    let live = true
+    supabase.from('business_activity').select('*').eq('item_id', item.id).order('created_at')
+      .then(({ data }) => { if (live) setEntries(data || []) })
+    return () => { live = false }
+  }, [item.id])
+
+  if (!entries.length) return null
+
+  return (
+    <section aria-label="Activity" className="mb-5">
+      <h4 className="mb-2">Activity</h4>
+      {entries.map(e => (
+        <p key={e.id} style={{ fontSize: 12.5, color: 'var(--text-2)', padding: '3px 0' }}>
+          {describe(e, members)} · {format(parseISO(e.created_at), 'd MMM, HH:mm')}
+        </p>
+      ))}
     </section>
   )
 }

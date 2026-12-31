@@ -6,7 +6,7 @@ import { EFFORT, STAGES, REPEATS, paths, roomVars, wouldLoop, sortTasks } from '
 import { PRIORITY_LEVELS, PRIORITY_LABELS } from '../../lib/constants'
 import { guessRole, roleOn, rolesOf, withRole } from '../../lib/businessRoles'
 import Nudge from '../shared/Nudge'
-import { ItemComments, ItemFiles } from './ItemExtras'
+import { ItemActivity, ItemComments, ItemFiles } from './ItemExtras'
 
 const KINDS = [['task', 'To do'], ['note', 'Keep in mind'], ['link', 'Link']]
 
@@ -183,6 +183,7 @@ export default function ItemModal({ item, areas, members, items, blockers, secti
             <div style={{ borderTop: '1px solid var(--border)', paddingTop: 18 }}>
               <ItemFiles item={item} />
               <ItemComments item={item} members={members} onCommented={onCommented} />
+              <ItemActivity item={item} members={members} />
             </div>
           )}
         </div>
