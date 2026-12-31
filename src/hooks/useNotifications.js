@@ -135,7 +135,7 @@ async function generateStreakWarnings(user) {
   const todayStr = format(today, 'yyyy-MM-dd')
 
   const [habitsRes, logsRes] = await Promise.all([
-    supabase.from('habits').select('*').eq('user_id', user.id),
+    supabase.from('habits').select('*').eq('user_id', user.id).eq('resting', false),
     supabase.from('habit_logs').select('habit_id, log_date').eq('user_id', user.id),
   ])
   const habits = habitsRes.data || []

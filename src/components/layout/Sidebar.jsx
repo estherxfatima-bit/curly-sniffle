@@ -1,30 +1,10 @@
 import { NavLink } from 'react-router-dom'
-import {
-  LayoutDashboard, CalendarDays, Target, CheckSquare, Film,
-  TrendingUp, Users, LogOut, Sun, Moon, PiggyBank, Heart, Settings,
-  BookOpen, ListChecks, Search, Calendar, GraduationCap, Building2,
-} from 'lucide-react'
+import { LogOut, Sun, Moon, Search } from 'lucide-react'
 import { useAuth } from '../../hooks/useAuth'
 import { useTheme } from '../../hooks/useTheme'
+import { useHiddenPages } from '../../hooks/useHiddenPages'
+import { shownPages } from '../../lib/pages'
 import NotificationsBell from './NotificationsBell'
-
-const navItems = [
-  { to: '/',          label: 'Dashboard',   icon: LayoutDashboard, section: 'career'   },
-  { to: '/weekly',    label: 'Weekly',      icon: CalendarDays,    section: 'career'   },
-  { to: '/calendar',  label: 'Calendar',    icon: Calendar,        section: 'career'   },
-  { to: '/goals',     label: 'Goals',       icon: Target,          section: 'career'   },
-  { to: '/business',  label: 'Business',    icon: Building2,       section: 'business' },
-  { to: '/habits',    label: 'Habits',      icon: CheckSquare,     section: 'personal' },
-  { to: '/content',   label: 'Content',     icon: Film,            section: 'creative' },
-  { to: '/finance',   label: 'Finance',     icon: PiggyBank,       section: 'finance'  },
-  { to: '/wellness',  label: 'Wellness',    icon: Heart,           section: 'wellness' },
-  { to: '/books',     label: 'Books',       icon: BookOpen,        section: 'creative' },
-  { to: '/learning',  label: 'Learning',    icon: GraduationCap,   section: 'learning' },
-  { to: '/bucket-list', label: 'Bucket List', icon: ListChecks,    section: 'personal' },
-  { to: '/insights',  label: 'Insights',    icon: TrendingUp,      section: 'career'   },
-  { to: '/partners',  label: 'Partners',    icon: Users,           section: 'personal' },
-  { to: '/settings',  label: 'Settings',    icon: Settings,        section: 'career'   },
-]
 
 const SECTION_COLORS = {
   career:   'var(--career)',
@@ -39,6 +19,7 @@ const SECTION_COLORS = {
 export default function Sidebar({ onOpenSearch }) {
   const { user, signOut } = useAuth()
   const { theme, toggle } = useTheme()
+  const { hidden } = useHiddenPages()
   const name = user?.user_metadata?.full_name || user?.email?.split('@')[0] || ''
   const initials = name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()
 
@@ -97,7 +78,7 @@ export default function Sidebar({ onOpenSearch }) {
 
       {/* Nav */}
       <nav style={{ flex: 1, padding: '14px 10px', overflowY: 'auto' }}>
-        {navItems.map(({ to, label, icon: Icon, section }) => (
+        {shownPages(hidden).map(({ to, label, icon: Icon, section }) => (
           <NavLink
             key={to}
             to={to}

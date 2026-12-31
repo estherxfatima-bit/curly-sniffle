@@ -29,7 +29,7 @@ export default async function handler(req, res) {
   const weekStart = getMonday(new Date()).toISOString().split('T')[0]
 
   const [habitsRes, logsRes, tasksRes, variableRes] = await Promise.all([
-    supabase.from('habits').select('id, name, emoji').eq('user_id', user_id),
+    supabase.from('habits').select('id, name, emoji').eq('user_id', user_id).eq('resting', false),
     supabase.from('habit_logs').select('habit_id').eq('user_id', user_id).eq('log_date', today),
     supabase.from('weekly_tasks').select('specific_task, area, complete').eq('user_id', user_id).eq('week_start', weekStart).eq('complete', false),
     supabase.from('variable_expenses').select('date').eq('user_id', user_id).order('date', { ascending: false }).limit(1),

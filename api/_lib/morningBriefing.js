@@ -11,7 +11,7 @@ export async function buildMorningBriefing(userId) {
 
   const [todos, habitsRes, logsRes, tasksRes] = await Promise.all([
     getTodaysTodos(userId),
-    supabaseAdmin.from('habits').select('id, name, emoji').eq('user_id', userId),
+    supabaseAdmin.from('habits').select('id, name, emoji').eq('user_id', userId).eq('resting', false),
     supabaseAdmin.from('habit_logs').select('habit_id, log_date').eq('user_id', userId).gte('log_date', days[0]),
     supabaseAdmin.from('weekly_tasks').select('area, complete').eq('user_id', userId).eq('week_start', weekStart),
   ])

@@ -11,7 +11,7 @@ export function useFood(user, monday) {
   const me = user.id, [data, setData] = useState(null), [failed, setFailed] = useState(false)
   const load = useCallback(async () => {
     try {
-      const [members, shares, links] = await Promise.all([supabase.from('food_members').select('*').then(must), supabase.from('recipe_shares').select('owner_id, viewer_id').then(r => r.data || []), supabase.from('accountability_partners').select('partner_id').eq('user_id', me).eq('status', 'accepted').then(must)])
+      const [members, shares, links] = await Promise.all([supabase.from('food_members').select('*').then(must), supabase.from('partner_shares').select('owner_id, viewer_id').eq('kind', 'recipes').then(r => r.data || []), supabase.from('accountability_partners').select('partner_id').eq('user_id', me).eq('status', 'accepted').then(must)])
       const mine = members.find(m => m.user_id === me && m.joined), invites = members.filter(m => m.user_id === me && !m.joined)
       const groups = members.length ? await supabase.from('food_groups').select('*').then(must) : [], group = mine ? groups.find(g => g.id === mine.group_id) : null
       const team = group ? members.filter(m => m.group_id === group.id) : [], joined = team.filter(m => m.joined).map(m => m.user_id)
@@ -26,7 +26,7 @@ export function useFood(user, monday) {
       ])
       // Recipes someone shared can go in your week, unless the week is joint: the other person couldn't open them.
       const meals = group ? own : [...own, ...given]
-      return { given, viewers: shares.filter(s => s.owner_id === me).map(s => s.viewer_id), monday, fridge: fridge.map(f => f.item), meals, plan, marks: marks.filter(m => m.week_start === monday), earlier: marks.filter(m => m.week_start < monday && !m.label), group, team, invites, groups, home, shopHome, joined, partners: links.map(l => l.partner_id), tastes: Object.fromEntries(tastes.map(t => [t.meal_id, t])), names: Object.fromEntries(names.map(p => [p.id, p.display_name || known.find(k => k.user_id === p.id && k.display_name)?.display_name || p.email?.split('@')[0]])) }
+      return { given, monday, fridge: fridge.map(f => f.item), meals, plan, marks: marks.filter(m => m.week_start === monday), earlier: marks.filter(m => m.week_start < monday && !m.label), group, team, invites, groups, home, shopHome, joined, partners: links.map(l => l.partner_id), tastes: Object.fromEntries(tastes.map(t => [t.meal_id, t])), names: Object.fromEntries(names.map(p => [p.id, p.display_name || known.find(k => k.user_id === p.id && k.display_name)?.display_name || p.email?.split('@')[0]])) }
     } catch (e) { console.error('[food]', e.message); return null }
   }, [me, monday])
   const refresh = useCallback(async () => { const got = await load(); if (got) setData(got); setFailed(!got) }, [load])
@@ -64,10 +64,6 @@ export function useFood(user, monday) {
       },
       async removeMeal(id) { must(await supabase.from('saved_meals').delete().eq('id', id).select()); setData(d => ({ ...d, meals: d.meals.filter(m => m.id !== id), plan: d.plan.map(r => (r.meal_id === id ? { ...r, meal_id: null } : r)) })) },
       async taste(meal_id, patch) { const [x] = must(await supabase.from('food_tastes').upsert({ user_id: me, meal_id, ...patch }, { onConflict: 'user_id,meal_id' }).select()); setData(d => ({ ...d, tastes: { ...d.tastes, [meal_id]: x } })) },
-      async shareRecipes(viewer_id, on) {
-        must(on ? await supabase.from('recipe_shares').insert({ owner_id: me, viewer_id }).select() : await supabase.from('recipe_shares').delete().eq('owner_id', me).eq('viewer_id', viewer_id).select())
-        setData(d => ({ ...d, viewers: on ? [...d.viewers, viewer_id] : d.viewers.filter(v => v !== viewer_id) }))
-      },
       async call(name, args) { must(await supabase.rpc(name, args)); await refresh() },
     }
   }, [me, monday, refresh])

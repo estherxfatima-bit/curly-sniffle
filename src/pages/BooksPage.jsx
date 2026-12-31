@@ -15,10 +15,13 @@ import Book from '../components/books/Book'
 import AddBook from '../components/books/AddBook'
 import { Could, Plan } from '../components/books/Next'
 import Suggest from '../components/books/Suggest'
+import Friends from '../components/books/Friends'
+import SharePanel from '../components/partners/SharePanel'
+import { tellPartner, useShares } from '../hooks/useShares'
 import { Cover, Stars } from '../components/books/bits'
 
 export default function BooksPage() {
-  const { user } = useAuth(), shelf = useBooks(user), { books } = shelf, kept = useStored(user.id, 'books'), aims = kept.value?.[0]?.aims || {}, { busy, note, run } = useSave()
+  const { user } = useAuth(), shares = useShares(user.id, 'books'), shelf = useBooks(user), { books } = shelf, kept = useStored(user.id, 'books'), aims = kept.value?.[0]?.aims || {}, { busy, note, run } = useSave()
   const [side, setSide] = useState(null), [aiming, setAiming] = useState(null), [suggesting, setSuggesting] = useState(false)
   if (!books) return <div className="wk bk"><p className="wk-empty">{shelf.failed ? <>Your books didn’t load. <button className="wk-link" onClick={shelf.refresh}>Try again</button></> : 'Loading…'}</p></div>
 
@@ -56,11 +59,16 @@ export default function BooksPage() {
       {could.length > 0 && kept.value !== undefined && <Plan list={plan} busy={busy} onMove={swap} onOff={b => setPlan(plan.filter(x => x !== b))} onStart={begin} onOpen={b => setSide({ id: b.id })} />}
       {books.length > 0 && <Could list={rest} busy={busy} onPlan={b => setPlan([...plan, b])} onStart={begin} onOpen={b => setSide({ id: b.id })} onAdd={() => setSide({ add: 'wishlist' })} onSuggest={() => setSuggesting(true)} />}
 
+      {shares.partners.length > 0 && <Friends books={books} shares={shares} onAdd={shelf.add} onShare={() => setSide({ sharing: true })} />}
+
       {years.map(([y, list]) => <section key={y}><header className="bk-bar"><h2>{y === 'Before' ? 'Read before' : `Read in ${y}`} <i>{list.length}</i></h2></header>
         <div className="bk-shelf">{list.map(b => <article key={b.id}><button type="button" onClick={() => setSide({ id: b.id })}><Cover book={b} /><b>{b.title}</b><small>{b.author}</small>{b.finished_at && <small>{format(parseISO(b.finished_at), 'd MMMM')}</small>}</button>{b.rating ? <Stars on={b.rating} /> : <button type="button" className="wk-link" onClick={() => setSide({ id: b.id })}>Rate it</button>}{b.review && <p>{b.review}</p>}</article>)}</div>
       </section>)}
 
       {suggesting && <Suggest books={books} onAdd={shelf.add} onClose={() => setSuggesting(false)} />}
+      {side?.sharing && <SharePanel title="Share my books" shares={shares} seeing="Can see your books"
+        says="They’ll see what you’re reading, what you want to read and what you’ve finished, and can add any of it to their own page. Your notes, ratings and thoughts stay private."
+        onShared={id => tellPartner(user, id, mine => ({ type: 'book_share', title: `${mine} shared their books with you`, body: 'See what they’re reading, and add any you fancy to your own page', link: '/books', source_id: `books:${id}:${Date.now()}` }))} onClose={() => setSide(null)} />}
       {side?.add && <AddBook books={books} start={side.add} onAdd={shelf.add} onClose={() => setSide(null)} />}
       {open && <Book key={open.id} book={open} userId={user.id} finished={side.finished} then={first} onThen={() => { begin(first); setSide(null) }} onChange={change(open)} onRemove={() => shelf.remove(open.id)} onClose={() => setSide(null)} />}
     </div>

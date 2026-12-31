@@ -1,312 +1,144 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { addDays, addMonths, format, isSameWeek, startOfMonth, startOfWeek, subMonths } from 'date-fns'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
+import '../weekly.css'
+import '../finance.css'
+import '../food.css'
 import '../habits.css'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../hooks/useAuth'
-import { format, startOfWeek, addDays, subDays, startOfMonth, addMonths, subMonths, isSameWeek } from 'date-fns'
-import { Plus, X, ChevronLeft, ChevronRight } from 'lucide-react'
-import ArcRing from '../components/ui/ArcRing'
+import useConfetti from '../hooks/useConfetti'
+import { useSave } from '../hooks/useSave'
+import { useStored } from '../hooks/useStored'
+import { AWAY, isExpectedDay, showingUp, simulateHabit, stampCard, wayBack } from '../lib/habitUtils'
+import Confetti from '../components/ui/Confetti'
+import { HabitPicture } from '../components/shared/Drawn'
 import HabitModal from '../components/habits/HabitModal'
 import TodayView from '../components/habits/TodayView'
 import WeekView from '../components/habits/WeekView'
 import MonthView from '../components/habits/MonthView'
-import { simulateHabit } from '../lib/habitUtils'
-import { HabitPicture } from '../components/shared/Drawn'
+import WelcomeBack from '../components/habits/WelcomeBack'
+import Stamps from '../components/habits/Stamps'
+import Focus from '../components/habits/Focus'
 
-function HabitsDecoration() {
-  return (
-    <svg width="100" height="70" viewBox="0 0 100 70" fill="none">
-      {[0,1,2,3,4,5,6,7,8,9,10,11,12].map(i => (
-        <circle key={i} cx={8 + (i % 7) * 13} cy={15 + Math.floor(i / 7) * 16} r="4.5"
-          fill="currentColor" opacity={0.1 + (i % 4) * 0.06} />
-      ))}
-    </svg>
-  )
-}
+const NOPE = 'That didn’t save. Check your connection and try again.'
+const must = ({ data, error }) => { if (error) throw new Error(NOPE); return data }
+const VIEWS = [['today', 'Today'], ['week', 'Week'], ['month', 'Month']]
+const WORDS = ['none', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'], word = n => WORDS[n] || String(n), Word = n => { const w = word(n); return w[0].toUpperCase() + w.slice(1) }
+const times = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`
 
-const DISMISS_KEY = 'habitBannerDismissed'
-const VIEWS = ['Today', 'Week', 'Month']
-const VIEW_KEYS = ['today', 'week', 'month']
-
-function loadDismissed(todayStr) {
-  try {
-    const raw = JSON.parse(localStorage.getItem(DISMISS_KEY) || '[]')
-    return new Set(raw.filter(k => k.endsWith(todayStr)))
-  } catch {
-    return new Set()
+// Every tick there is, however many: the database hands over a thousand at a time.
+async function allLogs(id) {
+  const out = []
+  for (let from = 0; ; from += 1000) {
+    const got = must(await supabase.from('habit_logs').select('id, habit_id, log_date, small, created_at').eq('user_id', id).order('created_at').order('id').range(from, from + 999)) || []
+    out.push(...got)
+    if (got.length < 1000) return out
   }
-}
-
-function saveDismissed(set) {
-  try { localStorage.setItem(DISMISS_KEY, JSON.stringify([...set])) } catch { /* ignore */ }
 }
 
 export default function HabitsPage() {
-  const { user } = useAuth()
-  const [habits, setHabits] = useState([])
-  const [logsByHabit, setLogsByHabit] = useState({})
-  const [loading, setLoading] = useState(true)
-  const [showModal, setShowModal] = useState(false)
-  const [editing, setEditing] = useState(null)
-  const [view, setView] = useState('today')
-  const [monthDate, setMonthDate] = useState(() => startOfMonth(new Date()))
+  const { user } = useAuth(), me = user.id, { busy, note, run } = useSave(), kept = useStored(me, 'habits'), mine = kept.value?.[0] || {}, { burst, confettiNode } = useConfetti()
+  const [data, setData] = useState(null), [failed, setFailed] = useState(false), [view, setView] = useState('today'), [side, setSide] = useState(null), [all, setAll] = useState(false), [rain, setRain] = useState(false)
+  const today = new Date(), todayStr = format(today, 'yyyy-MM-dd'), monday = startOfWeek(today, { weekStartsOn: 1 }), [month, setMonth] = useState(() => startOfMonth(new Date())), [week, setWeek] = useState(monday), thisWeek = isSameWeek(week, today, { weekStartsOn: 1 })
 
-  const today = new Date()
-  const todayStr = format(today, 'yyyy-MM-dd')
-  const currentWeekStart = startOfWeek(today, { weekStartsOn: 1 })
-  const [weekStartDate, setWeekStartDate] = useState(() => currentWeekStart)
-  const weekDays = Array.from({ length: 7 }, (_, i) => addDays(weekStartDate, i))
-  const isCurrentWeek = isSameWeek(weekStartDate, today, { weekStartsOn: 1 })
+  const load = useCallback(async () => {
+    try {
+      const [habits, logs] = await Promise.all([supabase.from('habits').select('*').eq('user_id', me).order('created_at').then(must), allLogs(me)])
+      return { habits: habits || [], logs }
+    } catch (e) { console.error('[habits]', e.message); return null }
+  }, [me])
+  const refresh = async () => { const got = await load(); if (got) setData(got); setFailed(!got) }
+  useEffect(() => {
+    let live = true
+    const go = () => load().then(got => { if (live) { if (got) setData(got); setFailed(!got) } }), back = () => { if (!document.hidden) go() }
+    go(); document.addEventListener('visibilitychange', back) // some tick themselves from other pages
+    return () => { live = false; document.removeEventListener('visibilitychange', back) }
+  }, [load])
 
-  const [dismissedBanners, setDismissedBanners] = useState(() => loadDismissed(todayStr))
+  const { logsByHabit, smalls, sims, counts } = useMemo(() => {
+    const by = Object.fromEntries((data?.habits || []).map(h => [h.id, new Set()])), few = new Set()
+    for (const l of data?.logs || []) { by[l.habit_id]?.add(l.log_date); if (l.small) few.add(`${l.habit_id}:${l.log_date}`) }
+    return { logsByHabit: by, smalls: few, sims: Object.fromEntries((data?.habits || []).map(h => [h.id, simulateHabit(h, by[h.id], new Date())])), counts: Object.fromEntries(Object.entries(by).map(([id, s]) => [id, s.size])) }
+  }, [data])
 
-  useEffect(() => { if (user) loadAll() }, [user])
+  // The run and saved days are worked out from the ticks. Other pages read the copy kept with each habit.
+  useEffect(() => {
+    for (const h of data?.habits || []) { const s = sims[h.id]; if (s && (h.banked_freezes !== s.banked || h.consecutive_days_count !== s.streak)) supabase.from('habits').update({ banked_freezes: s.banked, consecutive_days_count: s.streak }).eq('id', h.id).then(() => {}) }
+  }, [data, sims])
 
-  async function loadAll() {
-    setLoading(true)
-    const [habitsRes, logsRes] = await Promise.all([
-      supabase.from('habits').select('*').eq('user_id', user.id).order('created_at'),
-      supabase.from('habit_logs').select('habit_id, log_date').eq('user_id', user.id),
-    ])
-    const habitsData = habitsRes.data || []
-    const logsData = logsRes.data || []
+  // The first card carries on from the stamps you already have, and full cards from before don't owe you a treat.
+  const { value, save } = kept, total = data?.logs.length
+  useEffect(() => { if (value && total !== undefined && value[0]?.had === undefined) save([{ ...value[0], had: Math.floor(total / 20) }]).catch(() => {}) }, [value, total, save])
 
-    const logMap = {}
-    habitsData.forEach(h => { logMap[h.id] = new Set() })
-    logsData.forEach(l => { if (logMap[l.habit_id]) logMap[l.habit_id].add(l.log_date) })
+  if (!data) return <div className="wk hb"><p className="wk-empty">{failed ? <>Your habits didn’t load. <button className="wk-link" onClick={refresh}>Try again</button></> : 'Loading…'}</p></div>
 
-    // Sync banked_freezes / consecutive_days_count from the computed simulation
-    const toUpdate = []
-    for (const h of habitsData) {
-      const sim = simulateHabit(h, logMap[h.id], today)
-      if (h.banked_freezes !== sim.banked || h.consecutive_days_count !== sim.streak) {
-        toUpdate.push({ id: h.id, banked_freezes: sim.banked, consecutive_days_count: sim.streak })
+  const { habits, logs } = data, active = habits.filter(h => !h.resting), resting = habits.filter(h => h.resting), up = showingUp(logs.map(l => l.log_date), today), card = stampCard(logs, mine.had)
+  // A few times a week is up to you, so those only count towards today once they're done.
+  const due = active.filter(h => isExpectedDay(h, today) && (h.frequency_type !== 'times_per_week' || logsByHabit[h.id].has(todayStr))), done = due.filter(h => logsByHabit[h.id].has(todayStr)).length, left = due.length - done
+  const back = view === 'today' && !all && active.length > 0 && up.away >= AWAY
+
+  const keep = async patch => { if (!kept.value) throw new Error('That didn’t save. Refresh the page and try again.'); await kept.save([{ ...mine, ...patch }]) }
+  const celebrate = () => { setRain(true); setTimeout(() => setRain(false), 100) }
+  const tick = (habit, day, small = false, e) => {
+    const at = e && { x: e.clientX || e.currentTarget.getBoundingClientRect().x + 40, y: e.clientY || e.currentTarget.getBoundingClientRect().y + 40 }, had = logsByHabit[habit.id].has(day)
+    return run(async () => {
+      if (had) {
+        must(await supabase.from('habit_logs').delete().eq('user_id', me).eq('habit_id', habit.id).eq('log_date', day))
+        setData(d => ({ ...d, logs: d.logs.filter(l => l.habit_id !== habit.id || l.log_date !== day) }))
+        return
       }
-    }
-    if (toUpdate.length) {
-      await Promise.all(toUpdate.map(u =>
-        supabase.from('habits').update({ banked_freezes: u.banked_freezes, consecutive_days_count: u.consecutive_days_count }).eq('id', u.id)
-      ))
-    }
-    const updateMap = Object.fromEntries(toUpdate.map(u => [u.id, u]))
-    const syncedHabits = habitsData.map(h => updateMap[h.id] ? { ...h, ...updateMap[h.id] } : h)
-
-    setHabits(syncedHabits)
-    setLogsByHabit(logMap)
-    setLoading(false)
-  }
-
-  async function saveHabit(form) {
-    if (editing?.id) {
-      const { data } = await supabase.from('habits').update(form).eq('id', editing.id).select().single()
-      if (data) setHabits(prev => prev.map(h => h.id === data.id ? data : h))
-    } else {
-      const { data } = await supabase.from('habits').insert({ user_id: user.id, ...form }).select().single()
-      if (data) {
-        setHabits(prev => [...prev, data])
-        setLogsByHabit(prev => ({ ...prev, [data.id]: new Set() }))
-      }
-    }
-    setShowModal(false)
-    setEditing(null)
-  }
-
-  async function deleteHabit(id) {
-    if (!confirm("Delete this habit? It'll remove its whole history too — this can't be undone.")) return
-    await supabase.from('habits').delete().eq('id', id)
-    setHabits(prev => prev.filter(h => h.id !== id))
-    if (editing?.id === id) { setShowModal(false); setEditing(null) }
-  }
-
-  async function toggleLog(habit, dateStr) {
-    const isDone = logsByHabit[habit.id]?.has(dateStr)
-    if (isDone) {
-      const { error } = await supabase.from('habit_logs').delete().eq('user_id', user.id).eq('habit_id', habit.id).eq('log_date', dateStr)
-      if (error) { alert(`Couldn't update habit: ${error.message}`); return }
-      setLogsByHabit(prev => { const next = new Set(prev[habit.id]); next.delete(dateStr); return { ...prev, [habit.id]: next } })
-    } else {
-      const { error } = await supabase.from('habit_logs').insert({ user_id: user.id, habit_id: habit.id, log_date: dateStr })
-      if (error) { alert(`Couldn't update habit: ${error.message}`); return }
-      setLogsByHabit(prev => { const next = new Set(prev[habit.id]); next.add(dateStr); return { ...prev, [habit.id]: next } })
-    }
-  }
-
-  function dismissBanner(habitId, type) {
-    const key = `${habitId}:${type}:${todayStr}`
-    setDismissedBanners(prev => {
-      const next = new Set(prev).add(key)
-      saveDismissed(next)
-      return next
+      const [row] = must(await supabase.from('habit_logs').insert({ user_id: me, habit_id: habit.id, log_date: day, small }).select('id, habit_id, log_date, small, created_at'))
+      setData(d => ({ ...d, logs: [...d.logs, row] }))
+      // The big one is for coming back, finishing the day or filling a card.
+      if (up.away >= AWAY && day === todayStr || (day === todayStr && left === 1 && due.includes(habit)) || (!card.waiting && card.left === 1)) celebrate()
+      else if (at) burst(at.x, at.y)
     })
   }
-
-  const sims = useMemo(() => {
-    const map = {}
-    for (const h of habits) map[h.id] = simulateHabit(h, logsByHabit[h.id] || new Set(), today)
-    return map
-  }, [habits, logsByHabit])
-
-  const todayDoneCount = habits.filter(h => logsByHabit[h.id]?.has(todayStr)).length
-  const overallPct = habits.length ? Math.round((todayDoneCount / habits.length) * 100) : 0
-
-  // Build reminder banners — one per habit, prioritised: fresh start > freeze used > don't break the chain
-  const allBanners = []
-  for (const h of habits) {
-    const sim = sims[h.id]
-    const hasHistory = (logsByHabit[h.id]?.size || 0) > 0
-    if (!hasHistory) continue
-
-    let type = null
-    if (sim.streak === 0 && sim.lastOccurrence?.status === 'missed') {
-      type = 'fresh'
-    } else if (sim.lastOccurrence?.status === 'frozen') {
-      type = 'frozen'
-    } else if (sim.streak > 0 && sim.pending) {
-      type = 'chain'
-    }
-    if (!type) continue
-
-    const key = `${h.id}:${type}:${todayStr}`
-    if (dismissedBanners.has(key)) continue
-
-    let message
-    if (type === 'fresh') {
-      message = <><HabitPicture emoji={h.emoji} size={24} /> <strong>{h.name}</strong> — fresh start. Log it today and begin again.</>
-    } else if (type === 'frozen') {
-      message = <><HabitPicture emoji={h.emoji} size={24} /> <strong>{h.name}</strong> — yesterday got away from you, but your streak's safe (a freeze was used). Back on it today?</>
-    } else {
-      message = <><HabitPicture emoji={h.emoji} size={24} /> <strong>{h.name}</strong> — don't break the chain. Log it today.</>
-    }
-
-    allBanners.push({ key, habitId: h.id, type, message })
+  const rest = async (habit, on) => { must(await supabase.from('habits').update({ resting: on }).eq('id', habit.id)); setData(d => ({ ...d, habits: d.habits.map(h => (h.id === habit.id ? { ...h, resting: on } : h)) })) }
+  const saveHabit = async form => {
+    if (await run(async () => {
+      const [x] = must(side.habit ? await supabase.from('habits').update(form).eq('id', side.habit.id).select() : await supabase.from('habits').insert({ user_id: me, ...form }).select())
+      if (!x) throw new Error(NOPE)
+      setData(d => ({ ...d, habits: d.habits.some(h => h.id === x.id) ? d.habits.map(h => (h.id === x.id ? x : h)) : [...d.habits, x] }))
+    })) setSide(null)
   }
+  const remove = id => {
+    if (!confirm('Delete this habit? Its history and stamps go too, and this can’t be undone. You can rest it instead, which keeps everything.')) return
+    run(async () => { must(await supabase.from('habits').delete().eq('id', id)); setSide(null); setData(d => ({ habits: d.habits.filter(h => h.id !== id), logs: d.logs.filter(l => l.habit_id !== id) })) })
+  }
+  const views = { habits: active, logsByHabit, sims, onToggleLog: (h, day) => tick(h, day), onEdit: habit => setSide({ habit }), onDelete: remove }
 
-  const visibleBanners = allBanners.slice(0, 3)
-  const extraCount = allBanners.length - visibleBanners.length
+  const numbers = logs.length > 0 && (
+    <article className="mo-card hb-nums"><h2>{up.comebacks ? `You’ve come back ${times(up.comebacks, 'time')}` : 'How it’s going'}</h2>
+      <dl><div><dt>This run</dt><dd>{back ? 'Day 1' : times(up.run, 'day')}</dd></div><div><dt>Best run</dt><dd>{times(up.best, 'day')}</dd></div><div><dt>Ever done</dt><dd>{times(logs.length, 'time')}</dd></div>{!back && up.saved > 0 && <div><dt>Days off saved</dt><dd>{up.saved}</dd></div>}</dl>
+      <p className="wk-quiet">{back ? 'Your best run and total are still yours.' : 'One tick keeps the run going. Every five in a row saves you a day off.'}</p></article>)
 
   return (
-    <div>
-      <div className="page-header header-personal mb-6">
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <h1>Habit Tracker</h1>
-            <p>Today / Week / Month — tap a circle to log</p>
-            <div className="flex items-center gap-3 mt-3">
-              <span className="badge badge-personal">{todayDoneCount}/{habits.length} today</span>
-            </div>
-          </div>
-          <div className="flex items-center gap-3" style={{ flexShrink: 0 }}>
-            <ArcRing value={overallPct} max={100} size={64} strokeWidth={6} color="var(--personal)" label={`${overallPct}%`} sublabel="today" />
-            <button className="btn btn-personal btn-sm" style={{ color: '#fff' }} onClick={() => { setEditing(null); setShowModal(true) }}>
-              <Plus size={14} /> Add
-            </button>
-          </div>
-        </div>
-        <div className="page-header-decoration" style={{ color: 'var(--personal)' }}><HabitsDecoration /></div>
-      </div>
+    <div className="wk mo hb">
+      <Confetti active={rain} />{confettiNode}
+      {back ? <WelcomeBack list={wayBack(active, counts, today.getHours())} hour={today.getHours()} busy={busy} onDone={(h, small, e) => tick(h, todayStr, small, e)} onAll={() => setAll(true)} />
+        : <header className="wk-head hb-head"><div><div><p>{format(today, 'EEEE d MMMM')}</p><h1>{!active.length ? (habits.length ? 'Everything’s resting' : 'Start with one') : !due.length ? 'Nothing due today' : !left ? 'All done today' : !done ? `${Word(left)} for today` : `${Word(done)} down, ${word(left)} to go`}</h1></div>
+          {up.run > 0 && <p className="hb-run"><span>This run</span><b>{times(up.run, 'day')}</b></p>}</div></header>}
+      {note}
 
-      {/* Reminder banners */}
-      {visibleBanners.length > 0 && (
-        <div className="mb-4" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {visibleBanners.map(b => (
-            <div key={b.key} className="card card-personal" style={{ padding: '10px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <p style={{ fontSize: 13 }}>{b.message}</p>
-              <button className="btn-icon btn" onClick={() => dismissBanner(b.habitId, b.type)}><X size={13} /></button>
-            </div>
-          ))}
-          {extraCount > 0 && (
-            <p style={{ fontSize: 12, color: 'var(--text-3)', textAlign: 'center' }}>+{extraCount} more</p>
-          )}
-        </div>
-      )}
+      {!back && habits.length > 0 && <div className="wk-bar-top"><div role="tablist" aria-label="Habits">{VIEWS.map(([id, name]) => <button key={id} role="tab" aria-selected={view === id} aria-pressed={view === id} onClick={() => setView(id)}>{name}</button>)}</div>
+        <button type="button" className="btn fd-more" onClick={() => setSide({ focus: true })}>Choose your focus</button><button type="button" className="btn btn-career" onClick={() => setSide({ habit: null, form: true })}>Add a habit</button></div>}
+      {!habits.length && <div className="fd-none"><h2>What’s one thing you’d like to do more often?</h2><p>Small is good. You can add more once it feels easy.</p><button type="button" className="btn btn-career" onClick={() => setSide({ habit: null, form: true })}>Add a habit</button></div>}
 
-      {/* View switcher */}
-      <div className="flex items-center mb-5" style={{ display: 'flex', gap: 4, background: 'var(--bg-2)', borderRadius: 'var(--radius-lg)', padding: 4, width: 'fit-content' }}>
-        {VIEWS.map((label, i) => {
-          const key = VIEW_KEYS[i]
-          const active = view === key
-          return (
-            <button
-              key={key}
-              onClick={() => setView(key)}
-              style={{
-                padding: '7px 18px',
-                borderRadius: 10,
-                fontSize: 13,
-                fontWeight: active ? 600 : 400,
-                background: active ? 'var(--card-bg)' : 'transparent',
-                color: active ? 'var(--personal)' : 'var(--text-3)',
-                border: active ? '1px solid var(--border)' : 'none',
-                boxShadow: active ? 'var(--shadow)' : 'none',
-                cursor: 'pointer',
-                transition: 'all 0.15s',
-                fontFamily: 'var(--font-body)',
-              }}
-            >
-              {label}
-            </button>
-          )
-        })}
-      </div>
+      {view === 'today' && !back && active.length > 5 && kept.value && !mine.hushed && <p className="hb-hint"><span>You’ve got {active.length} on the go. Three at a time tends to be easier to keep.</span><span><button type="button" className="wk-link" onClick={() => setSide({ focus: true })}>Rest some</button><button type="button" className="wk-link" disabled={busy} onClick={() => run(() => keep({ hushed: true }))}>I’m happy with these</button></span></p>}
 
-      {loading ? (
-        <p style={{ textAlign: 'center', padding: 40, color: 'var(--text-3)' }}>Loading…</p>
-      ) : habits.length === 0 ? (
-        <div className="empty-state"><p>No habits yet. Add your first habit above to start tracking.</p></div>
-      ) : view === 'today' ? (
-        <TodayView
-          habits={habits}
-          today={today}
-          todayStr={todayStr}
-          logsByHabit={logsByHabit}
-          sims={sims}
-          onToggleLog={toggleLog}
-          onEdit={h => { setEditing(h); setShowModal(true) }}
-          onDelete={deleteHabit}
-        />
-      ) : view === 'week' ? (
-        <div>
-          <div className="flex items-center justify-between mb-4">
-            <button className="btn-icon btn" onClick={() => setWeekStartDate(prev => subDays(prev, 7))}><ChevronLeft size={16} /></button>
-            <div className="flex items-center gap-3">
-              <h3 style={{ fontSize: '1rem' }}>
-                {format(weekStartDate, 'MMM d')} – {format(addDays(weekStartDate, 6), 'MMM d, yyyy')}
-              </h3>
-              {!isCurrentWeek && (
-                <button className="btn btn-xs btn-ghost" onClick={() => setWeekStartDate(currentWeekStart)}>This week</button>
-              )}
-            </div>
-            <button className="btn-icon btn" onClick={() => setWeekStartDate(prev => addDays(prev, 7))} disabled={isCurrentWeek} style={isCurrentWeek ? { opacity: 0.3, cursor: 'default' } : {}}><ChevronRight size={16} /></button>
-          </div>
-          <WeekView
-            habits={habits}
-            weekDays={weekDays}
-            todayStr={todayStr}
-            logsByHabit={logsByHabit}
-            sims={sims}
-            onToggleLog={toggleLog}
-            onOpenMonth={() => setView('month')}
-            onEdit={h => { setEditing(h); setShowModal(true) }}
-            onDelete={deleteHabit}
-          />
-        </div>
-      ) : (
-        <MonthView
-          habits={habits}
-          logsByHabit={logsByHabit}
-          sims={sims}
-          monthDate={monthDate}
-          today={today}
-          onPrevMonth={() => setMonthDate(prev => subMonths(prev, 1))}
-          onNextMonth={() => setMonthDate(prev => addMonths(prev, 1))}
-          onToggleLog={toggleLog}
-          onEdit={h => { setEditing(h); setShowModal(true) }}
-          onDelete={deleteHabit}
-        />
-      )}
+      {view === 'today' && !back && active.length > 0 && <TodayView habits={active} today={today} todayStr={todayStr} monday={monday} logsByHabit={logsByHabit} smalls={smalls} sims={sims} busy={busy} onTick={tick} onEdit={views.onEdit} onRest={(h, on) => run(() => rest(h, on))} onDelete={remove} />}
+      {view === 'today' && <div className="hb-two">{!back && habits.length > 0 && kept.value && <Stamps card={card} habits={habits} treat={mine.treat} busy={busy} onTreat={treat => run(() => keep({ treat }))} onHad={() => run(async () => { await keep({ had: Math.min(mine.had ?? card.full, card.full) + 1, treat: null }); celebrate() })} />}{numbers}</div>}
 
-      {showModal && (
-        <HabitModal habit={editing} onClose={() => { setShowModal(false); setEditing(null) }} onSave={saveHabit} onDelete={deleteHabit} />
-      )}
+      {view === 'week' && <><nav className="hb-nav" aria-label="Weeks"><button type="button" aria-label="The week before" onClick={() => setWeek(d => addDays(d, -7))}><ChevronLeft size={20} /></button><b>{format(week, 'd MMM')} to {format(addDays(week, 6), 'd MMM')}</b><button type="button" aria-label="The week after" disabled={thisWeek} onClick={() => setWeek(d => addDays(d, 7))}><ChevronRight size={20} /></button>{!thisWeek && <button type="button" className="wk-link" onClick={() => setWeek(monday)}>This week</button>}</nav>
+        <WeekView {...views} weekDays={Array.from({ length: 7 }, (_, i) => addDays(week, i))} todayStr={todayStr} onOpenMonth={() => setView('month')} /></>}
+      {view === 'month' && <MonthView {...views} monthDate={month} today={today} onPrevMonth={() => setMonth(d => subMonths(d, 1))} onNextMonth={() => setMonth(d => addMonths(d, 1))} />}
+
+      {view === 'today' && !back && resting.length > 0 && <section className="hb-resting"><h2>Resting</h2><ul>{resting.map(h => <li key={h.id}><HabitPicture emoji={h.emoji} size={34} /><span><b>{h.name}</b><small>Done {times(counts[h.id], 'time')}</small></span><button type="button" className="wk-link" disabled={busy} aria-label={`Bring back ${h.name}`} onClick={() => run(() => rest(h, false))}>Bring back</button></li>)}</ul></section>}
+
+      {side?.focus && <Focus habits={habits} counts={counts} onRest={rest} onClose={() => setSide(null)} />}
+      {side && 'habit' in side && <HabitModal habit={side.habit} onClose={() => setSide(null)} onSave={saveHabit} onDelete={remove} />}
     </div>
   )
 }

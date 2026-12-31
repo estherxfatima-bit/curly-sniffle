@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react'
 import { useAuth } from '../hooks/useAuth'
 import { useTheme } from '../hooks/useTheme'
 import LookPicker from '../components/settings/LookPicker'
+import MenuPages from '../components/settings/MenuPages'
 import { supabase } from '../lib/supabase'
 import Invite from '../components/partners/Invite'
 import PhoneAlerts from '../components/layout/PhoneAlerts'
@@ -725,6 +726,8 @@ export default function SettingsPage() {
         </p>
       </div>
 
+      <MenuPages />
+
       {/* Sharing with partners */}
       <div className="card mb-4">
         <h3 style={{ fontSize: '0.9rem', marginBottom: 8 }}>Partners</h3>
@@ -741,7 +744,7 @@ export default function SettingsPage() {
         {[
           { field: 'share_finance', label: 'Finance', desc: 'Shows budget adherence % only — never your income, expenses or amounts.' },
           { field: 'share_wellness', label: 'Wellness', desc: 'Shows your 7-day average sleep and hydration only.' },
-          { field: 'share_books', label: 'Books', desc: 'Shows how many books you\'re reading and finished this quarter.' },
+          { field: 'share_books', label: 'Books', desc: 'Shows how many books you\'re reading and finished this quarter. To share the books themselves, use Share my books on the Books page.' },
         ].map(({ field, label, desc }) => (
           <div key={field} className="flex items-center justify-between" style={{ paddingTop: 10, paddingBottom: 10, borderTop: '1px solid var(--border)' }}>
             <div>

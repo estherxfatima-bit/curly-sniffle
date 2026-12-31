@@ -1,31 +1,14 @@
 import { NavLink, useNavigate } from 'react-router-dom'
-import { LayoutDashboard, CalendarDays, Film, Heart, MoreHorizontal, Search } from 'lucide-react'
+import { MoreHorizontal, Search } from 'lucide-react'
 import { useState } from 'react'
+import { useHiddenPages } from '../../hooks/useHiddenPages'
+import { phonePages } from '../../lib/pages'
 import NotificationsBell from './NotificationsBell'
-
-// Phase 7: primary 4 tabs — Dashboard, Week, Content, Wellness
-const primaryItems = [
-  { to: '/',         label: 'Home',     icon: LayoutDashboard },
-  { to: '/weekly',   label: 'Week',     icon: CalendarDays    },
-  { to: '/content',  label: 'Content',  icon: Film            },
-  { to: '/wellness', label: 'Wellness', icon: Heart           },
-]
-
-const overflowItems = [
-  { to: '/business', label: 'Business' },
-  { to: '/calendar', label: 'Calendar' },
-  { to: '/goals',    label: 'Goals'    },
-  { to: '/habits',   label: 'Habits'   },
-  { to: '/finance',   label: 'Finance'  },
-  { to: '/learning',  label: 'Learning' },
-  { to: '/insights',  label: 'Insights' },
-  { to: '/partners', label: 'Partners' },
-  { to: '/settings', label: 'Settings' },
-]
 
 export default function MobileNav({ onOpenSearch }) {
   const [showOverflow, setShowOverflow] = useState(false)
   const navigate = useNavigate()
+  const { hidden } = useHiddenPages(), { bar, more } = phonePages(hidden)
 
   return (
     <>
@@ -45,7 +28,7 @@ export default function MobileNav({ onOpenSearch }) {
           boxShadow: 'var(--shadow-lg)',
         }}>
           <div className="mobile-more-handle" />
-          {overflowItems.map(item => (
+          {more.map(item => (
             <button
               key={item.to}
               onClick={() => { navigate(item.to); setShowOverflow(false) }}
@@ -72,7 +55,7 @@ export default function MobileNav({ onOpenSearch }) {
         backdropFilter: 'blur(16px)',
         boxShadow: '0 -1px 16px rgba(45,37,32,0.06)',
       }}>
-        {primaryItems.map(({ to, label, icon: Icon }) => (
+        {bar.map(({ to, label, short, icon: Icon }) => (
           <NavLink
             key={to}
             to={to}
@@ -87,7 +70,7 @@ export default function MobileNav({ onOpenSearch }) {
             })}
           >
             <Icon size={18} />
-            {label}
+            {short || label}
           </NavLink>
         ))}
 

@@ -93,7 +93,7 @@ export async function dayOf(id, today) {
   const results = await Promise.all([
     supabaseAdmin.from('daily_todos').select('text, date').eq('user_id', id).eq('complete', false).eq('archived', false).in('date', [plus(today, -1), today]).order('created_at'),
     supabaseAdmin.from('weekly_tasks').select('*').eq('user_id', id).eq('week_start', plus(today, -weekday(today))).order('created_at'),
-    supabaseAdmin.from('habits').select('*').eq('user_id', id).order('created_at'),
+    supabaseAdmin.from('habits').select('*').eq('user_id', id).eq('resting', false).order('created_at'),
     supabaseAdmin.from('habit_logs').select('habit_id, log_date').eq('user_id', id).gte('log_date', plus(today, -400)).order('log_date', { ascending: false }).limit(1000),
   ])
   const failed = results.find(r => r.error)

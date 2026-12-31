@@ -1,4 +1,4 @@
-import { format, addDays, startOfWeek, startOfMonth, endOfMonth, isAfter, differenceInCalendarDays } from 'date-fns'
+import { format, addDays, parseISO, startOfDay, startOfWeek, startOfMonth, endOfMonth, isAfter, differenceInCalendarDays } from 'date-fns'
 
 export const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
@@ -73,10 +73,12 @@ export function weekCount(logSet, weekStart) {
 //   banked        - banked freezes remaining
 //   frozenDates   - Set of 'yyyy-MM-dd' occurrence dates that were auto-frozen
 //   lastOccurrence- { dateStr, status: 'completed' | 'frozen' | 'missed' } | null
+//   best          - the longest run it's ever had
 //   pending       - true if today's (or this week's) occurrence is still open
 export function simulateHabit(habit, logSet, today = new Date()) {
-  const startDate = habit.created_at ? new Date(habit.created_at) : today
+  const startDate = startOfDay(habit.created_at ? new Date(habit.created_at) : today) // from the morning, so today counts whatever time it was made
   let streak = 0
+  let best = 0
   let banked = 0
   const frozenDates = new Set()
   let lastOccurrence = null
@@ -85,6 +87,7 @@ export function simulateHabit(habit, logSet, today = new Date()) {
   function processOccurrence(dateStr, completed) {
     if (completed) {
       streak++
+      best = Math.max(best, streak)
       if (streak % 5 === 0) banked++
       lastOccurrence = { dateStr, status: 'completed' }
     } else if (banked > 0) {
@@ -112,7 +115,7 @@ export function simulateHabit(habit, logSet, today = new Date()) {
       processOccurrence(occDate, completed)
       ws = addDays(ws, 7)
     }
-    return { streak, banked, frozenDates, lastOccurrence, pending }
+    return { streak, best, banked, frozenDates, lastOccurrence, pending }
   }
 
   let d = new Date(startDate)
@@ -125,7 +128,7 @@ export function simulateHabit(habit, logSet, today = new Date()) {
     processOccurrence(ds, logged)
     d = addDays(d, 1)
   }
-  return { streak, banked, frozenDates, lastOccurrence, pending }
+  return { streak, best, banked, frozenDates, lastOccurrence, pending }
 }
 
 // Best-ever streak, scanning forward across the habit's full log history.
@@ -288,4 +291,42 @@ export function monthStats(habit, logSet, frozenSet, monthDate, today) {
   }
 
   return { days, completionPct, loggedCount, longestStreak: longest, monthlyGoal }
+}
+
+// ── Low days, breaks and stamps ─────────────────────────────────────────────
+export const STAMPS = 20, AWAY = 3 // stamps on a card, and how many days gone counts as a break
+
+// The small version of a habit, for a day when the whole thing is too much.
+// What you've written wins; otherwise a plain guess from its name.
+const SMALLER = [
+  [/skin|cleans|face/i, 'Just cleanse'], [/teeth|brush/i, 'Just a quick brush'], [/stretch|yoga|mobility/i, 'Do one stretch'], [/affirm/i, 'Say just one'],
+  [/journal|diary/i, 'Write one line'], [/read|book/i, 'Read one page'], [/water|hydrat/i, 'Drink one glass'], [/run|jog/i, 'Walk round the block'],
+  [/weight|gym|lift|workout|exercise/i, 'Do one set'], [/meditat|breath/i, 'Take three breaths'], [/creativ|draw|paint|write/i, 'Give it ten minutes'], [/walk|steps/i, 'Step outside for five minutes'], [/french|spanish|language|learn|study/i, 'Learn one word'],
+]
+export const smallOf = h => (h.small ?? SMALLER.find(([re]) => re.test(h.name))?.[1] ?? '').trim()
+
+const gap = (a, b) => differenceInCalendarDays(parseISO(b), parseISO(a))
+
+// Everything ticked, seen as one: the run of days with at least one tick (with
+// days off saved up the same way each habit saves them), how long you've been
+// away, and how many times you've come back.
+export function showingUp(dates, today = new Date()) {
+  const days = [...new Set(dates)].sort(), now = format(today, 'yyyy-MM-dd')
+  if (!days.length) return { run: 0, best: 0, saved: 0, away: 0, comebacks: 0 }
+  const sim = simulateHabit({ frequency_type: 'daily', created_at: `${days[0]}T00:00:00` }, new Set(days), today), last = days.filter(d => d <= now).at(-1)
+  return { run: sim.streak, best: sim.best, saved: sim.banked, away: last ? gap(last, now) : 0, comebacks: days.filter((d, i) => i && gap(days[i - 1], d) >= AWAY).length }
+}
+
+// The habit to come back with: one that fits this time of day, has a small
+// version, and that you've done the most.
+export function wayBack(habits, counts, hour) {
+  const late = hour >= 17, fits = h => (h.time_of_day === 'pm' ? late : h.time_of_day === 'am' ? hour < 12 : true)
+  return [...habits].sort((a, b) => fits(b) - fits(a) || !!smallOf(b) - !!smallOf(a) || (counts[b.id] || 0) - (counts[a.id] || 0))
+}
+
+// The stamp card: one stamp for every tick, ever. had: cards already enjoyed.
+export function stampCard(logs, had) {
+  const full = Math.floor(logs.length / STAMPS), before = Math.min(had ?? full, full), waiting = full > before
+  const on = logs.slice(before * STAMPS, (before + 1) * STAMPS)
+  return { on, waiting, left: STAMPS - on.length, full }
 }

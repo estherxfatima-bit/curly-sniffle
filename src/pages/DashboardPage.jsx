@@ -8,6 +8,7 @@ import { simulateHabit } from '../lib/habitUtils'
 import Confetti from '../components/ui/Confetti'
 import ImageHeader from '../components/dashboard/ImageHeader'
 import LookHeader from '../components/dashboard/LookHeader'
+import SundayReset from '../components/dashboard/SundayReset'
 import { isPins } from '../lib/pinterest'
 import { useLook } from '../hooks/useLook'
 import DetailPanel from '../components/dashboard/DetailPanel'
@@ -173,7 +174,7 @@ export default function DashboardPage() {
   async function loadStatic() {
     setStaticLoading(true)
     const [habitsRes, habitLogsRes, goalsRes, profileRes, layoutRes] = await Promise.all([
-      supabase.from('habits').select('*').eq('user_id', user.id),
+      supabase.from('habits').select('*').eq('user_id', user.id).eq('resting', false),
       supabase.from('habit_logs').select('habit_id,log_date').eq('user_id', user.id),
       supabase.from('goals').select('*').eq('user_id', user.id),
       supabase.from('profiles').select('image_url').eq('id', user.id).maybeSingle(),
@@ -442,10 +443,10 @@ export default function DashboardPage() {
 
       {/* Subline + Friday banner */}
       <div style={{ marginBottom: 20 }}>
-        <p className="look-date" style={{ fontFamily: 'var(--font-mono)', fontSize: 10, color: 'var(--text-3)', letterSpacing: '0.08em', textTransform: 'uppercase', marginBottom: isWeekend ? 14 : 0 }}>
+        <p className="look-date" style={{ fontFamily: 'var(--font-mono)', fontSize: 10, color: 'var(--text-3)', letterSpacing: '0.08em', textTransform: 'uppercase', marginBottom: isWeekend || new Date().getDay() === 1 ? 14 : 0 }}>
           {format(new Date(), 'EEEE, d MMMM yyyy')} · {getQuarterYear()}
         </p>
-        {isWeekend && (
+        <SundayReset userId={user.id}>{isWeekend && (
           <div style={{
             background: 'var(--card-bg)',
             border: '1px solid var(--border)',
@@ -459,7 +460,7 @@ export default function DashboardPage() {
             </div>
             <Link to="/weekly?review=1" className="btn btn-career btn-sm" style={{ flexShrink: 0, color: '#fff' }}>Look back</Link>
           </div>
-        )}
+        )}</SundayReset>
       </div>
 
       <Requests />

@@ -36,7 +36,7 @@ export async function loadPerson(id, now = new Date()) {
 export function dayOf(person, day) {
   const date = parseISO(day), done = new Set(person.logs.filter(l => l.log_date === day).map(l => l.habit_id))
   const todos = person.todos.filter(t => t.date === day)
-  const habits = person.habits.filter(h => done.has(h.id) || (h.frequency_type !== 'times_per_week' && iso(new Date(h.created_at)) <= day && isExpectedDay(h, date)))
+  const habits = person.habits.filter(h => done.has(h.id) || (!h.resting && h.frequency_type !== 'times_per_week' && iso(new Date(h.created_at)) <= day && isExpectedDay(h, date)))
   const finished = todos.filter(t => t.complete).length + done.size
   return { day, planned: todos.length + habits.length, done: finished, todos, habits: habits.map(h => ({ ...h, done: done.has(h.id) })) }
 }

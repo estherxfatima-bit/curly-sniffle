@@ -6,7 +6,6 @@ import '../weekly.css'
 import '../finance.css'
 import '../food.css'
 import '../wellness.css'
-import { supabase } from '../lib/supabase'
 import { useAuth } from '../hooks/useAuth'
 import { useFood } from '../hooks/useFood'
 import { useSave } from '../hooks/useSave'
@@ -21,14 +20,15 @@ import AddPictures from '../components/food/AddPictures'
 import Recipes from '../components/food/Recipes'
 import Shop from '../components/food/Shop'
 import Share from '../components/food/Share'
-import ShareRecipes from '../components/food/ShareRecipes'
+import SharePanel from '../components/partners/SharePanel'
+import { tellPartner, useShares } from '../hooks/useShares'
 
 const TABS = [['week', 'This week'], ['recipes', 'Recipes'], ['shop', 'Shopping list']], CARD = ['name', 'image_url', 'ingredients', 'extras', 'steps', 'meals', 'effort', 'minutes', 'serves', 'keeps_days', 'source_url', 'cost', 'nutrition']
 
 export default function FoodPage() {
   const { user } = useAuth(), [params, setParams] = useSearchParams(), tab = TABS.some(t => t[0] === params.get('tab')) ? params.get('tab') : 'week'
-  const now = iso(new Date()), thisWeek = iso(startOfWeek(new Date(), { weekStartsOn: 1 })), [monday, setMonday] = useState(thisWeek), days = weekOf(monday), isNow = monday === thisWeek
-  const food = useFood(user, monday), { data } = food, kept = useStored(user.id, 'food'), habit = kept.value?.[0] || {}, { busy, note, run } = useSave()
+  const now = iso(new Date()), thisWeek = iso(startOfWeek(new Date(), { weekStartsOn: 1 })), [monday, setMonday] = useState(() => { const w = params.get('week'); return /^\d{4}-\d\d-\d\d$/.test(w) && !isNaN(parseISO(w)) ? iso(startOfWeek(parseISO(w), { weekStartsOn: 1 })) : thisWeek }), days = weekOf(monday), isNow = monday === thisWeek
+  const shares = useShares(user.id, 'recipes'), food = useFood(user, monday), { data } = food, kept = useStored(user.id, 'food'), habit = kept.value?.[0] || {}, { busy, note, run } = useSave()
   const [side, setSide] = useState(null), [draft, setDraft] = useState(null), [cleared, setCleared] = useState(null)
   const go = id => setParams(id === 'week' ? {} : { tab: id }, { replace: true }), move = n => { setDraft(null); setCleared(null); setMonday(iso(addDays(parseISO(monday), n * 7))) }
 
@@ -56,7 +56,7 @@ export default function FoodPage() {
   const ahead = week.filter(r => r.day >= now)
   const clear = () => run(async () => { await food.change({ drop: ahead }); setCleared(ahead) })
   const unclear = () => run(async () => { await food.change({ add: cleared.filter(r => !week.some(x => x.day === r.day && x.slot === r.slot)) }); setCleared(null) })
-  const tell = async (to, make) => { const { data: { session } } = await supabase.auth.getSession(), mine = user.user_metadata?.full_name?.split(' ')[0] || user.email?.split('@')[0] || 'Your partner'; fetch('/api/notify', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token || ''}` }, body: JSON.stringify({ to_user_id: to, ...make(mine) }) }).catch(() => {}) } // the invite's on their Food page either way
+  const tell = (to, make) => tellPartner(user, to, make) // the invite's on their Food page either way
 
   const tonight = isNow && rows.find(r => r.day === now && r.slot === 'dinner'), cooks = rows.filter(r => r.kind === 'meal').length, rest = rows.filter(r => r.kind === 'leftovers').length, first = parseISO(monday), last = parseISO(days[6])
   const range = `${format(first, first.getMonth() === last.getMonth() ? 'd' : 'd MMM')} to ${format(last, first.getMonth() === last.getMonth() ? 'd MMMM' : 'd MMM')}`
@@ -100,7 +100,9 @@ export default function FoodPage() {
       {side?.kind === 'recipe' && openMeal && <Recipe meal={openMeal} row={live} rows={rows} data={data} me={user.id} food={food} days={days} today={now} cooks={habit.cooks} onMore={add => put({})(add)} onRow={editRow} onEdit={() => setSide({ kind: 'edit', meal: openMeal })} onSwap={() => setSide({ kind: 'choose', spot: { ...side.spot, row: live } })} onRemove={row => drop(withRest(row))} onCopy={async () => { const x = await food.saveMeal(Object.fromEntries(CARD.map(k => [k, openMeal[k]]))); setSide({ kind: 'recipe', meal: x.id }) }} onClose={() => setSide(null)} />}
       {side?.kind === 'edit' && <EditRecipe meal={side.meal} userId={user.id} saveMeal={food.saveMeal} onSaved={m => { setSide({ kind: 'recipe', meal: m.id }) }} onClose={() => setSide(null)} />}
       {side?.kind === 'pictures' && <AddPictures list={side.list} me={user.id} saveMeal={food.saveMeal} onClose={() => setSide(null)} />}
-      {side?.kind === 'sharing' && <ShareRecipes data={data} me={user.id} food={food} tell={tell} onClose={() => setSide(null)} />}
+      {side?.kind === 'sharing' && <SharePanel title="Share my recipes" shares={shares} seeing="Can see your recipes" already={Object.fromEntries(data.joined.map(id => [id, 'Sees them already, as you plan food together']))}
+        says="They can look at your recipes and save their own copies. They can’t change yours, and they won’t see your week, your shopping list or your favourites."
+        onShared={id => { const n = data.meals.filter(m => m.user_id === user.id).length; tell(id, mine => ({ type: 'food_share', title: `${mine} shared ${n} recipe${n === 1 ? '' : 's'} with you`, body: 'Have a look, and save your own copy of any you like', link: '/wellness/food?tab=recipes', source_id: `recipes:${id}:${Date.now()}` })) }} onClose={() => setSide(null)} />}
       {side?.kind === 'share' && <Share data={data} me={user.id} call={food.call} tell={tell} onClose={() => setSide(null)} />}
     </div>
   )

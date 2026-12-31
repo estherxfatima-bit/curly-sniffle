@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Trash2, X } from 'lucide-react'
-import { DAY_NAMES } from '../../lib/habitUtils'
+import { DAY_NAMES, smallOf } from '../../lib/habitUtils'
 import useLockBodyScroll from '../../hooks/useLockBodyScroll'
 import { HABIT_PICTURES } from '../../lib/drawn'
 import { HabitPicture } from '../shared/Drawn'
@@ -15,6 +15,8 @@ const COLOR_OPTIONS = [
   { name: 'Orange', value: '#d48a40' },
   { name: 'Green',  value: '#4ba87a' },
 ]
+
+const FOLLOWS = [['', 'I tick it myself'], ['water', 'I log 2 litres of water'], ['gym', 'I log a gym workout'], ['run', 'I log a run'], ['reading', 'I update my page in a book']]
 
 const TIME_OF_DAY_OPTIONS = [
   { value: 'am', label: 'AM' },
@@ -33,6 +35,8 @@ export default function HabitModal({ habit, onClose, onSave, onDelete }) {
     frequency_count: habit?.frequency_count || 3,
     color: habit?.color || '',
     time_of_day: habit?.time_of_day || 'anytime',
+    small: habit?.small || '',
+    follows: habit?.follows || '',
   })
   const [saving, setSaving] = useState(false)
   const set = (k, v) => setForm(p => ({ ...p, [k]: v }))
@@ -55,6 +59,8 @@ export default function HabitModal({ habit, onClose, onSave, onDelete }) {
       frequency_count: form.frequency_type === 'times_per_week' ? Number(form.frequency_count) : null,
       color: form.color || null,
       time_of_day: form.time_of_day,
+      small: form.small.trim() || null,
+      follows: form.follows || null,
     })
     setSaving(false)
   }
@@ -123,6 +129,18 @@ export default function HabitModal({ habit, onClose, onSave, onDelete }) {
               </button>
             ))}
           </div>
+        </div>
+
+        <div className="form-group">
+          <label htmlFor="hb-small">On a low day, this counts too</label>
+          <input id="hb-small" maxLength={60} value={form.small} placeholder={smallOf({ name: form.name }) || 'The smallest version of it'} onChange={e => set('small', e.target.value)} />
+        </div>
+
+        <div className="form-group">
+          <label htmlFor="hb-follows">Tick itself when</label>
+          <select id="hb-follows" value={form.follows} onChange={e => set('follows', e.target.value)}>
+            {FOLLOWS.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
+          </select>
         </div>
 
         <div className="form-group">
