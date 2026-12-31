@@ -21,6 +21,7 @@ import AddPictures from '../components/food/AddPictures'
 import Recipes from '../components/food/Recipes'
 import Shop from '../components/food/Shop'
 import Share from '../components/food/Share'
+import ShareRecipes from '../components/food/ShareRecipes'
 
 const TABS = [['week', 'This week'], ['recipes', 'Recipes'], ['shop', 'Shopping list']], CARD = ['name', 'image_url', 'ingredients', 'extras', 'steps', 'meals', 'effort', 'minutes', 'serves', 'keeps_days', 'source_url', 'cost', 'nutrition']
 
@@ -59,7 +60,7 @@ export default function FoodPage() {
 
   const tonight = isNow && rows.find(r => r.day === now && r.slot === 'dinner'), cooks = rows.filter(r => r.kind === 'meal').length, rest = rows.filter(r => r.kind === 'leftovers').length, first = parseISO(monday), last = parseISO(days[6])
   const range = `${format(first, first.getMonth() === last.getMonth() ? 'd' : 'd MMM')} to ${format(last, first.getMonth() === last.getMonth() ? 'd MMMM' : 'd MMM')}`
-  const live = side?.row?.id ? rows.find(r => r.id === side.row.id) : side?.row, openMeal = side && meals.find(m => m.id === (side.meal || live?.meal_id)), inTeam = data.team.filter(m => m.user_id !== user.id && m.joined).map(m => data.names[m.user_id] || 'your partner')
+  const live = side?.row?.id ? rows.find(r => r.id === side.row.id) : side?.row, openMeal = side && [...meals, ...data.given].find(m => m.id === (side.meal || live?.meal_id)), inTeam = data.team.filter(m => m.user_id !== user.id && m.joined).map(m => data.names[m.user_id] || 'your partner')
 
   return (
     <div className="wk mo fd">
@@ -78,7 +79,7 @@ export default function FoodPage() {
       <div className="wk-bar-top">
         <div role="tablist" aria-label="Food">{TABS.map(([id, name]) => <button key={id} role="tab" aria-selected={tab === id} aria-pressed={tab === id} onClick={() => go(id)}>{id === 'week' && !isNow ? 'The week' : name}</button>)}</div>
         {tab === 'week' && !draft && meals.length > 0 && <div className="fd-acts">{ahead.length > 0 && <button type="button" className="wk-link" disabled={busy} onClick={clear}>{ahead.length < week.length ? 'Clear from today' : 'Clear the week'}</button>}{again.length > 0 && <button type="button" className="btn fd-more" onClick={() => setDraft({ rows: again })}>Repeat last week</button>}{days[6] >= now && <button type="button" className="btn btn-career" onClick={() => setSide({ kind: 'build' })}>Build my week</button>}</div>}
-        {tab === 'recipes' && meals.length > 0 && <button type="button" className="btn btn-career" onClick={() => setSide({ kind: 'edit' })}>Add a recipe</button>}
+        {tab === 'recipes' && (meals.length > 0 || data.given.length > 0) && <div className="fd-acts">{meals.some(m => m.user_id === user.id) && <button type="button" className="btn fd-more" onClick={() => setSide({ kind: 'sharing' })}>Share my recipes</button>}<button type="button" className="btn btn-career" onClick={() => setSide({ kind: 'edit' })}>Add a recipe</button></div>}
       </div>
 
       {tab === 'week' && cleared && !draft && <div className="fd-draft" role="status"><p><b>Cleared {cleared.length} {cleared.length === 1 ? 'meal' : 'meals'}.</b> Your recipes are all still there.</p><span><button type="button" className="btn fd-more" disabled={busy} onClick={unclear}>Undo</button></span></div>}
@@ -99,6 +100,7 @@ export default function FoodPage() {
       {side?.kind === 'recipe' && openMeal && <Recipe meal={openMeal} row={live} rows={rows} data={data} me={user.id} food={food} days={days} today={now} cooks={habit.cooks} onMore={add => put({})(add)} onRow={editRow} onEdit={() => setSide({ kind: 'edit', meal: openMeal })} onSwap={() => setSide({ kind: 'choose', spot: { ...side.spot, row: live } })} onRemove={row => drop(withRest(row))} onCopy={async () => { const x = await food.saveMeal(Object.fromEntries(CARD.map(k => [k, openMeal[k]]))); setSide({ kind: 'recipe', meal: x.id }) }} onClose={() => setSide(null)} />}
       {side?.kind === 'edit' && <EditRecipe meal={side.meal} userId={user.id} saveMeal={food.saveMeal} onSaved={m => { setSide({ kind: 'recipe', meal: m.id }) }} onClose={() => setSide(null)} />}
       {side?.kind === 'pictures' && <AddPictures list={side.list} me={user.id} saveMeal={food.saveMeal} onClose={() => setSide(null)} />}
+      {side?.kind === 'sharing' && <ShareRecipes data={data} me={user.id} food={food} tell={tell} onClose={() => setSide(null)} />}
       {side?.kind === 'share' && <Share data={data} me={user.id} call={food.call} tell={tell} onClose={() => setSide(null)} />}
     </div>
   )
