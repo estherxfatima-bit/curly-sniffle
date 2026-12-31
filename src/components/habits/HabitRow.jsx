@@ -1,7 +1,7 @@
 import { format, isToday } from 'date-fns'
 import { Check, Trash2, Snowflake, Edit2 } from 'lucide-react'
 import { isExpectedDay, frequencyLabel, weekCount, habitColor } from '../../lib/habitUtils'
-import { StreakFlame, HabitPicture } from '../shared/Drawn'
+import { StreakFlame, HabitName } from '../shared/Drawn'
 
 export default function HabitRow({ habit, weekDays, logSet, frozenSet, streak, banked, onToggleLog, onOpenMonth, onEdit, onDelete }) {
   const isTimesPerWeek = habit.frequency_type === 'times_per_week'
@@ -14,11 +14,10 @@ export default function HabitRow({ habit, weekDays, logSet, frozenSet, streak, b
       <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
         <button
           onClick={() => onOpenMonth(habit)}
-          style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'transparent', border: 'none', padding: 0, cursor: 'pointer', textAlign: 'left' }}
+          style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'transparent', border: 'none', padding: 0, cursor: 'pointer', textAlign: 'left', minWidth: 0 }}
           title="See month"
         >
-          <HabitPicture emoji={habit.emoji} size={34} />
-          <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{habit.name}</span>
+          <HabitName habit={habit} size={34} />
         </button>
         <div className="flex items-center gap-2 wrap">
           <span className="badge badge-muted" style={{ fontSize: 9 }}>{frequencyLabel(habit)}</span>

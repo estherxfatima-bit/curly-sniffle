@@ -6,7 +6,7 @@ export default function WeekView({ habits, weekDays, todayStr, logsByHabit, sims
   const visibleHabits = habits.filter(isExpectedThisWeek)
 
   if (visibleHabits.length === 0) {
-    return <div className="empty-state"><p>No habits scheduled this week.</p></div>
+    return <div className="empty-state"><p>No habits scheduled this week. Add your first one above.</p></div>
   }
 
   return (
