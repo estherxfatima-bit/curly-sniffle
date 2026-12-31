@@ -1,11 +1,16 @@
 import { useState, useRef, useEffect } from 'react'
-import { Feather, MessageCircle, Sparkles, X, Plus } from 'lucide-react'
+import { format, startOfWeek } from 'date-fns'
+import { Feather, MessageCircle, Sparkles, ListTodo, X, Plus } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../hooks/useAuth'
+import { useBusinessSpaces } from '../../hooks/useBusinessSpaces'
 import { sendNudge } from '../../lib/alerts'
+import { addTodos } from '../../lib/todos'
+import { addTasks } from '../../lib/weekly'
 
 const DIAL = [
   { id: 'capture', label: 'Quick capture', Icon: Feather, color: 'var(--wellness)' },
+  { id: 'task', label: 'Add a task', Icon: ListTodo, color: 'var(--personal)' },
   { id: 'message', label: 'Message a partner', Icon: MessageCircle, color: 'var(--career)' },
   { id: 'ai', label: 'AI Planning', Icon: Sparkles, color: 'var(--career)' },
 ]
@@ -41,6 +46,7 @@ export default function QuickActionsFab({ isMobile, onToggleAI }) {
   return (
     <div ref={ref} className="float-btn" style={{ position: 'fixed', bottom, right: 24, zIndex: 190, display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 10 }}>
       {active === 'capture' && <CapturePanel onClose={() => setActive(null)} />}
+      {active === 'task' && <AddTaskPanel userId={user.id} onClose={() => setActive(null)} />}
       {active === 'message' && <MessagePanel userId={user.id} onClose={() => setActive(null)} />}
 
       {open && !active && DIAL.map(({ id, label, Icon, color }) => (
@@ -119,6 +125,100 @@ function CapturePanel({ onClose }) {
       <div className="flex items-center justify-between">
         <span style={{ fontSize: 11, color: saved ? 'var(--wellness)' : 'var(--text-3)' }}>{saved ? '✓ Saved' : 'Enter to save'}</span>
         <button className="btn btn-sm btn-wellness" style={{ color: '#fff' }} onClick={save} disabled={!text.trim()}>Capture</button>
+      </div>
+    </Popover>
+  )
+}
+
+const TASK_WHERE = [
+  ['today', "Today's to-do list"],
+  ['week', "This week's list"],
+  ['business', 'A business task'],
+]
+
+// Lands directly in daily_todos, weekly_tasks or business_items — whichever
+// list it's for — without leaving the page to open it.
+function AddTaskPanel({ userId, onClose }) {
+  const { spaces } = useBusinessSpaces()
+  const [where, setWhere] = useState('today')
+  const [text, setText] = useState('')
+  const [saved, setSaved] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [problem, setProblem] = useState('')
+  const [pickedSpace, setPickedSpace] = useState('')
+  const [pickedArea, setPickedArea] = useState('')
+  const [areasBySpace, setAreasBySpace] = useState({}) // space id -> rows, once fetched
+  const inputRef = useRef(null)
+  useEffect(() => { setTimeout(() => inputRef.current?.focus(), 50) }, [])
+
+  const spaceId = pickedSpace && spaces.some(s => s.id === pickedSpace) ? pickedSpace : (spaces[0]?.id || '')
+  const areaList = areasBySpace[spaceId] // undefined = not fetched yet
+  const areaId = areaList?.some(a => a.id === pickedArea) ? pickedArea : (areaList?.[0]?.id || '')
+
+  useEffect(() => {
+    if (where !== 'business' || !spaceId || areasBySpace[spaceId]) return
+    let here = true
+    supabase.from('business_areas').select('id, name').eq('space_id', spaceId).order('sort_order').then(({ data }) => {
+      if (here) setAreasBySpace(prev => ({ ...prev, [spaceId]: data || [] }))
+    })
+    return () => { here = false }
+  }, [where, spaceId, areasBySpace])
+
+  const businessReady = spaceId && areaId
+
+  async function save() {
+    const t = text.trim()
+    if (!t || busy) return
+    setBusy(true); setProblem('')
+    try {
+      if (where === 'today') await addTodos(userId, format(new Date(), 'yyyy-MM-dd'), [{ text: t }])
+      else if (where === 'week') await addTasks(userId, format(startOfWeek(new Date(), { weekStartsOn: 1 }), 'yyyy-MM-dd'), [{ specific_task: t }])
+      else {
+        if (!businessReady) throw new Error('Pick a business and a section first.')
+        const { error } = await supabase.from('business_items').insert({ space_id: spaceId, area_id: areaId, kind: 'task', title: t, created_by: userId })
+        if (error) throw error
+      }
+      setText('')
+      setSaved(true)
+      setTimeout(() => setSaved(false), 1400)
+      inputRef.current?.focus()
+    } catch (e) { setProblem(e.message || "That didn't save. Try again.") }
+    setBusy(false)
+  }
+
+  return (
+    <Popover title="Add a task" onClose={onClose}>
+      <div className="flex items-center gap-2 wrap" style={{ marginBottom: 8 }}>
+        {TASK_WHERE.map(([id, label]) => (
+          <button key={id} type="button" className={`btn btn-xs ${where === id ? 'btn-personal' : 'btn-ghost'}`} style={where === id ? { color: '#fff' } : {}} onClick={() => setWhere(id)}>{label}</button>
+        ))}
+      </div>
+      {where === 'business' && (
+        spaces.length === 0 ? <p style={{ fontSize: 12, color: 'var(--text-3)', marginBottom: 8 }}>You don't have a business space yet — set one up on the Business page.</p> : (
+          <div className="flex items-center gap-2" style={{ marginBottom: 8 }}>
+            {spaces.length > 1 && (
+              <select aria-label="Which business" value={spaceId} onChange={e => setPickedSpace(e.target.value)} style={{ fontSize: 12, flex: 1 }}>
+                {spaces.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+              </select>
+            )}
+            {areaList === undefined ? <span style={{ fontSize: 12, color: 'var(--text-3)' }}>Loading sections…</span>
+              : areaList.length === 0 ? <span style={{ fontSize: 12, color: 'var(--text-3)' }}>No sections set up yet</span>
+              : <select aria-label="Which section" value={areaId} onChange={e => setPickedArea(e.target.value)} style={{ fontSize: 12, flex: 1 }}>
+                {areaList.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
+              </select>}
+          </div>
+        )
+      )}
+      <textarea
+        ref={inputRef} value={text} onChange={e => setText(e.target.value)}
+        onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); save() } }}
+        placeholder="What needs doing?" rows={2}
+        style={{ width: '100%', fontSize: 13, resize: 'vertical', marginBottom: 8 }}
+      />
+      {problem && <p role="alert" style={{ fontSize: 11, color: 'var(--danger)', marginBottom: 6 }}>{problem}</p>}
+      <div className="flex items-center justify-between">
+        <span style={{ fontSize: 11, color: saved ? 'var(--wellness)' : 'var(--text-3)' }}>{saved ? '✓ Added' : 'Enter to add'}</span>
+        <button className="btn btn-sm btn-personal" style={{ color: '#fff' }} onClick={save} disabled={busy || !text.trim() || (where === 'business' && (spaces.length === 0 || !businessReady))}>Add</button>
       </div>
     </Popover>
   )
