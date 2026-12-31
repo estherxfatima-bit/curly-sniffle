@@ -3,7 +3,8 @@
 .wk.td > header h2 { font-size: 29px; font-weight: 700; line-height: 1.1; letter-spacing: -.035em; }
 .wk.td > header p { margin-top: 6px; font-size: 16px; color: var(--text-2); }
 .td-row { display: flex; align-items: flex-start; gap: 13px; font-size: 15px; }
-.td-row > :is(.wk-high, .wk-pill) { flex: none; margin-top: 1px; line-height: 25px; padding-block: 0; }
+.td-row > :is(.wk-high, .wk-pill, .td-biz) { flex: none; margin-top: 1px; line-height: 25px; padding-block: 0; }
+.td-row > .td-biz { font-size: 14px; white-space: nowrap; }
 .td-row .wk-pill { padding-block: 1px; }
 .wk .td-row .wk-name { flex: 1; font-size: 17.5px; line-height: 27px; }
 .td-row .wk-name small { display: block; font-size: 14.5px; font-weight: 400; line-height: 1.45; color: var(--text-2); overflow-wrap: anywhere; }
