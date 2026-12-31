@@ -138,6 +138,17 @@
 .bk-add li button:disabled em { text-decoration: none; }
 .bk-added { padding: 12px 15px !important; border-radius: 12px; background: var(--bg-2); font-size: 16px !important; }
 
+.bk-suggest { display: grid; gap: 16px; margin-top: 12px; }
+.bk-suggest > .wk-link { justify-self: start; }
+.bk-suggest ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.wk .bk-suggest li { display: grid; grid-template-columns: 54px minmax(0, 1fr); gap: 15px; padding: 14px 0; border-bottom: 1px solid var(--border); }
+.bk-suggest li b { font-size: 16.5px; font-weight: 600; line-height: 1.25; }
+.bk-suggest li small { display: block; margin: 2px 0 6px; color: var(--text-2); }
+.bk-suggest li p { margin: 0 0 8px; font-size: 14.5px; color: var(--text-2); }
+.bk-suggest li .cloth :is(b, small) { visibility: hidden; }
+.bk-suggest-acts { display: flex; gap: 16px; }
+.bk-suggest li em { align-self: start; font-size: 15.5px; color: var(--text-2); }
+
 .wk.bk-dash { display: flex; align-items: center; gap: 16px; padding: 8px 0; text-decoration: none; }
 .bk-dash .bk-cover { flex: none; width: 54px; }
 .bk-dash > span:nth-child(2) { flex: 1; min-width: 0; }
@@ -166,4 +177,4 @@
   .bk-top { grid-template-columns: 104px minmax(0, 1fr); }
   .wk .bk-bar .btn { padding: 11px 16px; font-size: 15.5px; }
 }
-body:has(.wk-side .bk-book, .wk-side .bk-add) .float-btn { display: none !important; }
+body:has(.wk-side .bk-book, .wk-side .bk-add, .wk-side .bk-suggest) .float-btn { display: none !important; }

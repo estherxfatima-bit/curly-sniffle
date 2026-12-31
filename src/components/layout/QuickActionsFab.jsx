@@ -47,14 +47,15 @@ export default function QuickActionsFab({ isMobile, onToggleAI }) {
         <button
           key={id}
           onClick={() => pick(id)}
-          title={label}
           className="scale-in"
           style={{
-            width: 42, height: 42, borderRadius: '50%', background: color, color: '#fff', padding: 0,
-            display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 4px 12px rgba(0,0,0,0.18)',
+            height: 44, borderRadius: 22, background: color, color: '#fff', padding: '0 18px 0 16px',
+            display: 'flex', alignItems: 'center', gap: 10, boxShadow: '0 4px 12px rgba(0,0,0,0.18)',
+            whiteSpace: 'nowrap', fontSize: 14, fontWeight: 500,
           }}
         >
           <Icon size={17} />
+          <span>{label}</span>
         </button>
       ))}
 
