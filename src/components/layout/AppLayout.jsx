@@ -12,6 +12,7 @@ import Spotlight from './Spotlight'
 import { NotificationsProvider } from '../../hooks/useNotifications'
 import GlobalSearch from './GlobalSearch'
 import NewVersion from './NewVersion'
+import WhatsNew from './WhatsNew'
 import QuickActionsFab from './QuickActionsFab'
 import ActiveTimerBar from '../timer/ActiveTimerBar'
 
@@ -54,6 +55,7 @@ export default function AppLayout({ children }) {
       <ActiveTimerBar isMobile={isMobile} />
 
       <NewVersion />
+      <WhatsNew user={user} />
 
       {/* AI panel overlay — AIPlanningPanel renders its own backdrop via a portal */}
       {showAI && <AIPlanningPanel onClose={() => setShowAI(false)} />}

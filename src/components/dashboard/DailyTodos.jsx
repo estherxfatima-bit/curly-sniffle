@@ -15,7 +15,7 @@ import { autoPullToday } from '../../lib/businessPull'
 import { colourVars, live } from '../../lib/weekly'
 import { loadSources } from '../../lib/weeklySources'
 import * as T from '../../lib/todos'
-import { lowDay, upDay } from '../../lib/energy'
+import { SIZES, lowDay, sizeName, sizeOf, upDay } from '../../lib/energy'
 import { useEnergy } from '../../hooks/useEnergy'
 import '../../energy.css'
 import Ring from '../ui/Ring'
@@ -35,7 +35,7 @@ export default function DailyTodos({ date, weekTasks = [], onDateChange, onWeekC
   const { user, session } = useAuth(), timing = useTimer()?.timer?.todoId, { spaces } = useBusinessSpaces(), { burst, confettiNode } = useConfetti()
   const today = format(new Date(), 'yyyy-MM-dd'), week = format(startOfWeek(parseISO(date), { weekStartsOn: 1 }), 'yyyy-MM-dd')
   const [held, setHeld] = useState({ date: null, list: [] }), [failed, setFailed] = useState(false), [problem, setProblem] = useState('')
-  const [text, setText] = useState(''), [row, setRow] = useState({ category: null, priority_level: null }), [typing, setTyping] = useState(false), [busy, setBusy] = useState(false)
+  const [text, setText] = useState(''), [row, setRow] = useState({ category: null, priority_level: null, effort: null }), [typing, setTyping] = useState(false), [busy, setBusy] = useState(false)
   const [open, setOpen] = useState(null), [showDone, setShowDone] = useState(false), [filter, setFilter] = useState(null) // null when closed, else { category, priority }
   const [saved, setSaved] = useState([]), [plans, setPlans] = useState({ goals: [], milestones: [], steps: [] }), [prefs, setPrefs] = useState({ start: '09:00', end: '19:00', ticksWeek: true })
   const [left, setLeft] = useState(null), [bring, setBring] = useState(null), [panel, setPanel] = useState(null) // panel: { kind, todo }
@@ -115,8 +115,8 @@ export default function DailyTodos({ date, weekTasks = [], onDateChange, onWeekC
     if (!text.trim() || busy) return
     setBusy(true); setProblem('')
     try {
-      const [made] = await T.addTodos(user.id, date, [{ text: text.trim(), category: row.category || filter?.category || 'Personal', priority_level: row.priority_level }])
-      setTodos(list => [...list, made]); setText(''); setRow({ category: row.category, priority_level: null }) // the next one is often the same kind of thing
+      const [made] = await T.addTodos(user.id, date, [{ text: text.trim(), category: row.category || filter?.category || 'Personal', priority_level: row.priority_level, effort: row.effort }])
+      setTodos(list => [...list, made]); setText(''); setRow({ category: row.category, priority_level: null, effort: null }) // the next one is often the same kind of thing
     } catch (err) { say('That didn’t save', err) }
     setBusy(false)
   }
@@ -184,11 +184,17 @@ export default function DailyTodos({ date, weekTasks = [], onDateChange, onWeekC
       t.carried_from && !t.archived && `Left from ${T.dayName(t.carried_from, today)}`, t.from_nudge && 'From a nudge', t.weekly_task_ref_id && 'On this week’s list', t.business_item_id && 'Also in Business', t.is_private && !t.business_item_id && 'Only you see this'].filter(Boolean)
     return <>{bits.length > 0 && <small>{bits.join(', ')}</small>}{(t.notes || t.completion_note) && open !== t.id && <small className="td-note">{t.notes || t.completion_note}</small>}</>
   }
+  // On a low or an up day, how much each one takes: yours if you've set it, or a guess to put right.
+  const guess = row.effort ? null : sizeOf({ text }), size = t => {
+    if (t.complete || t.archived || date !== today || !(low || up)) return null
+    const g = t.effort ? null : sizeOf(t)
+    return <label className={`td-size ${t.effort ? 'set' : ''}`}><span className="wk-sr">Energy {t.text} takes</span><select value={t.effort || ''} onChange={e => update(t, { effort: e.target.value || null })}><option value="">{t.effort ? 'Let it guess' : g ? `${sizeName(g)}?` : 'Energy?'}</option>{SIZES.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
+  }
   const pill = t => <span className={`wk-pill ${colours ? 'colour' : ''}`} style={colours ? colourVars(catOf(t).colour) : undefined}>{catOf(t).name}</span>
 
   const item = t => (
     <article key={t.id} data-find={t.id} className={`${t.complete ? 'done' : ''} ${t.archived ? 'moved' : ''} ${open === t.id ? 'is-open' : ''}`}>
-    <div className="td-row">{tick(t)}<button type="button" className="wk-name" aria-expanded={open === t.id} onClick={() => setOpen(open === t.id ? null : t.id)}><b>{t.text}</b>{about(t)}</button>{!t.complete && <High task={t} />}{pill(t)}</div>
+    <div className="td-row">{tick(t)}<button type="button" className="wk-name" aria-expanded={open === t.id} onClick={() => setOpen(open === t.id ? null : t.id)}><b>{t.text}</b>{about(t)}</button>{!t.complete && <High task={t} />}{size(t)}{pill(t)}</div>
     {inside(t)}
     </article>)
 
@@ -202,7 +208,7 @@ export default function DailyTodos({ date, weekTasks = [], onDateChange, onWeekC
 
       {top ? (
         <div className={`td-main ${colours ? 'colour' : ''} ${top.complete ? 'done' : ''}`} data-find={top.id} style={colourVars(catOf(top).colour)}>
-          <div className="td-row">{tick(top)}<button type="button" className="wk-name" aria-expanded={open === top.id} onClick={() => setOpen(open === top.id ? null : top.id)}><small>Most important</small><b>{top.text}</b>{about(top)}</button><High task={top} />{pill(top)}</div>
+          <div className="td-row">{tick(top)}<button type="button" className="wk-name" aria-expanded={open === top.id} onClick={() => setOpen(open === top.id ? null : top.id)}><small>Most important</small><b>{top.text}</b>{about(top)}</button><High task={top} />{size(top)}{pill(top)}</div>
           {inside(top)}
         </div>
       ) : ready && choices.length + fromWeek.length > 0 && date >= today && (
@@ -217,6 +223,7 @@ export default function DailyTodos({ date, weekTasks = [], onDateChange, onWeekC
         {(typing || text) && <div className="wk-fields">
           <Pick label="Category" set value={row.category || filter?.category || 'Personal'} onChange={category => setRow({ ...row, category })}>{!cats.some(c => c.id === 'Personal') && <option>Personal</option>}{cats.map(c => <option key={c.id}>{c.name}</option>)}</Pick>
           <Pick label="Priority" set={!!row.priority_level} value={row.priority_level || ''} onChange={p => setRow({ ...row, priority_level: p || null })}><option value="">Priority</option>{PRIORITY_LEVELS.map(p => <option key={p} value={p}>{PRIORITY_LABELS[p]}</option>)}</Pick>
+          <Pick label="Energy it takes" set={!!row.effort} value={row.effort || ''} onChange={v => setRow({ ...row, effort: v || null })}><option value="">{guess ? `Energy: ${sizeName(guess).toLowerCase()}?` : 'Energy it takes'}</option>{SIZES.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</Pick>
         </div>}
       </form>
       {problem && <p className="wk-error" role="alert">{problem}</p>}
@@ -237,6 +244,8 @@ export default function DailyTodos({ date, weekTasks = [], onDateChange, onWeekC
       {ready && up && date === today && putOff.length > 0 && <><div className="td-wait"><b>{putOff.length === 1 ? 'One thing you put off' : `${putOff.length} things you put off`}, if you fancy getting ahead</b><button type="button" className="wk-link" aria-expanded={showOff} onClick={() => setShowOff(!showOff)}>{showOff ? 'Hide' : 'Show'} {putOff.length === 1 ? 'it' : 'them'}</button></div>
         {showOff && <div className="td-list">{putOff.map(t => <article key={t.id}><div className="td-row"><span className="wk-name"><b>{t.text}</b><small>Moved to {T.dayName(t.date, today)}</small></span><button type="button" className="wk-link" onClick={() => shift([t], today)}>Do it today</button></div></article>)}</div>}</>}
       {moved && <p className="td-wait" role="status"><span>{moved.list.length === 1 ? moved.list[0].text : `${moved.list.length} to-dos`} moved to {T.dayName(moved.to, today)}.</span><button type="button" className="wk-link" onClick={unshift}>Undo</button></p>}
+
+      {ready && date === today && (low || up) && openOnes.some(t => !t.effort && sizeOf(t)) && <p className="td-tip">A question mark means it’s a guess. Tap it to set your own.</p>}
 
       {ready && <footer>
         {hidden.length > 0 && date >= today && <button type="button" className="wk-link" onClick={() => setShowDone(!showDone)}>{showDone ? 'Hide' : 'Show'} {hidden.length} {hidden.some(t => t.archived) ? 'done or moved' : 'done'}</button>}

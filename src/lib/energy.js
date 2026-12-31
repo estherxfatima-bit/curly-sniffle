@@ -7,9 +7,13 @@ export const LEVEL_SAYS = { low: 'Low energy', normal: 'Normal energy', up: 'Up 
 const QUICK = /^(reply|respond|e-?mail|text|message|whatsapp|dm|call|ring|phone|order|re-?order|book|pay|send|buy|get|post|check|confirm|cancel|renew|chase|ask|remind|return|add|upload|download|print|sign|charge|water|take|pick up|drop off|collect|put|update|share|top up|log|look at|look into)\b/i
 const BIG = /\b(edit|film|shoot|deep clean|clean|write|rewrite|build|design|redesign|plan|finish|create|make|organise|organize|sort out|research|apply|application|deck|presentation|tidy|declutter|pack|paint|study|revise|strategy|report|portfolio|website|invoice run|accounts|tax)\b/i
 
+export const SIZES = [['easy', 'Easy'], ['medium', 'Medium'], ['big', 'Big']]
+export const sizeName = id => SIZES.find(s => s[0] === id)?.[1]
+
+// What you've set always wins. Without it, the time it takes, then the words.
 export function sizeOf(t) {
   if (t.effort) return t.effort
-  if (t.duration_minutes) return t.duration_minutes <= 15 ? 'easy' : t.duration_minutes >= 45 ? 'big' : null
+  if (t.duration_minutes) return t.duration_minutes <= 15 ? 'easy' : t.duration_minutes >= 45 ? 'big' : 'medium'
   return QUICK.test(t.text.trim()) ? 'easy' : BIG.test(t.text) ? 'big' : null
 }
 // Stays whatever your energy: it's important, it has a time, or someone's waiting on it.

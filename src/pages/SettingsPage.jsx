@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react'
 import { useAuth } from '../hooks/useAuth'
 import { useTheme } from '../hooks/useTheme'
 import LookPicker from '../components/settings/LookPicker'
+import { PastUpdates } from '../components/layout/WhatsNew'
 import MenuPages from '../components/settings/MenuPages'
 import { supabase } from '../lib/supabase'
 import Invite from '../components/partners/Invite'
@@ -725,6 +726,8 @@ export default function SettingsPage() {
           Set these in your <code style={{ fontFamily: 'var(--font-mono)', background: 'var(--bg-3)', padding: '1px 4px', borderRadius: 3 }}>.env</code> file or Vercel environment variables.
         </p>
       </div>
+
+      <PastUpdates />
 
       <MenuPages />
 
