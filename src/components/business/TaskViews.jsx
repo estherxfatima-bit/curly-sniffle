@@ -30,7 +30,7 @@ function saved(one) {
 }
 
 // Give it a project to show only that project's tasks.
-export default function TaskViews({ items, blockers, sections, projects, project, areas, members, userId, quick, pulled, areaId, onAdd, onEdit, onToggle, onPull, onPatch, onSections, onTemplates, onNewProject, onLook }) {
+export default function TaskViews({ items, blockers, sections, projects, project, areas, members, userId, quick, pulled, areaId, onAdd, onEdit, onToggle, onPull, onPatch, onSections, onTemplates, onNewProject, onLook, onDuplicate, onFollowUp }) {
   const [prefs, setPrefs] = useState(() => saved(areaId || project))
   const [filters, setFilters] = useState(() => (members.some(m => m.user_id === quick) ? { ...NO_FILTERS, owner: quick } : { ...NO_FILTERS, quick: quick || '' }))
   const [views, setViews] = useState(loadViews)
@@ -188,10 +188,11 @@ export default function TaskViews({ items, blockers, sections, projects, project
         {!filtering && view === 'list' && by === 'section' && home && <AddSection onAdd={addSection} />}
       </> : view === 'board' ? (
         <Board groups={groups} areaOf={areaOf} colourOf={colourOf} projectOf={projectOf} members={members} waitingOn={waitingOn} showArea={!areaId && !project} byStage={by === 'stage'} onEdit={onEdit} onAdd={patch => onAdd({ ...newTask, ...patch })}
-          onMove={(task, patch) => onPatch([task.id], patch)} onSections={by === 'section' && home ? { ...onSections, remove: removeSection } : null} onAddSection={by === 'section' && home ? addSection : null} />
+          onMove={(task, patch) => onPatch([task.id], patch)} onSections={by === 'section' && home ? { ...onSections, remove: removeSection } : null} onAddSection={by === 'section' && home ? addSection : null}
+          onToggle={onToggle} onDuplicate={onDuplicate} onFollowUp={onFollowUp} />
       ) : view === 'calendar' ? (
         <TaskCalendar tasks={tasks} colourOf={colourOf} onAdd={patch => onAdd({ ...newTask, ...patch })} onPatch={onPatch}
-          row={i => <TaskRow key={i.id} item={i} project={projectOf(i)} colour={colourOf(i)} area={areaOf(i)} members={members} pulled={pulled} showArea={!areaId && !project} waitingOn={waitingOn(i)} onToggle={onToggle} onEdit={onEdit} onPull={onPull} onGive={give} />} />
+          row={i => <TaskRow key={i.id} item={i} project={projectOf(i)} colour={colourOf(i)} area={areaOf(i)} members={members} pulled={pulled} showArea={!areaId && !project} waitingOn={waitingOn(i)} onToggle={onToggle} onEdit={onEdit} onPull={onPull} onGive={give} onDuplicate={onDuplicate} onFollowUp={onFollowUp} />} />
       ) : view === 'timeline' ? (
         <Timeline tasks={tasks} allItems={items} blockers={blockers} colourOf={colourOf} onEdit={onEdit} />
       ) : <div className="business-table">
@@ -212,7 +213,7 @@ export default function TaskViews({ items, blockers, sections, projects, project
             {canChange(g.section) && menuFor(g.section, groups.filter(x => x.section).map(x => x.section))}
             {!isClosed && g.tasks.slice(0, showDone ? undefined : DONE_SHOWN).map(i => (
               <TaskRow key={i.id} item={i} project={projectOf(i)} colour={colourOf(i)} area={areaOf(i)} members={members} pulled={pulled} showArea={!areaId && !project && !['section', 'area'].includes(by)} waitingOn={waitingOn(i)}
-                onToggle={onToggle} onEdit={onEdit} onPull={onPull} onGive={give} onPriority={(t, p) => onPatch([t.id], { priority_level: p })}
+                onToggle={onToggle} onEdit={onEdit} onPull={onPull} onGive={give} onPriority={(t, p) => onPatch([t.id], { priority_level: p })} onDuplicate={onDuplicate} onFollowUp={onFollowUp}
                 selected={picked.includes(i.id)} onSelect={selecting ? pick : undefined} />
             ))}
           </div>
