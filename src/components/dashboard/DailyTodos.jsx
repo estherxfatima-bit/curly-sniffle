@@ -15,6 +15,9 @@ import { autoPullToday } from '../../lib/businessPull'
 import { colourVars, live } from '../../lib/weekly'
 import { loadSources } from '../../lib/weeklySources'
 import * as T from '../../lib/todos'
+import { lowDay, upDay } from '../../lib/energy'
+import { useEnergy } from '../../hooks/useEnergy'
+import '../../energy.css'
 import Ring from '../ui/Ring'
 import SendToBusiness from '../business/SendToBusiness'
 import BringIn from '../weekly/BringIn'
@@ -36,6 +39,7 @@ export default function DailyTodos({ date, weekTasks = [], onDateChange, onWeekC
   const [open, setOpen] = useState(null), [showDone, setShowDone] = useState(false), [filter, setFilter] = useState(null) // null when closed, else { category, priority }
   const [saved, setSaved] = useState([]), [plans, setPlans] = useState({ goals: [], milestones: [], steps: [] }), [prefs, setPrefs] = useState({ start: '09:00', end: '19:00', ticksWeek: true })
   const [left, setLeft] = useState(null), [bring, setBring] = useState(null), [panel, setPanel] = useState(null) // panel: { kind, todo }
+  const { low, up } = useEnergy(), [showWait, setShowWait] = useState(false), [when, setWhen] = useState(false), [moved, setMoved] = useState(null), [putOff, setPutOff] = useState([]), [showOff, setShowOff] = useState(false)
   const colours = useStored(user.id, 'weekly-page').value?.[0]?.colours !== false
   const at = useRef(date)
   useEffect(() => { at.current = date }, [date])
@@ -67,6 +71,14 @@ export default function DailyTodos({ date, weekTasks = [], onDateChange, onWeekC
     askedOn = `${user.id}${today}`
     T.loadLeft(user.id, today).then(list => { if (list.length) setLeft(list) }).catch(() => {})
   }, [user.id, date, today])
+
+  // When you're up for it, offer what you put off.
+  useEffect(() => {
+    if (!up || date !== today) return
+    let here = true
+    T.loadPutOff(user.id, today).then(l => { if (here) setPutOff(l) }).catch(() => {})
+    return () => { here = false }
+  }, [up, user.id, date, today, moved])
 
   // Business tasks that are due come in by themselves, if that's switched on.
   useEffect(() => {
@@ -122,6 +134,12 @@ export default function DailyTodos({ date, weekTasks = [], onDateChange, onWeekC
   async function move(todo, to) {
     try { await T.moveTo(user.id, [todo], to); setOpen(null); load() } catch (e) { say('That didn’t move', e) }
   }
+  // Several at once, with a way back.
+  async function shift(list, to) {
+    setProblem('')
+    try { const made = await T.moveTo(user.id, list, to); setMoved({ list, made, to }); setWhen(false); setShowWait(false); setShowOff(false); setOpen(null); load() } catch (e) { say('That didn’t move', e) }
+  }
+  async function unshift() { try { await T.unmove(moved.made, moved.list); setMoved(null); load() } catch (e) { say('That didn’t go back', e) } }
   async function remove(todo) {
     try { await T.remove(todo.id) } catch (e) { return say('That didn’t delete', e) }
     setTodos(list => list.filter(t => t.id !== todo.id)); setOpen(null)
@@ -152,6 +170,9 @@ export default function DailyTodos({ date, weekTasks = [], onDateChange, onWeekC
   const here = todos.filter(t => !t.archived), done = here.filter(t => t.complete), urgent = here.filter(t => !t.complete && t.priority_level === 'urgent').length
   const top = here.find(t => t.pinned), fits = t => !filter || ((!filter.category || t.category === filter.category) && (!filter.priority || (filter.priority === 'none' ? !t.priority_level : t.priority_level === filter.priority)))
   const rest = T.inOrder(todos.filter(t => t !== top && fits(t))), openOnes = rest.filter(t => !t.complete && !t.archived), hidden = rest.filter(t => t.complete || t.archived), shown = showDone || date < today ? [...openOnes, ...hidden] : openOnes
+  // Your energy only changes what's shown first. Everything stays on the list.
+  const trimmed = low && date === today && !(filter?.category || filter?.priority) ? lowDay(openOnes, timing) : null, wait = trimmed?.wait || []
+  const listed = trimmed ? shown.filter(t => !wait.includes(t)) : up && date === today ? [...upDay(openOnes), ...shown.filter(t => !openOnes.includes(t))] : shown
   const day = T.dayName(date, today), heading = date === today ? 'Today’s to-dos' : `${day[0].toUpperCase()}${day.slice(1)}’s to-dos`, filtering = filter && (filter.category || filter.priority)
   const fromWeek = live(weekTasks).filter(t => !t.complete && !t.outcome && (t.priority || ['urgent', 'high'].includes(t.priority_level)) && !here.some(x => x.weekly_task_ref_id === t.id)).sort((a, b) => priorityRank(a.priority_level) - priorityRank(b.priority_level))
   const choices = here.filter(t => !t.complete && !t.pinned), spare = saved.length ? saved : cats
@@ -164,6 +185,12 @@ export default function DailyTodos({ date, weekTasks = [], onDateChange, onWeekC
     return <>{bits.length > 0 && <small>{bits.join(', ')}</small>}{(t.notes || t.completion_note) && open !== t.id && <small className="td-note">{t.notes || t.completion_note}</small>}</>
   }
   const pill = t => <span className={`wk-pill ${colours ? 'colour' : ''}`} style={colours ? colourVars(catOf(t).colour) : undefined}>{catOf(t).name}</span>
+
+  const item = t => (
+    <article key={t.id} data-find={t.id} className={`${t.complete ? 'done' : ''} ${t.archived ? 'moved' : ''} ${open === t.id ? 'is-open' : ''}`}>
+    <div className="td-row">{tick(t)}<button type="button" className="wk-name" aria-expanded={open === t.id} onClick={() => setOpen(open === t.id ? null : t.id)}><b>{t.text}</b>{about(t)}</button>{!t.complete && <High task={t} />}{pill(t)}</div>
+    {inside(t)}
+    </article>)
 
   return (
     <div className="wk td">
@@ -201,12 +228,15 @@ export default function DailyTodos({ date, weekTasks = [], onDateChange, onWeekC
       </div>}
 
       {!ready ? <p className="wk-quiet td-say">{failed ? <>Your to-dos didn’t load. <button type="button" className="wk-link" onClick={load}>Try again</button></> : 'Loading…'}</p>
-        : shown.length ? <div className="td-list">{shown.map(t => (
-          <article key={t.id} data-find={t.id} className={`${t.complete ? 'done' : ''} ${t.archived ? 'moved' : ''} ${open === t.id ? 'is-open' : ''}`}>
-            <div className="td-row">{tick(t)}<button type="button" className="wk-name" aria-expanded={open === t.id} onClick={() => setOpen(open === t.id ? null : t.id)}><b>{t.text}</b>{about(t)}</button>{!t.complete && <High task={t} />}{pill(t)}</div>
-            {inside(t)}
-          </article>))}</div>
+        : listed.length ? <div className="td-list">{listed.map(item)}</div>
         : <p className="wk-quiet td-say">{filtering ? 'Nothing fits that filter.' : here.length && done.length === here.length ? 'All done. Well done.' : top ? 'Nothing else on the list.' : date < today ? 'Nothing on that day.' : 'Nothing here yet. Add something, or bring something in.'}</p>}
+
+      {ready && wait.length > 0 && <div className="td-wait"><b>{wait.length} can wait until you’re up for it</b><span><button type="button" className="wk-link" aria-expanded={showWait} onClick={() => setShowWait(!showWait)}>{showWait ? 'Hide' : 'Show'} {wait.length === 1 ? 'it' : 'them'}</button><button type="button" className="wk-link" onClick={() => shift(wait, T.shiftDay(today, 1))}>Move to tomorrow</button>
+        {when ? <input type="date" autoFocus aria-label="Move them to this day" min={T.shiftDay(today, 1)} onChange={e => { const d = e.target.value; if (d.length === 10 && d > today && d < '2100') shift(wait, d) }} /> : <button type="button" className="wk-link" onClick={() => setWhen(true)}>Pick a day</button>}</span></div>}
+      {ready && showWait && wait.length > 0 && <div className="td-list waiting">{wait.map(item)}</div>}
+      {ready && up && date === today && putOff.length > 0 && <><div className="td-wait"><b>{putOff.length === 1 ? 'One thing you put off' : `${putOff.length} things you put off`}, if you fancy getting ahead</b><button type="button" className="wk-link" aria-expanded={showOff} onClick={() => setShowOff(!showOff)}>{showOff ? 'Hide' : 'Show'} {putOff.length === 1 ? 'it' : 'them'}</button></div>
+        {showOff && <div className="td-list">{putOff.map(t => <article key={t.id}><div className="td-row"><span className="wk-name"><b>{t.text}</b><small>Moved to {T.dayName(t.date, today)}</small></span><button type="button" className="wk-link" onClick={() => shift([t], today)}>Do it today</button></div></article>)}</div>}</>}
+      {moved && <p className="td-wait" role="status"><span>{moved.list.length === 1 ? moved.list[0].text : `${moved.list.length} to-dos`} moved to {T.dayName(moved.to, today)}.</span><button type="button" className="wk-link" onClick={unshift}>Undo</button></p>}
 
       {ready && <footer>
         {hidden.length > 0 && date >= today && <button type="button" className="wk-link" onClick={() => setShowDone(!showDone)}>{showDone ? 'Hide' : 'Show'} {hidden.length} {hidden.some(t => t.archived) ? 'done or moved' : 'done'}</button>}

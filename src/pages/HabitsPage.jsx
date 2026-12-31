@@ -8,6 +8,7 @@ import '../habits.css'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../hooks/useAuth'
 import useConfetti from '../hooks/useConfetti'
+import { useEnergy } from '../hooks/useEnergy'
 import { useSave } from '../hooks/useSave'
 import { useStored } from '../hooks/useStored'
 import { AWAY, isExpectedDay, showingUp, simulateHabit, stampCard, wayBack } from '../lib/habitUtils'
@@ -38,7 +39,7 @@ async function allLogs(id) {
 }
 
 export default function HabitsPage() {
-  const { user } = useAuth(), me = user.id, { busy, note, run } = useSave(), kept = useStored(me, 'habits'), mine = kept.value?.[0] || {}, { burst, confettiNode } = useConfetti()
+  const { user } = useAuth(), me = user.id, { busy, note, run } = useSave(), kept = useStored(me, 'habits'), mine = kept.value?.[0] || {}, { burst, confettiNode } = useConfetti(), { low } = useEnergy()
   const [data, setData] = useState(null), [failed, setFailed] = useState(false), [view, setView] = useState('today'), [side, setSide] = useState(null), [all, setAll] = useState(false), [rain, setRain] = useState(false)
   const today = new Date(), todayStr = format(today, 'yyyy-MM-dd'), monday = startOfWeek(today, { weekStartsOn: 1 }), [month, setMonth] = useState(() => startOfMonth(new Date())), [week, setWeek] = useState(monday), thisWeek = isSameWeek(week, today, { weekStartsOn: 1 })
 
@@ -128,7 +129,7 @@ export default function HabitsPage() {
 
       {view === 'today' && !back && active.length > 5 && kept.value && !mine.hushed && <p className="hb-hint"><span>You’ve got {active.length} on the go. Three at a time tends to be easier to keep.</span><span><button type="button" className="wk-link" onClick={() => setSide({ focus: true })}>Rest some</button><button type="button" className="wk-link" disabled={busy} onClick={() => run(() => keep({ hushed: true }))}>I’m happy with these</button></span></p>}
 
-      {view === 'today' && !back && active.length > 0 && <TodayView habits={active} today={today} todayStr={todayStr} monday={monday} logsByHabit={logsByHabit} smalls={smalls} sims={sims} busy={busy} onTick={tick} onEdit={views.onEdit} onRest={(h, on) => run(() => rest(h, on))} onDelete={remove} />}
+      {view === 'today' && !back && active.length > 0 && <TodayView habits={active} today={today} todayStr={todayStr} monday={monday} logsByHabit={logsByHabit} smalls={smalls} sims={sims} low={low} busy={busy} onTick={tick} onEdit={views.onEdit} onRest={(h, on) => run(() => rest(h, on))} onDelete={remove} />}
       {view === 'today' && <div className="hb-two">{!back && habits.length > 0 && kept.value && <Stamps card={card} habits={habits} treat={mine.treat} busy={busy} onTreat={treat => run(() => keep({ treat }))} onHad={() => run(async () => { await keep({ had: Math.min(mine.had ?? card.full, card.full) + 1, treat: null }); celebrate() })} />}{numbers}</div>}
 
       {view === 'week' && <><nav className="hb-nav" aria-label="Weeks"><button type="button" aria-label="The week before" onClick={() => setWeek(d => addDays(d, -7))}><ChevronLeft size={20} /></button><b>{format(week, 'd MMM')} to {format(addDays(week, 6), 'd MMM')}</b><button type="button" aria-label="The week after" disabled={thisWeek} onClick={() => setWeek(d => addDays(d, 7))}><ChevronRight size={20} /></button>{!thisWeek && <button type="button" className="wk-link" onClick={() => setWeek(monday)}>This week</button>}</nav>

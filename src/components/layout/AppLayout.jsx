@@ -4,6 +4,7 @@ import MobileNav from './MobileNav'
 import AIPlanningPanel from './AIPlanningPanel'
 import AskAlerts from './AskAlerts'
 import { useAuth } from '../../hooks/useAuth'
+import { EnergyProvider } from '../../hooks/useEnergy'
 import { HiddenPagesProvider } from '../../hooks/useHiddenPages'
 import AlertPopup from './AlertPopup'
 import AlertsPanel from './AlertsPanel'
@@ -40,6 +41,7 @@ export default function AppLayout({ children }) {
   return (
     <NotificationsProvider>
     <HiddenPagesProvider userId={user.id}>
+    <EnergyProvider userId={user.id}>
     <div className="app-layout">
       {!isMobile && <Sidebar onOpenSearch={() => setShowSearch(true)} />}
       <main className="main-content fade-in">
@@ -63,6 +65,7 @@ export default function AppLayout({ children }) {
       <AlertPopup />
       <AlertsPanel />
     </div>
+    </EnergyProvider>
     </HiddenPagesProvider>
     </NotificationsProvider>
   )

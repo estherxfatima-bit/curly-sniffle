@@ -8,18 +8,20 @@ export const WATER = 2500
 export const iso = d => format(d, 'yyyy-MM-dd')
 
 // A routine comes round again from the last time you did it.
+// Unless you've picked the day for the next one yourself.
+export const comesRound = (r, from) => (r.frequency_unit === 'months' ? addMonths(from, r.frequency_value) : addDays(from, r.frequency_unit === 'weeks' ? r.frequency_value * 7 : r.frequency_value))
+const picked = r => !!r.planned_for && (!r.last_done_date || r.planned_for > r.last_done_date)
 export function nextDue(r) {
-  if (!r.last_done_date) return null
-  const last = parseISO(r.last_done_date), n = r.frequency_value
-  return r.frequency_unit === 'months' ? addMonths(last, n) : addDays(last, r.frequency_unit === 'weeks' ? n * 7 : n)
+  if (picked(r)) return parseISO(r.planned_for)
+  return r.last_done_date ? comesRound(r, parseISO(r.last_done_date)) : null
 }
 export function standing(r, now = new Date()) {
   const due = nextDue(r)
   if (!due) return { due: null, left: null, state: 'ask', says: 'Not done yet' }
-  const left = differenceInCalendarDays(due, now), every = differenceInCalendarDays(due, parseISO(r.last_done_date))
+  const left = differenceInCalendarDays(due, now), every = differenceInCalendarDays(comesRound(r, due), due), word = picked(r) ? 'Planned for' : 'Due'
   // Two weeks late, and longer than it usually takes to come round, means it was done and not logged.
-  if (left < -14 && -left > Math.min(every, 30)) return { due, left, state: 'ask', says: `Last logged ${format(parseISO(r.last_done_date), 'd MMMM')}` }
-  return { due, left, state: left <= 0 ? 'due' : left <= r.remind_days_before ? 'soon' : 'later', says: left === 0 ? 'Due today' : left === 1 ? 'Due tomorrow' : left < 0 ? `${-left} day${left === -1 ? '' : 's'} late` : left < 7 ? `Due ${format(due, 'EEEE')}` : `Due ${format(due, 'd MMMM')}` }
+  if (left < -14 && -left > Math.min(every, 30)) return { due, left, state: 'ask', says: r.last_done_date ? `Last logged ${format(parseISO(r.last_done_date), 'd MMMM')}` : 'Not done yet' }
+  return { due, left, state: left <= 0 ? 'due' : left <= r.remind_days_before ? 'soon' : 'later', says: left === 0 ? `${word} today` : left === 1 ? `${word} tomorrow` : left < 0 ? `${-left} day${left === -1 ? '' : 's'} late` : left < 7 ? `${word} ${format(due, 'EEEE')}` : `${word} ${format(due, 'd MMMM')}` }
 }
 export const every = r => (r.frequency_value === 1 ? `Every ${r.frequency_unit.slice(0, -1)}` : `Every ${r.frequency_value} ${r.frequency_unit}`)
 // What to do, or not do, around a routine: "stop retinol" 3 days before.

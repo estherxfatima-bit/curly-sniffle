@@ -23,7 +23,8 @@ import { isPins, nextPins } from '../../../lib/pinterest'
 import { useLook } from '../../../hooks/useLook'
 import BusinessCard from '../../business/BusinessCard'
 import { useBusinessSpaces } from '../../../hooks/useBusinessSpaces'
-import { groupHabitsByTimeOfDay } from '../../../lib/habitUtils'
+import { useEnergy } from '../../../hooks/useEnergy'
+import { groupHabitsByTimeOfDay, smallOf } from '../../../lib/habitUtils'
 import { StreakFlame, HabitName } from '../../shared/Drawn'
 import useConfetti from '../../../hooks/useConfetti'
 
@@ -31,7 +32,7 @@ export const CARD_LABELS = {
   quote: 'Daily quote',
   todos: "Today's to-dos",
   habits: 'Habits',
-  mood: 'Mood',
+  'mood-week': 'Mood this week',
   water: 'Hydration',
   reading: 'Currently reading',
   calendar: "Today's calendar",
@@ -49,7 +50,6 @@ export const DEFAULT_ORDER = [
   { id: 'quote', size: 'wide' },
   { id: 'todos', size: 'wide' },
   { id: 'habits', size: 'wide' },
-  { id: 'mood', size: 'square' },
   { id: 'water', size: 'square' },
   { id: 'reading', size: 'square' },
   { id: 'calendar', size: 'wide' },
@@ -57,7 +57,7 @@ export const DEFAULT_ORDER = [
   { id: 'note-tomorrow', size: 'square' },
 ]
 // In the looks these sit in the slim column unless they've been moved.
-const SLIM = ['quote', 'mood', 'water', 'reading', 'quick-add-expense', 'finance-snapshot', 'note-tomorrow']
+const SLIM = ['quote', 'mood-week', 'water', 'reading', 'quick-add-expense', 'finance-snapshot', 'note-tomorrow']
 const HYDRATION_GOAL = 2500
 
 export default function DailyView({
@@ -71,8 +71,8 @@ export default function DailyView({
   const { look } = useLook()
   const isMember = useBusinessSpaces().spaces.length > 0
   const { burst, confettiNode } = useConfetti()
-  // One priority is part of the to-do card now.
-  const order = (cardOrder?.length ? cardOrder : DEFAULT_ORDER).filter(c => c.id !== 'priority')
+  // One priority is part of the to-do card now, and mood is in the How are you today button.
+  const order = (cardOrder?.length ? cardOrder : DEFAULT_ORDER).filter(c => c.id !== 'priority' && c.id !== 'mood'), { low } = useEnergy()
   const groups = groupHabitsByTimeOfDay(habits), habitsDone = habits.filter(h => h.done).length
 
   function openPanel(type, data) { onOpenPanel({ type, data }) }
@@ -103,21 +103,21 @@ export default function DailyView({
     habits: (
       <div className="card card-personal"><div className="wk td td-habits">
         <header>
-          <div><h2>Habits</h2>{habits.length > 0 && <p>{habitsDone} of {habits.length} done</p>}</div>
+          <div><h2>Habits</h2>{habits.length > 0 && <p>{habitsDone} of {habits.length} done{low ? '. The small ones count today' : ''}</p>}</div>
           {habits.length > 0 && <Ring pct={Math.round((habitsDone / habits.length) * 100)} size={72} />}
         </header>
         {habits.length === 0 && <p className="wk-quiet">No habits yet. <Link to="/habits">Add some</Link></p>}
         {groups.map(group => <section key={group.key}>
           {groups.length > 1 && <h3>{group.label}</h3>}
           <div className="td-tiles">{group.habits.map(h => (
-            <button type="button" key={h.id} data-find={h.id} aria-pressed={h.done} onClick={e => { e.stopPropagation(); if (!h.done) burst(e.clientX, e.clientY); onToggleHabit(h) }}><HabitName habit={h} size={34} />{h.done && h.streak >= 3 && <small><StreakFlame /> {h.streak}</small>}<Mark state={h.done ? 'done' : ''} /></button>
+            <button type="button" key={h.id} data-find={h.id} aria-pressed={h.done} onClick={e => { e.stopPropagation(); if (!h.done) burst(e.clientX, e.clientY); onToggleHabit(h, low && !!smallOf(h)) }}><HabitName habit={low && !h.done && smallOf(h) ? { ...h, name: smallOf(h) } : h} size={34} />{h.done && h.streak >= 3 && <small><StreakFlame /> {h.streak}</small>}<Mark state={h.done ? 'done' : ''} /></button>
           ))}</div>
         </section>)}
         <RoutinesToday userId={user.id} date={today} />
       </div></div>
     ),
 
-    mood: (
+    'mood-week': (
       <div className="card card-wellness">
         <MoodWidget date={today} />
       </div>
@@ -228,7 +228,7 @@ export default function DailyView({
                 editing={editing}
                 onResize={s => onResize(id, s)}
                 onRemove={() => onRemoveCard(id)}
-                onClick={!id.startsWith('business') && !isPins(id) && id !== 'quote' && id !== 'todos' && id !== 'mood' && id !== 'reading' && id !== 'calendar' && id !== 'finance-snapshot' && id !== 'quick-add-expense' && id !== 'brain-dump' && id !== 'note-tomorrow' ? () => openPanel(id === 'habits' ? 'habits' : id === 'water' ? 'water' : id, { habits, tasks: weekTasks, hydration }) : undefined}
+                onClick={!id.startsWith('business') && !isPins(id) && id !== 'quote' && id !== 'todos' && id !== 'mood-week' && id !== 'reading' && id !== 'calendar' && id !== 'finance-snapshot' && id !== 'quick-add-expense' && id !== 'brain-dump' && id !== 'note-tomorrow' ? () => openPanel(id === 'habits' ? 'habits' : id === 'water' ? 'water' : id, { habits, tasks: weekTasks, hydration }) : undefined}
               >
                 {isPins(id) ? <PinterestPicture userId={user.id} id={id} onAnother={another && (() => onAddCard(another, id))} /> : CARDS[id] || null}
               </SortableCard>

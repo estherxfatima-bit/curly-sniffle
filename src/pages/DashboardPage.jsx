@@ -8,6 +8,7 @@ import { simulateHabit } from '../lib/habitUtils'
 import Confetti from '../components/ui/Confetti'
 import ImageHeader from '../components/dashboard/ImageHeader'
 import LookHeader from '../components/dashboard/LookHeader'
+import DayCheckIn from '../components/dashboard/DayCheckIn'
 import SundayReset from '../components/dashboard/SundayReset'
 import { isPins } from '../lib/pinterest'
 import { useLook } from '../hooks/useLook'
@@ -312,7 +313,7 @@ export default function DashboardPage() {
   }, [momentum, loading])
 
   // ── actions ────────────────────────────────────────────────────────────────
-  async function toggleHabit(habit) {
+  async function toggleHabit(habit, small = false) {
     const isDone = todaySet.has(habit.id)
     if (isDone) {
       const { error } = await supabase.from('habit_logs').delete().eq('user_id', user.id).eq('habit_id', habit.id).eq('log_date', today)
@@ -320,7 +321,7 @@ export default function DashboardPage() {
       setHabitLogs(prev => prev.filter(l => !(l.habit_id === habit.id && l.log_date === today)))
       setAllHabitLogs(prev => prev.filter(l => !(l.habit_id === habit.id && l.log_date === today)))
     } else {
-      const { error } = await supabase.from('habit_logs').insert({ user_id: user.id, habit_id: habit.id, log_date: today })
+      const { error } = await supabase.from('habit_logs').insert({ user_id: user.id, habit_id: habit.id, log_date: today, small })
       if (error) { alert(`Couldn't update habit: ${error.message}`); return }
       setHabitLogs(prev => [...prev, { habit_id: habit.id, log_date: today }])
       setAllHabitLogs(prev => [...prev, { habit_id: habit.id, log_date: today }])
@@ -419,6 +420,36 @@ export default function DashboardPage() {
     onAddCard: (id, after) => addCard(activeView, id, after),
   }
 
+  const views = (
+    <div style={{ display: 'flex', gap: 4, background: 'var(--bg-2)', borderRadius: 'var(--radius-lg)', padding: 4, width: 'fit-content' }}>
+      {VIEWS.map((label, i) => {
+        const key = VIEW_KEYS[i]
+        const active = activeView === key
+        return (
+          <button
+            key={key}
+            onClick={() => setActiveView(key)}
+            style={{
+              padding: '7px 18px',
+              borderRadius: 10,
+              fontSize: 13,
+              fontWeight: active ? 600 : 400,
+              background: active ? 'var(--card-bg)' : 'transparent',
+              color: active ? 'var(--career)' : 'var(--text-3)',
+              border: active ? '1px solid var(--border)' : 'none',
+              boxShadow: active ? 'var(--shadow)' : 'none',
+              cursor: 'pointer',
+              transition: 'all 0.15s',
+              fontFamily: 'var(--font-body)',
+            }}
+          >
+            {label}
+          </button>
+        )
+      })}
+    </div>
+  )
+
   if (loading) {
     return (
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '60vh' }}>
@@ -466,34 +497,8 @@ export default function DashboardPage() {
       <Requests />
 
       {/* View switcher + period nav + edit toggle */}
-      <div className="flex items-center justify-between gap-3 mb-6 wrap">
-        <div style={{ display: 'flex', gap: 4, background: 'var(--bg-2)', borderRadius: 'var(--radius-lg)', padding: 4, width: 'fit-content' }}>
-          {VIEWS.map((label, i) => {
-            const key = VIEW_KEYS[i]
-            const active = activeView === key
-            return (
-              <button
-                key={key}
-                onClick={() => setActiveView(key)}
-                style={{
-                  padding: '7px 18px',
-                  borderRadius: 10,
-                  fontSize: 13,
-                  fontWeight: active ? 600 : 400,
-                  background: active ? 'var(--card-bg)' : 'transparent',
-                  color: active ? 'var(--career)' : 'var(--text-3)',
-                  border: active ? '1px solid var(--border)' : 'none',
-                  boxShadow: active ? 'var(--shadow)' : 'none',
-                  cursor: 'pointer',
-                  transition: 'all 0.15s',
-                  fontFamily: 'var(--font-body)',
-                }}
-              >
-                {label}
-              </button>
-            )
-          })}
-        </div>
+      <div className="flex justify-between gap-3 mb-6 wrap" style={{ alignItems: 'flex-start' }}>
+        {activeView === 'daily' ? <DayCheckIn userId={user.id} date={today}>{views}</DayCheckIn> : views}
 
         <div className="flex items-center gap-2 wrap">
           {/* Period navigation */}

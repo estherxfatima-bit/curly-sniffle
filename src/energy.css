@@ -1,0 +1,40 @@
+/* How are you today, on the dashboard */
+.dc { flex: 1 1 auto; min-width: 0; }
+.dc-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.dc-pill { min-height: 42px; padding: 9px 19px; border: 0; border-radius: 99px; background: var(--bg-3); font-family: var(--font-body); font-size: 15px; font-weight: 500; color: var(--text); cursor: pointer; }
+.dc-pill.ask { background: var(--text); color: var(--bg); }
+.dc-pill:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.dc-open.wk { display: grid; gap: 16px; max-width: 600px; margin-top: 12px; padding: 20px 22px; border-radius: 18px; background: var(--card-bg); }
+.dc-row { display: flex; align-items: center; gap: 16px; }
+.dc-row > b { flex: none; width: 60px; font-size: 16px; font-weight: 600; }
+.dc-row > span { display: flex; flex-wrap: wrap; gap: 8px; }
+.dc-chip { min-height: 42px; padding: 9px 18px; border: 0; border-radius: 99px; background: var(--bg-3); font-size: 16px; color: var(--text); }
+.dc-chip[aria-pressed="true"] { background: var(--text); color: var(--bg); }
+.dc-mood { display: grid; justify-items: center; gap: 4px; min-width: 52px; padding: 7px 6px 5px; border: 2px solid transparent; border-radius: 13px; background: none; color: var(--text-2); }
+.dc-mood[aria-pressed="true"] { border-color: var(--text); color: var(--text); }
+.dc-mood small { font-size: 13.5px; }
+.wk .dc-row button:disabled { opacity: 1; }
+.dc-open.wk > p { font-size: 15px; line-height: 1.4; color: var(--text-2); }
+
+/* What waits on a low day, and what you put off */
+.td-wait { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 22px; padding: 15px 0 6px; font-size: 16.5px; }
+.td-wait > span { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; }
+.wk .td-wait input[type=date] { width: auto; font-size: 15px; }
+.td-list.waiting { opacity: .82; }
+.fd-low { margin-top: 18px; }
+.fd-low p { margin: 0 !important; font-size: 16px; color: var(--text-2); }
+.fd-low p + p, .fd-low p + div, .fd-low div + p { margin-top: 7px !important; }
+.fd-low a { font-weight: 600; color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+.wk.fd-low .wk-link { margin-left: 8px; padding: 2px 0; }
+.fd-easy { display: flex; flex-wrap: wrap; gap: 8px; }
+.fd-easy button:not(.wk-link) { display: grid; gap: 2px; padding: 10px 16px; border: 0; border-radius: 13px; background: var(--bg-3); text-align: left; font-size: 15.5px; font-weight: 600; color: var(--text); }
+.fd-easy small { font-size: 14px; font-weight: 400; color: var(--text-2); }
+.bc-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 18px; font-size: 16px; font-weight: 500; }
+.bc-pick input { width: 170px; min-height: 44px; font-size: 16px; }
+.we-today input[type=date] { width: auto; padding: 4px 8px; font-size: 14px; }
+@media (max-width: 600px) {
+  .dc { flex-basis: 100%; }
+  .dc-row { flex-direction: column; align-items: flex-start; gap: 8px; }
+  .dc-row > span { gap: 6px; }
+  .dc-mood { min-width: 50px; padding-inline: 3px; }
+}

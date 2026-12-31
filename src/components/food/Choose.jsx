@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { format, parseISO } from 'date-fns'
 import { ENERGY, candidates, leftoversFor, planDish, spread } from '../../lib/food'
+import { useEnergy } from '../../hooks/useEnergy'
 import { useSave } from '../../hooks/useSave'
 import { Side } from '../money/bits'
 import { Chips, Effort, Facts, Pic, Switch } from './bits'
@@ -9,7 +10,7 @@ import Look from './Look'
 // Picking one meal: three that suit, three more, anything by name, or nothing at all.
 export default function Choose({ spot, rows, days, data, counts, people, today, cooks, nextMonday, taste, onPick, onRemove, onRow, onClose }) {
   const { day, slot, row } = spot, { meals, tastes } = data, { busy, note, run } = useSave()
-  const [energy, setEnergy] = useState('normal'), [on, setOn] = useState([spot.day]), [seen, setSeen] = useState(0), [text, setText] = useState(''), [useRest, setUseRest] = useState(true), [look, setLook] = useState(null)
+  const { chosen } = useEnergy(), [energy, setEnergy] = useState(day === today && chosen || 'normal'), [on, setOn] = useState([spot.day]), [seen, setSeen] = useState(0), [text, setText] = useState(''), [useRest, setUseRest] = useState(true), [look, setLook] = useState(null)
   // The order is shuffled once for each energy, so it doesn't jump about while you look.
   const [mix] = useState(() => Object.fromEntries(meals.map(m => [m.id, Math.random()])))
   const { list, stretched } = useMemo(() => {

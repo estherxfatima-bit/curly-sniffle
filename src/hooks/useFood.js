@@ -43,7 +43,7 @@ export function useFood(user, monday) {
       // Swap some places in the week for others.
       async change({ drop = [], add = [] }) {
         if (drop.length) { must(await supabase.from('food_plan').delete().in('id', drop.map(r => r.id)).select()); plan(l => l.filter(r => !drop.some(x => x.id === r.id))) }
-        if (add.length) { const rows = must(await supabase.from('food_plan').upsert(add.map(({ user_id, day, slot, kind, meal_id = null, title, extras = [], people, cooked = null }) => ({ user_id, day, slot, kind, meal_id, title: title.slice(0, 160), extras, people, cooked })), { onConflict: 'user_id,day,slot' }).select()); plan(l => [...l.filter(r => !rows.some(x => x.user_id === r.user_id && x.day === r.day && x.slot === r.slot)), ...rows]) }
+        if (add.length) { const rows = must(await supabase.from('food_plan').upsert(add.map(({ user_id, day, slot, kind, meal_id = null, title, extras = [], people, cooked = null, cook_on = null }) => ({ user_id, day, slot, kind, meal_id, title: title.slice(0, 160), extras, people, cooked, cook_on })), { onConflict: 'user_id,day,slot' }).select()); plan(l => [...l.filter(r => !rows.some(x => x.user_id === r.user_id && x.day === r.day && x.slot === r.slot)), ...rows]) }
       },
       async edit(row, patch) { const [x] = must(await supabase.from('food_plan').update(patch).eq('id', row.id).select()); if (!x) throw new Error(NOPE); plan(l => l.map(r => (r.id === x.id ? x : r))) },
       async mark(user_id, item_key, patch, label) {
