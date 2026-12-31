@@ -14,11 +14,12 @@ import { Also, Notes, Now } from '../components/books/Reading'
 import Book from '../components/books/Book'
 import AddBook from '../components/books/AddBook'
 import { Could, Plan } from '../components/books/Next'
+import Suggest from '../components/books/Suggest'
 import { Cover, Stars } from '../components/books/bits'
 
 export default function BooksPage() {
   const { user } = useAuth(), shelf = useBooks(user), { books } = shelf, kept = useStored(user.id, 'books'), aims = kept.value?.[0]?.aims || {}, { busy, note, run } = useSave()
-  const [side, setSide] = useState(null), [aiming, setAiming] = useState(null)
+  const [side, setSide] = useState(null), [aiming, setAiming] = useState(null), [suggesting, setSuggesting] = useState(false)
   if (!books) return <div className="wk bk"><p className="wk-empty">{shelf.failed ? <>Your books didn’t load. <button className="wk-link" onClick={shelf.refresh}>Try again</button></> : 'Loading…'}</p></div>
 
   const { reading, paused, next, years } = shelves(books), now = new Date(), year = now.getFullYear(), read = years.find(([y]) => y === String(year))?.[1].length || 0
@@ -53,12 +54,13 @@ export default function BooksPage() {
       {also.length > 0 && <section><header className="bk-bar"><h2>Also reading</h2></header><div className="bk-alsos">{also.map(b => <Also key={b.id} book={b} onOpen={() => setSide({ id: b.id })} />)}</div></section>}
 
       {could.length > 0 && kept.value !== undefined && <Plan list={plan} busy={busy} onMove={swap} onOff={b => setPlan(plan.filter(x => x !== b))} onStart={begin} onOpen={b => setSide({ id: b.id })} />}
-      {books.length > 0 && <Could list={rest} busy={busy} onPlan={b => setPlan([...plan, b])} onStart={begin} onOpen={b => setSide({ id: b.id })} onAdd={() => setSide({ add: 'wishlist' })} />}
+      {books.length > 0 && <Could list={rest} busy={busy} onPlan={b => setPlan([...plan, b])} onStart={begin} onOpen={b => setSide({ id: b.id })} onAdd={() => setSide({ add: 'wishlist' })} onSuggest={() => setSuggesting(true)} />}
 
       {years.map(([y, list]) => <section key={y}><header className="bk-bar"><h2>{y === 'Before' ? 'Read before' : `Read in ${y}`} <i>{list.length}</i></h2></header>
         <div className="bk-shelf">{list.map(b => <article key={b.id}><button type="button" onClick={() => setSide({ id: b.id })}><Cover book={b} /><b>{b.title}</b><small>{b.author}</small>{b.finished_at && <small>{format(parseISO(b.finished_at), 'd MMMM')}</small>}</button>{b.rating ? <Stars on={b.rating} /> : <button type="button" className="wk-link" onClick={() => setSide({ id: b.id })}>Rate it</button>}{b.review && <p>{b.review}</p>}</article>)}</div>
       </section>)}
 
+      {suggesting && <Suggest books={books} onAdd={shelf.add} onClose={() => setSuggesting(false)} />}
       {side?.add && <AddBook books={books} start={side.add} onAdd={shelf.add} onClose={() => setSide(null)} />}
       {open && <Book key={open.id} book={open} userId={user.id} finished={side.finished} then={first} onThen={() => { begin(first); setSide(null) }} onChange={change(open)} onRemove={() => shelf.remove(open.id)} onClose={() => setSide(null)} />}
     </div>

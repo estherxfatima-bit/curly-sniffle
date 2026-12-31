@@ -22,7 +22,7 @@ export function Plan({ list, busy, onMove, onOff, onStart, onOpen }) {
 }
 
 // Everything you could read, with enough about each one to choose.
-export function Could({ list, busy, onPlan, onStart, onOpen, onAdd }) {
+export function Could({ list, busy, onPlan, onStart, onOpen, onAdd, onSuggest }) {
   const [on, setOn] = useState([]), [all, setAll] = useState(false), [pick, setPick] = useState(null)
   const counts = {}; for (const b of list) for (const g of b.genres || []) counts[g] = (counts[g] || 0) + 1
   const short = list.filter(b => b.pages && b.pages < 250).length, names = Object.keys(counts).sort((a, b) => (b === 'Fiction' || b === 'Non-fiction') - (a === 'Fiction' || a === 'Non-fiction') || counts[b] - counts[a] || a.localeCompare(b))
@@ -30,7 +30,7 @@ export function Could({ list, busy, onPlan, onStart, onOpen, onAdd }) {
   const found = list.filter(b => active.every(g => (g === SHORT ? b.pages && b.pages < 250 : b.genres?.includes(g)))), chosen = found.find(b => b.id === pick), shown = chosen ? [chosen, ...found.filter(b => b !== chosen)] : found
   const choose = () => { const rest = found.filter(b => b.id !== pick); setPick(anyOf(rest.length ? rest : found).id) }
   return (
-    <section><header className="bk-bar"><h2>Could read next <i>{list.length || ''}</i></h2><span>{found.length > 1 && <button type="button" className="btn fd-more" onClick={choose}>{chosen ? 'Pick another' : 'Pick one for me'}</button>}<button type="button" className="btn btn-career" onClick={onAdd}>Add a book</button></span></header>
+    <section><header className="bk-bar"><h2>Could read next <i>{list.length || ''}</i></h2><span>{found.length > 1 && <button type="button" className="btn fd-more" onClick={choose}>{chosen ? 'Pick another' : 'Pick one for me'}</button>}<button type="button" className="btn fd-more" onClick={onSuggest}>Suggest something</button><button type="button" className="btn btn-career" onClick={onAdd}>Add a book</button></span></header>
       {list.length > 2 && options.length > 1 && <div className="bk-filter"><Chips label="Show only" options={options.map(g => [g, g])} on={active} pick={g => { setPick(null); setOn(active.includes(g) ? active.filter(x => x !== g) : [...active, g]) }} />{active.length > 0 && <button type="button" className="wk-link" onClick={() => setOn([])}>Show all</button>}</div>}
       {!list.length && <p className="bk-line">Nothing waiting. Add one the next time somebody recommends something.</p>}
       {list.length > 0 && !found.length && <p className="bk-line">Nothing on your shelf is all of those. <button type="button" className="wk-link" onClick={() => setOn([])}>Show all</button></p>}
