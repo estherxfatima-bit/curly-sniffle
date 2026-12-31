@@ -10,7 +10,7 @@ import {
   parseStatementCSV, statementTxnHash, merchantKeyword,
   findDuplicateMatch, splitTotalMatches,
 } from '../../lib/financeUtils'
-import { billFor, guessCategory, isOwnMove } from '../../lib/money'
+import { billFor, debtFor, guessCategory, isOwnMove } from '../../lib/money'
 
 const LAST = 'financeImportLastAccountLabel'
 const KINDS = ['Current account', 'Credit card', 'Savings']
@@ -43,7 +43,7 @@ function fileToBase64(file) {
 // review flow: parse/extract -> confirm account + date range -> review each
 // row (category, exclude, transfer, shared cost, split, duplicate check) ->
 // explicit confirm. Nothing reaches variable_expenses before that confirm.
-export default function ImportTransactions({ userId, myName, categoryRules, existingExpenses, bills = [], accounts = [], onAccounts, onPast, onCommitted, onClose }) {
+export default function ImportTransactions({ userId, myName, categoryRules, existingExpenses, bills = [], debts = [], accounts = [], onAccounts, onPast, onCommitted, onPayDebt, onClose }) {
   useLockBodyScroll()
   const csvFileRef = useRef(null)
   const imageFileRef = useRef(null)
@@ -116,12 +116,15 @@ export default function ImportTransactions({ userId, myName, categoryRules, exis
       matchLabels.push(dup.match ? (dup.match.description || dup.match.name || null) : null)
       const suggested = c.isExpense === false ? 'Other' : guessCategory(c.description, existingExpenses, categoryRules)
       const category = suggested === 'Other' && c.isExpense !== false && c.category ? c.category : suggested
+      const matchedDebt = c.isExpense !== false ? debtFor(c.description, debts) : null
       return {
         import_id: importRow.id, user_id: userId,
         date: c.date, description: c.description, amount: c.amount,
         category,
         excluded: c.isExpense === false || !!billFor(c.description, c.amount, bills) || dup.confidence === 'exact' || dup.confidence === 'likely',
-        is_transfer: c.isExpense !== false && isOwnMove(c.description, accounts, accountLabel, myName),
+        is_transfer: c.isExpense !== false && !matchedDebt && isOwnMove(c.description, accounts, accountLabel, myName),
+        is_debt_payment: !!matchedDebt,
+        debt_id: matchedDebt?.id || null,
         duplicate_of: matchFromExisting ? dup.match.id : null,
         duplicate_of_pending: dup.match && !matchFromExisting ? dup.match.id : null,
         duplicate_confidence: dup.confidence,
@@ -231,15 +234,19 @@ export default function ImportTransactions({ userId, myName, categoryRules, exis
 
   const includedRows = rows.filter(r => r.included)
   const invalidSplits = includedRows.filter(r => r.showSplit && r.splits?.length && !splitTotalMatches(r.splits, r.amount))
+  const missingDebt = includedRows.filter(r => r.is_debt_payment && !r.debt_id)
 
   async function commitImport() {
-    if (!includedRows.length || invalidSplits.length) return
+    if (!includedRows.length || invalidSplits.length || missingDebt.length) return
     setCommitting(true)
     try {
       if (accountLabel) { try { localStorage.setItem(LAST, accountLabel) } catch { /* ignore */ } }
 
+      const debtRows = includedRows.filter(r => r.is_debt_payment)
+      const spendRows = includedRows.filter(r => !r.is_debt_payment)
+
       const toInsert = []
-      for (const r of includedRows) {
+      for (const r of spendRows) {
         const splitGroupId = (r.showSplit && r.splits?.length > 1) ? crypto.randomUUID() : null
         const parts = splitGroupId ? r.splits : [{ amount: r.amount, category: r.category }]
         for (const part of parts) {
@@ -253,8 +260,22 @@ export default function ImportTransactions({ userId, myName, categoryRules, exis
         }
       }
 
-      const { data: committedRows, error: commitErr } = await supabase.from('variable_expenses').insert(toInsert).select()
+      const { data: committedRows, error: commitErr } = toInsert.length
+        ? await supabase.from('variable_expenses').insert(toInsert).select()
+        : { data: [] }
       if (commitErr) { setError(`Couldn't finish importing: ${commitErr.message}`); setCommitting(false); return }
+
+      // Each debt payment reduces that debt's balance, same as paying it off
+      // manually — never logged as everyday spending. Done one at a time so
+      // two payments to the same debt in one import both land correctly.
+      const liveDebts = new Map(debts.map(d => [d.id, { ...d }]))
+      for (const r of debtRows) {
+        const debt = liveDebts.get(r.debt_id)
+        if (!debt) continue
+        const amount = parseFloat(r.amount) || 0
+        try { await onPayDebt(debt, amount, r.date) } catch (e) { setError(`Couldn't finish importing: ${e.message}`); setCommitting(false); return }
+        debt.current_balance = Number(debt.current_balance) - Math.min(amount, Number(debt.current_balance))
+      }
 
       await supabase.from('transaction_imports').update({
         status: 'committed', committed_at: new Date().toISOString(),
@@ -265,7 +286,7 @@ export default function ImportTransactions({ userId, myName, categoryRules, exis
 
       // Remember any category you changed, so the same shop is right next time.
       const learned = {}
-      includedRows.filter(r => !r.is_transfer && !r.showSplit && r.category !== r.guessed).forEach(r => { const keyword = merchantKeyword(r.description); if (keyword) learned[keyword] = r.category })
+      spendRows.filter(r => !r.is_transfer && !r.showSplit && r.category !== r.guessed).forEach(r => { const keyword = merchantKeyword(r.description); if (keyword) learned[keyword] = r.category })
       for (const [keyword, category] of Object.entries(learned)) {
         const had = categoryRules.find(x => x.keyword === keyword)
         await (had?.id ? supabase.from('expense_category_rules').update({ category }).eq('id', had.id) : supabase.from('expense_category_rules').insert({ user_id: userId, keyword, category }))
@@ -356,7 +377,7 @@ export default function ImportTransactions({ userId, myName, categoryRules, exis
           {step === 'review' && (
             <ReviewTable
               rows={rows} fileLabel={fileLabel}
-              accountLabel={accountLabel}
+              accountLabel={accountLabel} debts={debts}
               dateStart={dateStart} setDateStart={setDateStart}
               dateEnd={dateEnd} setDateEnd={setDateEnd}
               updateRow={updateRow} toggleSplit={toggleSplit}
@@ -378,10 +399,10 @@ export default function ImportTransactions({ userId, myName, categoryRules, exis
             <button className="btn btn-ghost" onClick={cancelImport}>Cancel import</button>
             <button
               className="btn btn-career" style={{ color: '#fff', flex: 1, justifyContent: 'center' }}
-              disabled={!includedRows.length || invalidSplits.length > 0 || committing}
+              disabled={!includedRows.length || invalidSplits.length > 0 || missingDebt.length > 0 || committing}
               onClick={commitImport}
             >
-              <Check size={14} /> {committing ? 'Importing…' : `Import ${includedRows.length} transaction${includedRows.length === 1 ? '' : 's'}`}
+              <Check size={14} /> {committing ? 'Importing…' : missingDebt.length > 0 ? 'Choose which debt for every flagged row' : `Import ${includedRows.length} transaction${includedRows.length === 1 ? '' : 's'}`}
             </button>
           </div>
         )}
@@ -396,8 +417,8 @@ export default function ImportTransactions({ userId, myName, categoryRules, exis
   )
 }
 
-function ReviewTable({ rows, fileLabel, accountLabel, dateStart, setDateStart, dateEnd, setDateEnd, updateRow, toggleSplit, updateSplitPart, addSplitPart, removeSplitPart }) {
-  const needsReviewCount = rows.filter(r => r.included && !r.is_transfer && r.category === 'Other' && r.duplicate_confidence == null).length
+function ReviewTable({ rows, fileLabel, accountLabel, debts, dateStart, setDateStart, dateEnd, setDateEnd, updateRow, toggleSplit, updateSplitPart, addSplitPart, removeSplitPart }) {
+  const needsReviewCount = rows.filter(r => r.included && !r.is_transfer && !r.is_debt_payment && r.category === 'Other' && r.duplicate_confidence == null).length
   const uncertainCount = rows.filter(r => r.field_confidence && Object.values(r.field_confidence).some(v => v === 'uncertain')).length
 
   return (
@@ -427,7 +448,7 @@ function ReviewTable({ rows, fileLabel, accountLabel, dateStart, setDateStart, d
         {rows.map((r, idx) => (
           <ReviewRow
             key={r.id}
-            row={r} idx={idx}
+            row={r} idx={idx} debts={debts}
             updateRow={updateRow} toggleSplit={toggleSplit}
             updateSplitPart={updateSplitPart} addSplitPart={addSplitPart} removeSplitPart={removeSplitPart}
           />
@@ -437,8 +458,8 @@ function ReviewTable({ rows, fileLabel, accountLabel, dateStart, setDateStart, d
   )
 }
 
-function ReviewRow({ row: r, idx, updateRow, toggleSplit, updateSplitPart, addSplitPart, removeSplitPart }) {
-  const [expanded, setExpanded] = useState(r.duplicate_confidence != null || r.field_confidence?.date === 'uncertain')
+function ReviewRow({ row: r, idx, debts, updateRow, toggleSplit, updateSplitPart, addSplitPart, removeSplitPart }) {
+  const [expanded, setExpanded] = useState(r.duplicate_confidence != null || r.field_confidence?.date === 'uncertain' || (r.is_debt_payment && !r.debt_id))
   const FIELD_LABELS = { date: 'date', description: 'description', amount: 'amount', direction: 'money in/out' }
   const uncertain = r.field_confidence && Object.entries(r.field_confidence).filter(([, v]) => v === 'uncertain').map(([k]) => FIELD_LABELS[k] || k)
 
@@ -457,12 +478,20 @@ function ReviewRow({ row: r, idx, updateRow, toggleSplit, updateSplitPart, addSp
             {uncertain?.length ? `, unclear: ${uncertain.join(', ')}` : ''}
             {r.bill ? `, already in your Bills as ${r.bill}` : ''}
             {r.is_transfer ? ', your own money moving, not counted' : ''}
+            {r.is_debt_payment ? `, paying off ${debts.find(d => d.id === r.debt_id)?.name || 'a debt'}` : ''}
           </p>
         </div>
         <span style={{ fontSize: 15, fontWeight: 500, whiteSpace: 'nowrap' }}>£{Number(r.amount).toFixed(2)}</span>
-        <select value={r.category} disabled={!r.included} onChange={e => updateRow(idx, { category: e.target.value })} style={{ fontSize: 14, width: 120, flexShrink: 0 }}>
-          {VARIABLE_CATS.map(c => <option key={c} value={c}>{c}</option>)}
-        </select>
+        {r.is_debt_payment ? (
+          <select value={r.debt_id || ''} disabled={!r.included} onChange={e => updateRow(idx, { debt_id: e.target.value || null })} style={{ fontSize: 14, width: 120, flexShrink: 0 }}>
+            <option value="">Which debt?</option>
+            {debts.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
+          </select>
+        ) : (
+          <select value={r.category} disabled={!r.included} onChange={e => updateRow(idx, { category: e.target.value })} style={{ fontSize: 14, width: 120, flexShrink: 0 }}>
+            {VARIABLE_CATS.map(c => <option key={c} value={c}>{c}</option>)}
+          </select>
+        )}
         <button className="btn-icon" onClick={() => setExpanded(v => !v)}>{expanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}</button>
       </div>
 
@@ -481,9 +510,16 @@ function ReviewRow({ row: r, idx, updateRow, toggleSplit, updateSplitPart, addSp
           </label>
 
           <label className="flex items-center gap-2" style={{ fontSize: 15 }}>
-            <input type="checkbox" checked={r.is_transfer} onChange={e => updateRow(idx, { is_transfer: e.target.checked })} />
+            <input type="checkbox" checked={r.is_transfer} onChange={e => updateRow(idx, { is_transfer: e.target.checked, is_debt_payment: e.target.checked ? false : r.is_debt_payment })} />
             Moving my own money, so don’t count it
           </label>
+
+          {debts.length > 0 && (
+            <label className="flex items-center gap-2" style={{ fontSize: 15 }}>
+              <input type="checkbox" checked={r.is_debt_payment} onChange={e => updateRow(idx, { is_debt_payment: e.target.checked, is_transfer: e.target.checked ? false : r.is_transfer, debt_id: e.target.checked ? r.debt_id : null })} />
+              Paying off a debt, so take it off that balance instead
+            </label>
+          )}
 
           <label className="flex items-center gap-2" style={{ fontSize: 15 }}>
             <input type="checkbox" checked={r.is_shared} onChange={e => updateRow(idx, { is_shared: e.target.checked })} />
@@ -493,10 +529,12 @@ function ReviewRow({ row: r, idx, updateRow, toggleSplit, updateSplitPart, addSp
             <input placeholder="Note (e.g. split with housemate)" value={r.shared_note || ''} onChange={e => updateRow(idx, { shared_note: e.target.value })} style={{ fontSize: 15 }} />
           )}
 
-          <button className="btn btn-xs btn-ghost" style={{ alignSelf: 'flex-start' }} onClick={() => toggleSplit(idx)}>
-            {r.showSplit ? 'Remove split' : 'Split into multiple categories'}
-          </button>
-          {r.showSplit && (
+          {!r.is_debt_payment && (
+            <button className="btn btn-xs btn-ghost" style={{ alignSelf: 'flex-start' }} onClick={() => toggleSplit(idx)}>
+              {r.showSplit ? 'Remove split' : 'Split into multiple categories'}
+            </button>
+          )}
+          {r.showSplit && !r.is_debt_payment && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: 8, background: 'var(--bg-1)', borderRadius: 6 }}>
               {r.splits.map((p, pi) => (
                 <div key={pi} className="flex items-center gap-2">
