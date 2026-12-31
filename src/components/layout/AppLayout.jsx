@@ -10,9 +10,8 @@ import Spotlight from './Spotlight'
 import { NotificationsProvider } from '../../hooks/useNotifications'
 import GlobalSearch from './GlobalSearch'
 import NewVersion from './NewVersion'
-import QuickCaptureFab from './QuickCaptureFab'
+import QuickActionsFab from './QuickActionsFab'
 import ActiveTimerBar from '../timer/ActiveTimerBar'
-import { Sparkles } from 'lucide-react'
 
 export default function AppLayout({ children }) {
   const [isMobile, setIsMobile] = useState(window.innerWidth < 769)
@@ -50,35 +49,13 @@ export default function AppLayout({ children }) {
 
       <ActiveTimerBar isMobile={isMobile} />
 
-      <QuickCaptureFab isMobile={isMobile} />
-
       <NewVersion />
 
       {/* AI panel overlay — AIPlanningPanel renders its own backdrop via a portal */}
       {showAI && <AIPlanningPanel onClose={() => setShowAI(false)} />}
 
-      {/* Floating AI trigger button */}
-      <button
-        onClick={() => setShowAI(v => !v)}
-        title="AI Planning Panel"
-        className="float-btn"
-        style={{
-          position: 'fixed',
-          bottom: isMobile ? 76 : 28,
-          right: 24,
-          width: 48, height: 48,
-          borderRadius: '50%',
-          background: 'var(--career)',
-          color: '#fff',
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          boxShadow: '0 4px 16px rgba(26,79,255,0.35)',
-          zIndex: 190,
-          transition: 'transform 0.15s, opacity 0.15s',
-          transform: showAI ? 'rotate(45deg) scale(0.9)' : 'scale(1)',
-        }}
-      >
-        <Sparkles size={20} />
-      </button>
+      <QuickActionsFab isMobile={isMobile} onToggleAI={() => setShowAI(v => !v)} />
+
       <Spotlight />
       <AskAlerts userId={user.id} />
       <AlertPopup />
