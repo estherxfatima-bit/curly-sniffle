@@ -20,6 +20,7 @@ export const EXPORT_TABLES = [
   // Wellness
   { key: 'wellness_logs',       table: 'wellness_logs',        dateCol: 'log_date',   label: 'Wellness logs' },
   { key: 'wellness_routines',   table: 'wellness_routines',    dateCol: null,         label: 'Wellness routines' },
+  { key: 'wellness_looks',      table: 'wellness_looks',       dateCol: null,         label: 'Beauty calendar' },
   { key: 'body_measurements',   table: 'body_measurements',    dateCol: 'date',       label: 'Body measurements' },
   { key: 'mood_logs',           table: 'mood_logs',            dateCol: 'log_date',   label: 'Mood logs' },
   { key: 'workout_logs',        table: 'workout_logs',         dateCol: 'log_date',   label: 'Workout logs' },

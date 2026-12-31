@@ -46,6 +46,7 @@ export function RoutineCard({ r, well, onDone, onClose }) {
       <div className="fd-recipe we-card">
         <p className="wk-quiet">{[r.area, every(r), r.minutes && `about ${r.minutes} minutes`].filter(Boolean).join(' · ')}</p>
         <section className="fd-row"><p><span>{s.says}</span></p><Routine r={{ ...r, name: 'When', emoji: null }} s={{ ...s, says: '' }} busy={busy} onDone={d => run(async () => { await onDone(r, d); onClose() })} onOpen={() => {}} /></section>
+        <label className="bc-pick">Plan the next one for<input type="date" min={iso(new Date())} disabled={busy} value={r.planned_for || ''} onChange={e => { const d = e.target.value; if (!d || d >= iso(new Date())) run(() => well.routine({ planned_for: d || null }, r.id)) }} />{r.planned_for && <button type="button" className="wk-link" disabled={busy} onClick={() => run(() => well.routine({ planned_for: null }, r.id))}>Clear</button>}</label>
         {note}
         {has > 0 && <><h3>Steps</h3><div className="fd-extras">{r.steps.map((x, i) => <label className="mo-check" key={i}><input type="checkbox" checked={ticked.includes(i)} onChange={() => setTicked(t => (t.includes(i) ? t.filter(y => y !== i) : [...t, i]))} />{x}</label>)}</div></>}
         {(r.products || []).length > 0 && <><h3>Products</h3><ul>{r.products.map((x, i) => <li key={i}>{x}</li>)}</ul></>}
