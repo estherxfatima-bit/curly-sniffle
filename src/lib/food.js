@@ -1,7 +1,7 @@
 // The thinking behind Food. Nothing here talks to the database, so every
 // suggestion and amount can be checked on its own.
 import { alwaysIn, stapleOf } from './foodMatch.js'
-import { addDays, differenceInCalendarDays, format, parseISO } from 'date-fns'
+import { addDays, differenceInCalendarDays, format, parseISO, startOfWeek } from 'date-fns'
 
 export const SLOTS = ['breakfast', 'lunch', 'dinner', 'snack']
 export const EFFORT = { 1: 'Easy', 2: 'Medium', 3: 'Big cook' }
@@ -159,13 +159,33 @@ export const tooLate = (meal, cooked, days) => days.filter(d => differenceInCale
 // What to make on cook day, and how much of it. Something made fresh each time is
 // several cooks of the same dish, so it isn't part of this. Typed dishes are.
 export function prepList(rows, meals, monday, on) {
-  const cooked = r => cookDay(monday, on, (r.created_at || '').slice(0, 10) || r.day, r.day), people = l => l.reduce((n, x) => n + x.people, 0)
+  const cooked = r => r.cook_on || cookDay(monday, on, (r.created_at || '').slice(0, 10) || r.day, r.day), people = l => l.reduce((n, x) => n + x.people, 0)
   const dishes = rows.filter(r => r.kind === 'meal' && r.meal_id).map(r => ({ r, meal: meals.find(m => m.id === r.meal_id), all: [r, ...leftoversOf(r, rows)] }))
     .filter(x => x.meal && (x.all.length > 1 || rows.filter(y => y.kind === 'meal' && y.meal_id === x.r.meal_id).length === 1))
-    .map(({ r, meal, all }) => ({ id: cookOf(r), meal, name: meal.name, slot: r.slot, cooked: cooked(r), days: all.map(x => x.day), portions: people(all), late: tooLate(meal, cooked(r), all.map(x => x.day)) }))
+    .map(({ r, meal, all }) => ({ cooks: [r], id: cookOf(r), meal, name: meal.name, slot: r.slot, cooked: cooked(r), days: all.map(x => x.day), portions: people(all), late: tooLate(meal, cooked(r), all.map(x => x.day)) }))
   const typed = Object.values(rows.filter(r => r.kind === 'own').reduce((g, r) => { (g[`${r.slot}/${r.title}`] ||= []).push(r); return g }, {})).filter(l => l.length > 1)
-    .map(l => ({ id: cookOf(l[0]), meal: null, name: l[0].title, slot: l[0].slot, cooked: cooked(l[0]), days: l.map(x => x.day), portions: people(l), late: tooLate({}, cooked(l[0]), l.map(x => x.day)) }))
+    .map(l => ({ cooks: l, id: cookOf(l[0]), meal: null, name: l[0].title, slot: l[0].slot, cooked: cooked(l[0]), days: l.map(x => x.day), portions: people(l), late: tooLate({}, cooked(l[0]), l.map(x => x.day)) }))
   return [...dishes, ...typed].map(x => ({ ...x, late: x.late.sort() }))
+}
+// The day something in the week gets made. Null when what it came from has gone.
+export function cookedOn(row, rows, meals, { cooks, on } = {}) {
+  const cook = row.kind === 'leftovers' ? rows.find(r => r.kind === 'meal' && cookOf(r) === row.cooked) : row
+  if (!cook) return row.cooked?.slice(0, 10) || null
+  if (cook.cook_on) return cook.cook_on
+  const monday = iso(startOfWeek(parseISO(cook.day), { weekStartsOn: 1 })), week = weekOf(monday)
+  return (cooks === 'bulk' && prepList(rows.filter(r => week.includes(r.day)), meals, monday, on).find(x => x.slot === row.slot && x.days.includes(row.day))?.cooked) || cook.day
+}
+// The dishes of a big cook that falls on this day. On a Sunday that's next week's.
+export function bigCook(rows, meals, { cooks, on } = {}, day) {
+  if (cooks !== 'bulk') return []
+  const monday = startOfWeek(parseISO(day), { weekStartsOn: 1 })
+  return [monday, addDays(monday, 7)].flatMap(m => { const week = weekOf(iso(m)); return prepList(rows.filter(r => week.includes(r.day)), meals, iso(m), on) }).filter(x => x.cooked === day && x.days.some(d => d !== day)) // only tonight's dinner isn't a big cook
+}
+// A different dish on one day. If that day was the cook for others, the next of them becomes the cook.
+export function swapDish({ row, rows, meal, day, userId }) {
+  const now = { user_id: userId, day, slot: 'dinner', kind: 'meal', meal_id: meal.id, title: meal.name, extras: [], people: row?.people || 1, cooked: null, cook_on: null }
+  const [next, ...rest] = row ? [...leftoversOf(row, rows)].sort((a, b) => a.day.localeCompare(b.day)) : []
+  return [now, ...(next ? [{ ...next, kind: 'meal', cooked: null, cook_on: row.cook_on || null }, ...rest.map(r => ({ ...r, cooked: cookOf(next) }))] : [])]
 }
 export const SWITCHES = { breakfast: ['fruit', 'honey', 'nuts', 'toast'], lunch: ['wraps', 'salad', 'rice', 'couscous'], dinner: ['rice', 'wraps', 'noodles', 'pasta', 'salad'], snack: [] }
 // "Chicken mince with wraps and salsa"

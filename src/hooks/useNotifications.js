@@ -170,8 +170,8 @@ async function generateRoutineReminders(user) {
   const today = new Date()
   const rows = []
   for (const r of routines) {
-    if (!r.last_done_date) continue
-    const due = nextDue(r), daysUntilDue = differenceInCalendarDays(due, today)
+    const due = nextDue(r), daysUntilDue = due && differenceInCalendarDays(due, today)
+    if (!due) continue
     // Weeks late means it was done and not logged, and Daily asks about that instead.
     if (daysUntilDue > r.remind_days_before || daysUntilDue < -14) continue
 

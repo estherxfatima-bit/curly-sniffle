@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Plus } from 'lucide-react'
 import SubtaskList from '../shared/SubtaskList'
 import { PRIORITY_LABELS, PRIORITY_LEVELS } from '../../lib/constants'
+import { SIZES } from '../../lib/energy'
 import { dayName, lengthOf, shiftDay } from '../../lib/todos'
 
 const LENGTHS = [5, 10, 15, 30, 45, 60, 90, 120, 180, 240, 360, 480]
@@ -40,6 +41,7 @@ export default function TodoOpen({ todo, cats, goals, timing, today, actions }) 
         <Pick label="Priority" set={!!todo.priority_level} value={todo.priority_level || ''} onChange={p => update(todo, { priority_level: p || null })}><option value="">Priority</option>{PRIORITY_LEVELS.map(p => <option key={p} value={p}>{PRIORITY_LABELS[p]}</option>)}</Pick>
         {(goals.length > 0) && <Pick label="Goal" set={!!goal} value={goal ? todo.goal_id : ''} onChange={g => update(todo, { goal_id: g || null })}><option value="">Goal</option>{goals.map(g => <option key={g.id} value={g.id}>{g.primary_goal}</option>)}</Pick>}
         <Pick label="How long it takes" set={!!todo.duration_minutes} value={todo.duration_minutes || ''} onChange={m => update(todo, { duration_minutes: m ? Number(m) : null })}><option value="">How long</option>{[...new Set([...LENGTHS, ...(todo.duration_minutes ? [todo.duration_minutes] : [])])].sort((a, b) => a - b).map(m => <option key={m} value={m}>{lengthOf(m)}</option>)}</Pick>
+        <Pick label="Energy it takes" set={!!todo.effort} value={todo.effort || ''} onChange={v => update(todo, { effort: v || null })}><option value="">Energy it takes</option>{SIZES.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</Pick>
         <label className={`td-time ${todo.scheduled_time ? 'on' : ''}`}>At <input type="time" aria-label="Time of day" value={todo.scheduled_time || ''} onChange={e => update(todo, { scheduled_time: e.target.value || null })} /></label>
       </div>
       <div className="wk-checks"><label><input type="checkbox" checked={!!todo.is_private} onChange={e => update(todo, { is_private: e.target.checked })} /> Hide it from my partner</label>{todo.time_spent_minutes > 0 && <span>{lengthOf(todo.time_spent_minutes)} spent so far</span>}</div>

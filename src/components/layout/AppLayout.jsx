@@ -4,6 +4,7 @@ import MobileNav from './MobileNav'
 import AIPlanningPanel from './AIPlanningPanel'
 import AskAlerts from './AskAlerts'
 import { useAuth } from '../../hooks/useAuth'
+import { EnergyProvider } from '../../hooks/useEnergy'
 import { HiddenPagesProvider } from '../../hooks/useHiddenPages'
 import AlertPopup from './AlertPopup'
 import AlertsPanel from './AlertsPanel'
@@ -11,6 +12,7 @@ import Spotlight from './Spotlight'
 import { NotificationsProvider } from '../../hooks/useNotifications'
 import GlobalSearch from './GlobalSearch'
 import NewVersion from './NewVersion'
+import WhatsNew from './WhatsNew'
 import QuickActionsFab from './QuickActionsFab'
 import ActiveTimerBar from '../timer/ActiveTimerBar'
 
@@ -40,6 +42,7 @@ export default function AppLayout({ children }) {
   return (
     <NotificationsProvider>
     <HiddenPagesProvider userId={user.id}>
+    <EnergyProvider userId={user.id}>
     <div className="app-layout">
       {!isMobile && <Sidebar onOpenSearch={() => setShowSearch(true)} />}
       <main className="main-content fade-in">
@@ -52,6 +55,7 @@ export default function AppLayout({ children }) {
       <ActiveTimerBar isMobile={isMobile} />
 
       <NewVersion />
+      <WhatsNew user={user} />
 
       {/* AI panel overlay — AIPlanningPanel renders its own backdrop via a portal */}
       {showAI && <AIPlanningPanel onClose={() => setShowAI(false)} />}
@@ -63,6 +67,7 @@ export default function AppLayout({ children }) {
       <AlertPopup />
       <AlertsPanel />
     </div>
+    </EnergyProvider>
     </HiddenPagesProvider>
     </NotificationsProvider>
   )
