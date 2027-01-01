@@ -60,9 +60,29 @@ export async function waiting(userId, now = new Date()) {
   return list.filter(n => n.status === 'asked').length + needsCheck(list, now).length + (on && unread(list, now)[0] === lastMonth(now) ? 1 : 0)
 }
 
-// ── What it looks at, fresh every time you ask ──
 const COLS = 'id, text, category, date, complete, completed_on, completion_note, notes, subtasks, priority_level, scheduled_time, duration_minutes, effort, pinned, carried_from, goal_id, milestone_id, weekly_task_ref_id, business_item_id, partner_assignment_id, time_allocation, is_private, sort_order, from_nudge, archived, user_id, created_at'
+
+// ── Worth a look: what keeps rolling over, and what's due. Counting only, no AI. ──
+const same = s => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim()
+export async function loadReminders(userId, now = new Date()) {
+  const today = iso(now), at = quarterNow(now), own = (table, cols) => supabase.from(table).select(cols).eq('user_id', userId), week = iso(mondayOf(now))
+  const [todos, goals, milestones, weekly, business, prefs] = await Promise.all([
+    own('daily_todos', COLS).gte('date', iso(addDays(now, -45))).lte('date', today).eq('complete', false).order('date').limit(1000).then(get), own('goals', 'id, quarter, year, primary_goal').in('year', [at.year, at.year - 1]).then(get),
+    own('milestones', 'id, title, target_date, goal_id').eq('complete', false).lte('target_date', iso(addDays(now, 7))).then(get), own('weekly_tasks', 'id, specific_task, week_start, complete, outcome, frequency, plan_days, day_of_week, dismissed').gte('week_start', iso(addDays(mondayOf(now), -42))).lte('week_start', week).then(get),
+    supabase.from('business_items').select('id, title, due_date').eq('kind', 'task').eq('done', false).eq('owner_id', userId).lte('due_date', iso(addDays(now, 2))).then(get), supabase.from('user_preferences').select('auto_complete_linked_tasks').eq('user_id', userId).maybeSingle(),
+  ])
+  const late = d => differenceInCalendarDays(now, parseISO(d)), due = d => (late(d) > 1 ? `was due ${late(d)} days ago` : late(d) === 1 ? 'was due yesterday' : late(d) === 0 ? 'is due today' : `is due ${late(d) === -1 ? 'tomorrow' : `on ${T.dayName(d, today)}`}`), out = []
+  const open = todos.filter(t => !t.archived && t.date === today)
+  for (const t of open) { const n = new Set(todos.filter(x => x.archived && x.date < today && same(x.text) === same(t.text)).map(x => x.date)).size; if (n >= 2) out.push({ id: t.id, kind: 'T', name: t.text, says: `has rolled over ${n} times`, rank: 62 + n, row: t, ticksWeek: prefs.data?.auto_complete_linked_tasks ?? true }) }
+  for (const m of milestones) { const g = goals.find(x => x.id === m.goal_id); if (m.target_date && g && late(m.target_date) < 60) out.push({ id: m.id, kind: 'M', name: m.title, says: due(m.target_date), why: g.primary_goal, rank: 60 - Math.abs(late(m.target_date)), row: m }) }
+  for (const t of weekly.filter(x => x.week_start === week && !x.complete && !x.dismissed && !x.outcome && target(x) === 1)) { const n = weekly.filter(x => x.week_start < week && !x.complete && same(x.specific_task) === same(t.specific_task)).length; if (n >= 2 && !open.some(x => same(x.text) === same(t.specific_task))) out.push({ id: t.id, kind: 'W', name: t.specific_task, says: `has been on your list for ${n + 1} weeks`, rank: 56 + n, row: t }) }
+  for (const i of business) if (late(i.due_date) < 60 && !todos.some(t => !t.archived && t.business_item_id === i.id)) out.push({ id: i.id, kind: 'B', name: i.title, says: due(i.due_date), why: 'Business', rank: 58 - Math.abs(late(i.due_date)), row: i })
+  return out.sort((a, b) => b.rank - a.rank)
+}
+
+// ── What it looks at, fresh every time you ask ──
 export async function loadFacts(userId, now = new Date()) {
+  const due = loadReminders(userId, now).catch(() => [])
   const today = iso(now), week = iso(mondayOf(now)), lastWeek = iso(addDays(mondayOf(now), -7)), back = n => iso(addDays(now, -n)), ahead = iso(addDays(now, 7)), at = quarterNow(now)
   const own = (table, cols) => supabase.from(table).select(cols).eq('user_id', userId)
   const [goals, milestones, steps, wins, todos, thisWeek, last, habits, logs, moods, reflections, reviews, spent, budgets, kept, meals, ideas, known, profile, prefs, business] = await Promise.all([
@@ -75,7 +95,7 @@ export async function loadFacts(userId, now = new Date()) {
     loadNotes(userId), supabase.from('profiles').select('personal_context').eq('id', userId).maybeSingle(), supabase.from('user_preferences').select('auto_complete_linked_tasks').eq('user_id', userId).maybeSingle(), loadBusinessContext().catch(() => null),
   ])
   const stored = view => kept.find(k => k.view === view)?.card_order || [], mine = stored('money')[0] || {}
-  return { now, today, at, goals, milestones, steps, wins, todos, thisWeek, last, habits, logs, moods, reflections, reviews, meals, ideas, known, business,
+  return { due: await due, now, today, at, goals, milestones, steps, wins, todos, thisWeek, last, habits, logs, moods, reflections, reviews, meals, ideas, known, business,
     money: { spent, budgets, money: { starts: Number(mine.starts) || 1, outside: mine.outside || [], week: mine.by === 'week' } }, energy: stored('energy').find(e => e.day === today)?.level || null,
     old: profile.data?.personal_context || '', ticksWeek: prefs.data?.auto_complete_linked_tasks ?? true }
 }
@@ -101,6 +121,7 @@ export function describe(f) {
   // A new quarter's first two weeks still have the last one's loose ends.
   if (differenceInCalendarDays(f.now, new Date(f.at.year, (Number(f.at.q[1]) - 1) * 3, 1)) < 14) put(`LAST QUARTER’S GOALS, ${before.q} ${before.year}`, inQuarter(f.goals, before).map(goal), 'your goals')
   put(`GOALS FOR THE WHOLE OF ${f.at.year}`, inQuarter(f.goals, { year: f.at.year, q: 'Year' }).map(g => `- ${g.primary_goal}: ${figures(g, all).filter(Boolean).join(', ') || 'a direction, with no number'}`), 'your goals')
+  put('KEEPS ROLLING OVER, OR DUE', f.due.slice(0, 8).map(r => `- ${cut(r.name, 140)}: ${r.says}${r.why ? ` (${r.why})` : ''}`))
   put('WINS THIS QUARTER', f.wins.slice(0, 20).map(w => `- ${cut(w.text, 160)}`))
 
   const todo = t => `- [${ref('T', t)}] ${t.complete ? 'DONE' : 'not ticked'}: ${cut(t.text, 160)}${extra(t) ? ` (${extra(t)})` : ''}${t.pinned ? ', most important today' : ''}.${stepsOf(t)}${noted(t.notes)}${t.completion_note ? ` Said after: “${cut(t.completion_note, 200)}”` : ''}`
@@ -153,6 +174,7 @@ BRING SOMETHING NEW
 - Not every answer needs one. For a quick question, just answer. On a low energy day, make it restful or leave it out.
 
 GETTING IT RIGHT
+- If something keeps rolling over or is due and it matters to what they asked, bring it up once, without blame. Help them unstick it: make it smaller, give it a real day, hand it over, or drop it. Dropping it is a good answer.
 - You only see what's been logged. "Not ticked" does not mean not done. If it matters, ask: "Is this done? It isn't ticked yet."
 - Never scold, guess at their motives, or read anything into missing logs, moods or blank reviews.
 - If they say you've got something wrong, believe them, say sorry in a few words, and offer the action that puts the record right.

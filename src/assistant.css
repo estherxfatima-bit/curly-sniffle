@@ -48,3 +48,10 @@
 .wk .as-said { padding: 12px 16px; border-radius: 12px; background: var(--bg-2); font-weight: 500; }
 .wk .as-act.off p { font-weight: 400; color: var(--text-2); }
 @media (max-width: 600px) { .wk .as-act > p { flex-basis: 100%; } .as-act > span { margin-left: auto; } }
+.wk .as-due h3 { font-size: 20px; font-weight: 600; letter-spacing: -.015em; }
+.as-due ul { margin: 0; padding: 0; list-style: none; }
+.as-due li { padding: 12px 0 8px; border-bottom: 1px solid var(--border); }
+.as-due li:last-child { border: 0; padding-bottom: 0; }
+.wk .as-due li p { line-height: 1.4; overflow-wrap: anywhere; }
+.as-due small { font-size: 14.5px; color: var(--text-2); }
+.as-due li > div { display: flex; flex-wrap: wrap; align-items: center; gap: 0 18px; margin-top: 2px; }
