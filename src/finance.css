@@ -125,14 +125,16 @@ button.mo-row:hover b, .mo-cat > button:hover span, .mo-debt > button:hover span
 .mo-mini p b { flex: none; font-weight: 500; }
 .mo-mini small { margin-top: -5px; font-size: 14.5px; }
 .mo-stack { display: flex; gap: 3px; height: 46px; margin: 18px 0 16px; }
-.mo-stack i { flex: 0 1 0; min-width: 4px; }
-.mo-stack i:first-child { border-radius: 10px 0 0 10px; }
-.mo-stack i:last-child { border-radius: 0 10px 10px 0; }
-.mo :is(.mo-stack, .mo-key) i.bills { background: var(--mo-bills); }
-.mo :is(.mo-stack, .mo-key) i.spend { background: var(--mo-spend); }
-.mo :is(.mo-stack, .mo-key) i.save { background: var(--mo-save); }
-.mo :is(.mo-stack, .mo-key) i.debt { background: var(--mo-debt); }
-.mo :is(.mo-stack, .mo-key) i.rest { background: var(--bg-3); }
+.mo-stack :is(i, button) { flex: 0 1 0; min-width: 4px; padding: 0; border: 0; }
+.mo-stack button { cursor: pointer; transition: opacity .15s; }
+.mo-stack button:hover, .mo-stack button:focus-visible { opacity: .8; }
+.mo-stack :is(i, button):first-child { border-radius: 10px 0 0 10px; }
+.mo-stack :is(i, button):last-child { border-radius: 0 10px 10px 0; }
+.mo :is(.mo-stack, .mo-key) :is(i, button).bills { background: var(--mo-bills); }
+.mo :is(.mo-stack, .mo-key) :is(i, button).spend { background: var(--mo-spend); }
+.mo :is(.mo-stack, .mo-key) :is(i, button).save { background: var(--mo-save); }
+.mo :is(.mo-stack, .mo-key) :is(i, button).debt { background: var(--mo-debt); }
+.mo :is(.mo-stack, .mo-key) :is(i, button).rest { background: var(--bg-3); }
 .mo-key { display: flex; flex-wrap: wrap; gap: 12px 30px; }
 .wk .mo-key > * { display: grid; grid-template-columns: 12px auto; align-items: center; gap: 1px 8px; padding: 0; border: 0; background: none; text-align: left; font-size: 15.5px; line-height: 1.5; color: var(--text); }
 .mo-key i { width: 12px; height: 12px; border-radius: 4px; }
