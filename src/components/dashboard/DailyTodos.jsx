@@ -16,6 +16,7 @@ import { autoPullToday } from '../../lib/businessPull'
 import { colourVars, live } from '../../lib/weekly'
 import { loadSources } from '../../lib/weeklySources'
 import * as T from '../../lib/todos'
+import { BEFORE, USUAL, readWhen, sayTime, timed } from '../../lib/when'
 import { SIZES, lowDay, sizeOf, upDay } from '../../lib/energy'
 import { useEnergy } from '../../hooks/useEnergy'
 import '../../energy.css'
@@ -35,8 +36,8 @@ let askedOn = null // the day we last asked about what's left, so changing day a
 export default function DailyTodos({ date, weekTasks = [], onDateChange, onWeekChange }) {
   const { user, session } = useAuth(), timing = useTimer()?.timer?.todoId, { spaces } = useBusinessSpaces(), { burst, confettiNode } = useConfetti()
   const today = format(new Date(), 'yyyy-MM-dd'), week = format(startOfWeek(parseISO(date), { weekStartsOn: 1 }), 'yyyy-MM-dd')
-  const [held, setHeld] = useState({ date: null, list: [] }), [failed, setFailed] = useState(false), [problem, setProblem] = useState('')
-  const [text, setText] = useState(''), [row, setRow] = useState({ category: null, priority_level: null, effort: null }), [typing, setTyping] = useState(false), [busy, setBusy] = useState(false)
+  const [held, setHeld] = useState({ date: null, list: [] }), [failed, setFailed] = useState(false), [problem, setProblem] = useState(''), [went, setWent] = useState('')
+  const [text, setText] = useState(''), [row, setRow] = useState({ category: null, priority_level: null, effort: null, time: undefined, before: USUAL }), [typing, setTyping] = useState(false), [busy, setBusy] = useState(false)
   const [open, setOpen] = useState(null), [showDone, setShowDone] = useState(false), [filter, setFilter] = useState(null) // null when closed, else { category, priority }
   const [saved, setSaved] = useState([]), [plans, setPlans] = useState({ goals: [], milestones: [], steps: [] }), [prefs, setPrefs] = useState({ start: '09:00', end: '19:00', ticksWeek: true })
   const [left, setLeft] = useState(null), [bring, setBring] = useState(null), [panel, setPanel] = useState(null) // panel: { kind, todo }
@@ -122,16 +123,21 @@ export default function DailyTodos({ date, weekTasks = [], onDateChange, onWeekC
     const was = Object.fromEntries(Object.keys(patch).map(k => [k, todo[k]])), put = p => setTodos(list => list.map(t => (t.id === todo.id ? { ...t, ...p } : t))), ticked = 'complete' in patch
     const all = ticked ? { ...patch, completed_on: patch.complete ? date : null } : patch
     put(all); setProblem('')
-    try { await T.change(todo.id, all) } catch (e) { put({ ...was }); return say('That didn’t save', e) }
+    try { const saved = await T.change(todo.id, all); if (saved) put(saved) } catch (e) { put({ ...was }); return say('That didn’t save', e) }
     if (ticked && todo.weekly_task_ref_id && prefs.ticksWeek) try { await T.tickWeek(todo, patch.complete); onWeekChange?.() } catch (e) { say('It’s ticked here, but not on your week', e) }
   }
+  // A time in the title is used unless you change it or clear it.
+  const found = text.trim() && date >= today ? readWhen(text.trim(), date) : null, typed = row.time === '' ? null : found, time = row.time ?? found?.time ?? ''
   async function add(e) {
     e.preventDefault()
     if (!text.trim() || busy) return
     setBusy(true); setProblem('')
     try {
-      const [made] = await T.addTodos(user.id, date, [{ text: text.trim(), category: row.category || filter?.category || 'Personal', priority_level: row.priority_level, effort: row.effort }])
-      setTodos(list => [...list, made]); setText(''); setRow({ category: row.category, priority_level: null, effort: null }) // the next one is often the same kind of thing
+      const on = typed?.date || date, rest = { category: row.category || filter?.category || 'Personal', priority_level: row.priority_level, effort: row.effort, ...(time && timed(time, row.before)), ...(typed?.length && { duration_minutes: typed.length }) }
+      const [made] = await T.addTodos(user.id, on, [{ ...rest, text: typed ? typed.text : text.trim() }])
+      if (on === date) setTodos(list => [...list, made])
+      setWent(on === date ? '' : `Added to ${T.dayName(on, today)}.`)
+      setText(''); setRow({ category: row.category, priority_level: null, effort: null, time: undefined, before: row.before }) // the next one is often the same kind of thing
     } catch (err) { say('That didn’t save', err) }
     setBusy(false)
   }
@@ -172,7 +178,10 @@ export default function DailyTodos({ date, weekTasks = [], onDateChange, onWeekC
     loadSources({ userId: user.id, week, day: date, tasks: todos, goals: goals.filter(g => g.quarter !== 'Year'), milestones: plans.milestones, steps: plans.steps, spaces }).then(sources => setBring(b => b && { sources }))
   }
   async function dump(lines, category) {
-    if (category) { const made = await T.addTodos(user.id, date, lines.map(l => ({ text: l, category }))); return setTodos(list => [...list, ...made]) }
+    if (category) {
+      for (const l of lines) { const w = T.fromTitle(l, date), [made] = await T.addTodos(user.id, w.date, [{ ...w.row, category }]); if (w.date === date) setTodos(list => [...list, made]) }
+      return
+    }
     const { error } = await supabase.from('idea_parking_lot').insert(lines.map(t => ({ user_id: user.id, text: t, acted_on: false })))
     if (error) throw error
   }
@@ -198,7 +207,7 @@ export default function DailyTodos({ date, weekTasks = [], onDateChange, onWeekC
   const inside = t => open === t.id && <TodoOpen key={t.id} todo={t} cats={cats} goals={goals} timing={timing === t.id} today={today} actions={actions} />
   const tick = t => <button type="button" className="wk-tick" aria-pressed={!!t.complete} aria-label={`${t.complete ? 'Not finished after all' : 'Done'}: ${t.text}`} onClick={e => { if (!t.complete) burst(e.clientX, e.clientY); update(t, { complete: !t.complete }) }}><Mark state={t.complete ? 'done' : ''} /></button>
   const about = t => {
-    const subs = t.subtasks || [], bits = [timing === t.id && 'Timing now', t.archived && 'Moved to another day', t.scheduled_time && `At ${t.scheduled_time}`, t.duration_minutes && T.lengthOf(t.duration_minutes), subs.length > 0 && `${subs.filter(s => s.complete).length} of ${subs.length} steps`,
+    const subs = t.subtasks || [], bits = [timing === t.id && 'Timing now', t.archived && 'Moved to another day', t.scheduled_time && `At ${sayTime(t.scheduled_time)}`, t.remind_at && !t.complete && !t.archived && (t.reminded_at ? '' : t.remind_before ? `Reminder ${BEFORE.find(b => b[0] === t.remind_before)?.[1] || 'set'}` : 'Reminder on'), t.duration_minutes && T.lengthOf(t.duration_minutes), subs.length > 0 && `${subs.filter(s => s.complete).length} of ${subs.length} steps`,
       t.carried_from && !t.archived && `Left from ${T.dayName(t.carried_from, today)}`, t.from_nudge && 'From a nudge', t.weekly_task_ref_id && 'On this week’s list', t.business_item_id && 'Also in Business', t.is_private && !t.business_item_id && 'Only you see this'].filter(Boolean)
     return <>{bits.length > 0 && <small>{bits.join(', ')}</small>}{(t.notes || t.completion_note) && open !== t.id && <small className="td-note">{t.notes || t.completion_note}</small>}</>
   }
@@ -231,14 +240,18 @@ export default function DailyTodos({ date, weekTasks = [], onDateChange, onWeekC
       )}
 
       <form className={`wk-add ${typing || text ? 'open' : ''}`} onSubmit={add} onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setTyping(false) }}>
-        <div><input aria-label="Add a to-do" placeholder="What needs doing?" maxLength={300} value={text} onFocus={() => setTyping(true)} onChange={e => setText(e.target.value)} />
+        <div><input aria-label="Add a to-do" placeholder="What needs doing?" maxLength={300} value={text} onFocus={() => setTyping(true)} onChange={e => { setText(e.target.value); setWent('') }} />
           <button type="button" className="wk-link" onClick={bringIn}>Bring in</button><button className="btn btn-career" disabled={busy || !text.trim()}>{busy ? 'Adding…' : 'Add'}</button></div>
         {(typing || text) && <div className="wk-fields">
           <Pick label="Category" set value={row.category || filter?.category || 'Personal'} onChange={category => setRow({ ...row, category })}>{!cats.some(c => c.id === 'Personal') && <option>Personal</option>}{cats.map(c => <option key={c.id}>{c.name}</option>)}</Pick>
           <Pick label="Priority" set={!!row.priority_level} value={row.priority_level || ''} onChange={p => setRow({ ...row, priority_level: p || null })}><option value="">Priority</option>{PRIORITY_LEVELS.map(p => <option key={p} value={p}>{PRIORITY_LABELS[p]}</option>)}</Pick>
           <Pick label="Energy it takes" set={!!row.effort} value={row.effort || ''} onChange={v => setRow({ ...row, effort: v || null })}><option value="">Energy it takes</option>{SIZES.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</Pick>
+          <label className={`td-time ${time ? 'on' : ''}`}>At <input type="time" aria-label="Time of day" value={time} onChange={e => setRow({ ...row, time: e.target.value })} /></label>
+          {time && <Pick label="Remind me" set={row.before != null} value={row.before ?? ''} onChange={v => setRow({ ...row, before: v === '' ? null : Number(v) })}><option value="">No reminder</option>{BEFORE.map(([n, say]) => <option key={n} value={n}>Remind me {say}</option>)}</Pick>}
+          {typed && typed.date !== date && <p className="td-on">This goes on {T.dayName(typed.date, today)}’s list.</p>}
         </div>}
       </form>
+      {went && <p className="wk-quiet td-went" role="status">{went}</p>}
       {problem && <p className="wk-error" role="alert">{problem}</p>}
 
       {filter && <div className="td-filter">
