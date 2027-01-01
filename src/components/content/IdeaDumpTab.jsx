@@ -3,6 +3,8 @@ import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../hooks/useAuth'
 import { useContentPillars } from '../../hooks/useContentPillars'
 import { CONTENT_FORMATS, CONTENT_STATUSES } from '../../lib/constants'
+import { fromStatus } from '../../lib/content'
+import { iso } from '../../lib/wellness'
 import { Plus, Trash2, Sparkles, Wand2, BarChart2, LayoutList, LayoutGrid } from 'lucide-react'
 import IdeaGeneratorModal from './IdeaGeneratorModal'
 import FleshOutModal from './FleshOutModal'
@@ -107,10 +109,11 @@ export default function IdeaDumpTab({ refreshKey = 0, onIdeaSaved }) {
 
   async function updateIdea(id, field, value) {
     const clean = value === '' ? null : value
-    const { error } = await supabase.from('content_ideas').update({ [field]: clean }).eq('id', id)
+    const patch = field === 'status' ? fromStatus(ideas.find(i => i.id === id) || {}, clean || 'Idea', iso(new Date())) : { [field]: clean }
+    const { error } = await supabase.from('content_ideas').update(patch).eq('id', id)
     if (error) { setError(error.message); return }
-    setIdeas(prev => prev.map(i => i.id === id ? { ...i, [field]: clean } : i))
-    setDetailIdea(prev => prev?.id === id ? { ...prev, [field]: clean } : prev)
+    setIdeas(prev => prev.map(i => i.id === id ? { ...i, ...patch } : i))
+    setDetailIdea(prev => prev?.id === id ? { ...prev, ...patch } : prev)
     if (field === 'status' && clean === 'Posted') {
       const idea = ideas.find(i => i.id === id)
       if (idea) setMetricsIdea({ ...idea, status: 'Posted' })

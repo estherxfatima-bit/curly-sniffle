@@ -66,7 +66,7 @@ export default function GlobalSearch({ onClose }) {
   function go(result) {
     const meta = TYPE_META[result.type]
     onClose()
-    navigate(meta.to)
+    navigate(result.type === 'content_idea' ? `/content?idea=${result.id}` : meta.to)
   }
 
   // Portal to document.body so this fixed overlay isn't clipped by .app-layout's `overflow: clip`.

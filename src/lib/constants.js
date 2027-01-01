@@ -110,15 +110,6 @@ export const DEFAULT_PILLARS = [
   },
 ]
 
-export const PRODUCTION_STAGES = [
-  'Idea',
-  'Filming scheduled',
-  'Filmed',
-  'Editing',
-  'Ready to post',
-  'Posted',
-]
-
 // Parses time-allocation strings like '15 min', '1 hr', '1.5 hr', '1 hr 30 min' into minutes.
 export function parseTimeAllocationToMinutes(value) {
   if (!value) return null
