@@ -547,6 +547,18 @@ input[type="range"]::-webkit-slider-thumb {
 }
 .modal-header h2 { font-style: italic; }
 
+.file-preview {
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  padding: 16px;
+  width: 100%;
+  max-width: 900px;
+  max-height: 90vh;
+  overflow-y: auto;
+  box-shadow: var(--shadow-lg);
+}
+
 /* ── Forms ── */
 .form-group { display: flex; flex-direction: column; gap: 7px; margin-bottom: 20px; }
 .form-group label {
@@ -1090,7 +1102,11 @@ input[type="range"]::-webkit-slider-thumb {
 .business-group-box.empty .business-group > button:first-child { font-family: var(--font-body); font-size: 14px; font-weight: 400; }
 
 /* A task, opened beside the page */
-.business-form .form-group label, .business-field { font-family: var(--font-body); font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--text-2); }
+.business-form .form-group label, .business-field { font-family: var(--font-body); font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--text); }
+.business-form input:not([type="checkbox"]), .business-form select, .business-form textarea { background: var(--bg); border-color: var(--border-light); }
+.business-form > .form-group, .business-form > .business-fields { padding-bottom: 18px; border-bottom: 1px solid var(--border); margin-bottom: 18px; }
+.business-form > .business-fields { padding-bottom: 14px; }
+.business-form > *:last-child { border-bottom: none; padding-bottom: 0; margin-bottom: 0; }
 .modal.business-item { display: flex; flex-direction: column; max-width: 620px; padding: 0; overflow: hidden; }
 .business-item-top { display: flex; align-items: center; gap: 10px; padding: 16px 24px 12px; }
 .business-item-body { flex: 1; min-height: 0; overflow-y: auto; padding: 6px 24px 20px; }

@@ -1,13 +1,17 @@
 import { useState, useEffect, useRef } from 'react'
+import { createPortal } from 'react-dom'
 import { format, parseISO } from 'date-fns'
 import { Paperclip, X, Send } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../hooks/useAuth'
+import useLockBodyScroll from '../../hooks/useLockBodyScroll'
 import { mentioned, pieces, typing } from '../../lib/mentions'
 import { PRIORITY_LABELS } from '../../lib/constants'
 
 const BUCKET = 'business-files'
 const MAX_MB = 10
+const IMG_EXT = /\.(png|jpe?g|gif|webp|bmp|svg)$/i
+const PDF_EXT = /\.pdf$/i
 
 export function ItemComments({ item, members, onCommented }) {
   const { user } = useAuth()
@@ -115,7 +119,9 @@ export function ItemFiles({ item }) {
   const [files, setFiles] = useState([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [preview, setPreview] = useState(null) // { name, url, kind } while a lightbox is open
   const folder = `${item.space_id}/${item.id}`
+  useLockBodyScroll(!!preview)
 
   useEffect(() => {
     let live = true
@@ -137,12 +143,15 @@ export function ItemFiles({ item }) {
     setFiles(prev => [...prev, { name }])
   }
 
+  // No pre-opened blank tab: that's the classic popup-blocker trap, and
+  // silently blocked tabs look exactly like "nothing happened". The lightbox
+  // always opens instead, with a real link the person clicks themselves.
   async function open(name) {
-    const tab = window.open('', '_blank') // opened now so the browser doesn't block it
     const { data, error: err } = await supabase.storage.from(BUCKET).createSignedUrl(`${folder}/${name}`, 300)
-    if (err || !tab) { tab?.close(); setError("Couldn't open that file."); return }
-    tab.opener = null
-    tab.location.href = data.signedUrl
+    if (err) { setError(`Couldn't open that file: ${err.message}`); return }
+    setError('')
+    const kind = IMG_EXT.test(name) ? 'image' : PDF_EXT.test(name) ? 'pdf' : null
+    setPreview({ name, url: data.signedUrl, kind })
   }
 
   async function remove(name) {
@@ -168,6 +177,25 @@ export function ItemFiles({ item }) {
         </div>
       ))}
       {error && <p role="alert" style={{ color: 'var(--danger)', fontSize: 12 }}>{error}</p>}
+      {preview && createPortal(
+        <div className="modal-overlay" onClick={() => setPreview(null)}>
+          <div className="file-preview" onClick={e => e.stopPropagation()}>
+            <div className="flex items-center justify-between mb-2">
+              <p style={{ fontSize: 13, fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{preview.name.replace(/^\d+-/, '')}</p>
+              <div className="flex items-center gap-2">
+                <a href={preview.url} target="_blank" rel="noreferrer" className="btn btn-xs btn-ghost">Open in new tab</a>
+                <button className="btn-icon" aria-label="Close preview" onClick={() => setPreview(null)}><X size={14} /></button>
+              </div>
+            </div>
+            {preview.kind === 'image'
+              ? <img src={preview.url} alt={preview.name} style={{ maxWidth: '100%', maxHeight: '80vh', display: 'block', margin: '0 auto' }} />
+              : preview.kind === 'pdf'
+              ? <iframe src={preview.url} title={preview.name} style={{ width: '100%', height: '80vh', border: 0 }} />
+              : <p style={{ fontSize: 13, color: 'var(--text-2)', textAlign: 'center', padding: '40px 0' }}>This file type can't be previewed here.<br /><a href={preview.url} target="_blank" rel="noreferrer" className="btn btn-sm btn-business" style={{ color: '#fff', marginTop: 12, display: 'inline-flex' }}>Open {preview.name.replace(/^\d+-/, '')}</a></p>}
+          </div>
+        </div>,
+        document.body
+      )}
     </section>
   )
 }
