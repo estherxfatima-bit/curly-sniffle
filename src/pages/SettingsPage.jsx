@@ -798,7 +798,7 @@ export default function SettingsPage() {
           </button>
         </div>
         <p style={{ fontSize: 12, color: 'var(--text-3)', marginBottom: 12 }}>
-          Tell the AI about you — used as context across all AI features. You can type here directly or use the wizard.
+          Tell the AI about you. Ask AI turns this into short notes you can check, and uses those once you have some. Other AI features still read this.
         </p>
         <textarea
           value={personalContext}

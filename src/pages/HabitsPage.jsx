@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { addDays, addMonths, format, isSameWeek, startOfMonth, startOfWeek, subMonths } from 'date-fns'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import '../weekly.css'
@@ -43,6 +44,8 @@ export default function HabitsPage() {
   const [data, setData] = useState(null), [failed, setFailed] = useState(false), [view, setView] = useState('today'), [side, setSide] = useState(null), [all, setAll] = useState(false), [rain, setRain] = useState(false)
   const today = new Date(), todayStr = format(today, 'yyyy-MM-dd'), monday = startOfWeek(today, { weekStartsOn: 1 }), [month, setMonth] = useState(() => startOfMonth(new Date())), [week, setWeek] = useState(monday), thisWeek = isSameWeek(week, today, { weekStartsOn: 1 })
 
+  // Insights opens the list of what you're working on.
+  const [params, setParams] = useSearchParams(), asked = !!params.get('focus')
   const load = useCallback(async () => {
     try {
       const [habits, logs] = await Promise.all([supabase.from('habits').select('*').eq('user_id', me).order('created_at').then(must), allLogs(me)])
@@ -138,7 +141,7 @@ export default function HabitsPage() {
 
       {view === 'today' && !back && resting.length > 0 && <section className="hb-resting"><h2>Resting</h2><ul>{resting.map(h => <li key={h.id}><HabitPicture emoji={h.emoji} size={34} /><span><b>{h.name}</b><small>Done {times(counts[h.id], 'time')}</small></span><button type="button" className="wk-link" disabled={busy} aria-label={`Bring back ${h.name}`} onClick={() => run(() => rest(h, false))}>Bring back</button></li>)}</ul></section>}
 
-      {side?.focus && <Focus habits={habits} counts={counts} onRest={rest} onClose={() => setSide(null)} />}
+      {(side?.focus || (asked && habits.length > 0)) && <Focus habits={habits} counts={counts} onRest={rest} onClose={() => { setSide(null); if (asked) setParams({}, { replace: true }) }} />}
       {side && 'habit' in side && <HabitModal habit={side.habit} onClose={() => setSide(null)} onSave={saveHabit} onDelete={remove} />}
     </div>
   )

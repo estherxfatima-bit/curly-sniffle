@@ -5,6 +5,7 @@ import InspirationTab from '../components/content/InspirationTab'
 import IdeaDumpTab from '../components/content/IdeaDumpTab'
 import BatchesTab from '../components/content/BatchesTab'
 import ProductionPipelineTab from '../components/content/ProductionPipelineTab'
+import ContentNumbers from '../components/content/ContentNumbers'
 import PerformanceTab from '../components/content/PerformanceTab'
 
 const TABS = ['Pillars', 'Inspiration', 'Idea Dump', 'Batches', 'Production Pipeline', "What's working"]
@@ -52,7 +53,7 @@ export default function ContentPage() {
       {tab === 'Idea Dump'            && <IdeaDumpTab refreshKey={ideaDumpRefresh} onIdeaSaved={() => setIdeaDumpRefresh(v => v+1)} />}
       {tab === 'Batches'              && <BatchesTab />}
       {tab === 'Production Pipeline'  && <ProductionPipelineTab />}
-      {tab === "What's working"       && <PerformanceTab />}
+      {tab === "What's working"       && <><PerformanceTab /><ContentNumbers /></>}
     </div>
   )
 }

@@ -3,7 +3,7 @@ import { format, startOfWeek, endOfWeek, startOfMonth, addDays, addWeeks, addMon
 import { useAuth } from '../hooks/useAuth'
 import { supabase } from '../lib/supabase'
 import { getQuarterFromDate, getQuarterYear } from '../lib/constants'
-import { simulateHabit } from '../lib/habitUtils'
+import { smallOf, simulateHabit } from '../lib/habitUtils'
 
 import Confetti from '../components/ui/Confetti'
 import ImageHeader from '../components/dashboard/ImageHeader'
@@ -498,7 +498,7 @@ export default function DashboardPage() {
 
       {/* View switcher + period nav + edit toggle */}
       <div className="flex justify-between gap-3 mb-6 wrap" style={{ alignItems: 'flex-start' }}>
-        {activeView === 'daily' ? <DayCheckIn userId={user.id} date={today}>{views}</DayCheckIn> : views}
+        {activeView === 'daily' ? <DayCheckIn userId={user.id} date={today} small={allHabits.some(h => smallOf(h))}>{views}</DayCheckIn> : views}
 
         <div className="flex items-center gap-2 wrap">
           {/* Period navigation */}

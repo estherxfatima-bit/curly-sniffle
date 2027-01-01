@@ -47,6 +47,12 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: 'max_tokens and messages are required' })
   }
 
+  // The monthly read is only for people it's switched on for.
+  if (req.body?.monthly) {
+    const { data: on } = await supabase.from('assistant_monthly').select('user_id').eq('user_id', userData.user.id).maybeSingle()
+    if (!on) return res.status(403).json({ error: 'The monthly read isn’t switched on for you.' })
+  }
+
   // Prepend user's AI context to the system prompt unless the caller opts out
   let enrichedSystem = system || ''
   if (!skip_user_context) {

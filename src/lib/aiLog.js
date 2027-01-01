@@ -3,7 +3,7 @@
 // key never reaches the browser bundle.
 import { supabase } from './supabase'
 import { MODEL, estimateCost } from './aiPricing'
-import { businessPrompt, resolveBusinessTasks, roleLines } from './businessAssistant'
+import { resolveBusinessTasks, roleLines } from './businessAssistant'
 
 
 async function callClaude(prompt, systemPrompt, maxTokens = 1024) {
@@ -98,104 +98,3 @@ ${text.slice(0, MAX)}
   if (text.length > MAX) tasks.cut = true
   return tasks
 }
-
-// Base persona system prompt — applied to every AI call
-export const BASE_SYSTEM_PROMPT = `You are a personal planning assistant for her. Be direct, specific, and grounded. Reference her actual goals and tasks. Never give generic productivity advice. Her tone is considered and non-performative — match it.`
-
-// Full chat system prompt — see "LIFE OS -- AI CHAT FULL UPGRADE" spec
-const CHAT_SYSTEM_PROMPT = `You are a personal planning assistant. Your job is not to affirm -- surface what the user is avoiding, ask one hard question, and help them prioritise. Challenge gently. Never be generic. Reference their actual data when provided.
-
-You can suggest two kinds of tasks: "weekly" tasks (broader, go in the weekly plan) and "daily" to-dos (specific, actionable, belong on a single day — usually today or tomorrow). Actively consider suggesting daily to-dos, not just weekly tasks — if the user is asking what to do today, how to get unstuck right now, or for something concrete and immediate, suggest "daily" tasks with a due_date (default to today's date unless the context implies otherwise). Use "weekly" only for broader, less time-bound priorities. When suggesting weekly priorities or daily to-dos, always end your response with a JSON block in this exact format and no other JSON anywhere in the response:
-
-\`\`\`json
-{
-  "suggested_tasks": [
-    {
-      "type": "weekly",
-      "area": "Career",
-      "action": "string",
-      "frequency": "Once",
-      "specific_task": "string",
-      "priority_level": "urgent | high | medium | low | null"
-    },
-    {
-      "type": "daily",
-      "title": "string",
-      "due_date": "YYYY-MM-DD",
-      "priority_level": "urgent | high | medium | low | null"
-    }
-  ]
-}
-\`\`\`
-
-For each suggested task, set "priority_level" based on the goal's urgency, deadlines and momentum — "urgent" for time-critical items, "high" for important-but-not-urgent, "medium"/"low" for nice-to-haves, or null if no priority is warranted.
-
-Only include this block when you are actually suggesting tasks. Omit it entirely for conversational responses.`
-
-// AI planning with full user context — saves to ai_log
-export async function generatePlan(userId, { goals, tasks, habits, moodAvg, todayTodos, question, personalContext, quarterlyWins, recentReflections, history, aiMemory, business }) {
-  let system = CHAT_SYSTEM_PROMPT
-
-  if (personalContext) {
-    system += `\n\nABOUT THIS USER:\n${personalContext}`
-  }
-
-  // Cap task data to last 2 weeks to control cost; exclude dismissed tasks (user dealt with them outside the app)
-  const activeTasks = tasks.filter(t => !t.dismissed)
-  const recentTasks = activeTasks.slice(0, 30)
-  const carriedCount = activeTasks.filter(t => t.carried_forward).length
-  const dismissedCount = tasks.filter(t => t.dismissed).length
-
-  system += `\n\nCURRENT CONTEXT:
-
-TODAY'S DATE: ${new Date().toISOString().slice(0, 10)}
-
-THIS QUARTER'S GOALS:
-${goals.map(g => `- [${g.category}] ${g.primary_goal} — ${g.status}`).join('\n') || 'None set'}
-
-THIS WEEK'S TASKS (${activeTasks.filter(t => !t.complete).length} incomplete, ${activeTasks.filter(t => t.complete).length} done${carriedCount > 0 ? `, ${carriedCount} carried forward` : ''}${dismissedCount > 0 ? `, ${dismissedCount} dismissed` : ''}):
-${recentTasks.map(t => `- [${t.area}] ${t.specific_task} — ${t.complete ? '✓ done' : 'incomplete'}${t.carried_forward ? ' (carried forward)' : ''}${t.notes ? ` [note: ${t.notes}]` : ''}`).join('\n') || 'None'}
-
-HABIT STREAKS:
-${habits.map(h => `- ${h.name}: ${h.streak} day${h.streak === 1 ? '' : 's'}`).join('\n') || 'None'}
-
-MOOD AVERAGE THIS WEEK: ${moodAvg ? `${moodAvg.toFixed(1)}/5` : 'Not logged'}
-
-TODAY'S TO-DOS (${todayTodos.filter(t => !t.complete).length} remaining):
-${todayTodos.slice(0, 8).map(t => `- ${t.text} [${t.category}]${t.complete ? ' ✓' : ''}`).join('\n') || 'None'}
-
-QUARTERLY WINS LOGGED THIS QUARTER:
-${(quarterlyWins || []).map(w => `- ${w}`).join('\n') || 'None'}
-
-RECENT DAILY REFLECTIONS (last 7 days):
-${(recentReflections || []).length > 0 ? (recentReflections || []).map(r => `- ${r.date}: ${r.reflection_text?.slice(0, 120) || ''}${(r.reflection_text?.length || 0) > 120 ? '…' : ''}`).join('\n') : 'None logged'}
-
-PAST AI CONVERSATIONS (memory — pinned entries marked ★):
-${(aiMemory || []).length > 0
-  ? (aiMemory || []).map(e => {
-      const date = e.created_at.slice(0, 10)
-      const pin = e.pinned ? '★ ' : ''
-      const snippet = e.response.replace(/```[\s\S]*?```/g, '').replace(/\n+/g, ' ').trim().slice(0, 200)
-      return `- ${pin}[${date}] ${e.title}: ${snippet}${e.response.length > 200 ? '…' : ''}`
-    }).join('\n')
-  : 'None yet'}`
-
-  if (business) system += businessPrompt(business, userId)
-
-  // Build messages array — include prior conversation turns for follow-up
-  const priorMessages = (history || []).map(m => ({
-    role: m.role,
-    content: m.text,
-  }))
-  const allMessages = [...priorMessages, { role: 'user', content: question }]
-
-  const { text: response, usage } = await callClaudeMessages(allMessages, system, 2800)
-  const title = `AI plan — ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}: ${question.slice(0, 40)}`
-  const record = await saveAndReturn(userId, 'weekly_plan', title, response, {
-    inputTokens: usage.input_tokens,
-    outputTokens: usage.output_tokens,
-    estimatedCost: estimateCost(MODEL, usage.input_tokens, usage.output_tokens),
-  })
-  return { response, record }
-}
-

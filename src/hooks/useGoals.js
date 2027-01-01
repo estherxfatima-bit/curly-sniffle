@@ -15,6 +15,8 @@ export function useGoals(userId) {
   const refresh = useCallback(async () => { const got = await load(); if (got) setData(got); setFailed(!got) }, [load])
   useEffect(() => { let live = true; load().then(got => { if (live) { if (got) setData(got); setFailed(!got) } }); return () => { live = false } }, [load])
 
+  useEffect(() => { window.addEventListener('goals:refresh', refresh); return () => window.removeEventListener('goals:refresh', refresh) }, [refresh]) // the assistant can tick one
+
   const KEY = { goals: 'goals', milestones: 'milestones', milestone_tasks: 'steps', quarterly_wins: 'wins' }
   const edit = (table, work) => setData(d => ({ ...d, [KEY[table]]: work(d[KEY[table]]) }))
   const add = useCallback(async (table, row) => {
