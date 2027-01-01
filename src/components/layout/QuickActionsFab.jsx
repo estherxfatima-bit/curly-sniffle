@@ -12,13 +12,13 @@ const DIAL = [
   { id: 'capture', label: 'Quick capture', Icon: Feather, color: 'var(--wellness)' },
   { id: 'task', label: 'Add a task', Icon: ListTodo, color: 'var(--personal)' },
   { id: 'message', label: 'Message a partner', Icon: MessageCircle, color: 'var(--career)' },
-  { id: 'ai', label: 'AI Planning', Icon: Sparkles, color: 'var(--career)' },
+  { id: 'ai', label: 'Ask AI', Icon: Sparkles, color: 'var(--career)' },
 ]
 
 // One floating button for the three quick actions that used to be separate
 // FABs — expands into a small dial instead of three circles competing for
 // the same corner of the screen.
-export default function QuickActionsFab({ isMobile, onToggleAI }) {
+export default function QuickActionsFab({ isMobile, onToggleAI, dot }) {
   const { user } = useAuth()
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(null) // 'capture' | 'message' | null
@@ -62,12 +62,13 @@ export default function QuickActionsFab({ isMobile, onToggleAI }) {
         >
           <Icon size={17} />
           <span>{label}</span>
+          {id === 'ai' && dot > 0 && <span style={{ minWidth: 20, padding: '1px 6px', borderRadius: 99, background: '#fffaf0', color: '#22140c', fontSize: 13, fontWeight: 700 }}>{dot}</span>}
         </button>
       ))}
 
       <button
         onClick={() => { setOpen(v => !v); setActive(null) }}
-        title="Quick actions"
+        title={dot > 0 ? `Quick actions, with ${dot} to check in Ask AI` : 'Quick actions'}
         style={{
           width: 48, height: 48, borderRadius: '50%',
           background: 'var(--career)', color: '#fff', padding: 0,
@@ -78,6 +79,7 @@ export default function QuickActionsFab({ isMobile, onToggleAI }) {
         }}
       >
         {open || active ? <X size={20} /> : <Plus size={20} />}
+        {!open && !active && dot > 0 && <span aria-hidden="true" style={{ position: 'absolute', right: 1, bottom: 35, width: 13, height: 13, borderRadius: '50%', background: '#b0391f', border: '2px solid var(--bg)' }} />}
       </button>
     </div>
   )

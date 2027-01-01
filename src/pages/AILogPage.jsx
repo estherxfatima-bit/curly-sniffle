@@ -141,7 +141,7 @@ export default function AILogPage() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           {filtered.map(entry => {
             const isExpanded = !!expanded[entry.id]
-            const { text: cleanResponse, tasks } = parseSuggestedTasks(entry.response)
+            const { text: cleanResponse, tasks: all } = parseSuggestedTasks(entry.response), tasks = all.filter(t => ['weekly', 'daily'].includes(t.type)) // the rest only make sense at the time
             const previewText = cleanResponse.replace(/\*\*/g, '').replace(/\s+/g, ' ').trim()
             const preview = previewText.slice(0, 160)
             return (

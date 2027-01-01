@@ -27,7 +27,7 @@ export function businessPrompt(b, userId) {
     const waiting = openBlockers(i, b.blockers, b.all).length
     return `#${n + 1} [${b.areas.find(a => a.id === i.area_id)?.name}] ${i.title} — ${name(i.space_id, i.owner_id)}${involves(i, userId) && i.owner_id !== userId ? ' (user is helping)' : ''}${i.due_date ? `, due ${i.due_date}` : ', no date'}${i.stage !== 'todo' ? `, ${i.stage}` : ''}${i.priority_level ? `, ${i.priority_level}` : ''}${i.is_milestone ? ', milestone' : ''}${waiting ? ', blocked by another task' : ''}`
   }
-  return `\n\nHER BUSINESSES (${b.spaces.map(s => s.name).join(', ')}), some shared with ${[...new Set(b.members.filter(m => m.user_id !== userId).map(m => m.display_name))].join(', ') || 'nobody yet'}:
+  return `\n\nTHEIR BUSINESSES (${b.spaces.map(s => s.name).join(', ')}), some shared with ${[...new Set(b.members.filter(m => m.user_id !== userId).map(m => m.display_name))].join(', ') || 'nobody yet'}:
 AREAS:
 ${b.areas.map(a => `- ${a.name}: ${(a.status && a.status !== 'active' ? a.status : a.health).replace('_', ' ')}${b.members.some(m => m.space_id === a.space_id && m.user_id !== userId) ? '' : ', only the user can see this one'}${a.focus ? `. Focus: ${a.focus}` : ''}`).join('\n')}
 ${roleLines(b.areas) ? `KINDS OF WORK IN EACH:\n${roleLines(b.areas)}\n` : ''}OPEN BUSINESS TASKS (${b.items.length} most pressing of ${b.total}):

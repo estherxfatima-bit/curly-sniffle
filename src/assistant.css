@@ -1,0 +1,47 @@
+/* Ask AI: the chat, and what it knows about you */
+.as-over .wk-side { z-index: 1200; }
+.as-over .wk-side > aside { display: flex; flex-direction: column; }
+.as-tabs { margin-bottom: 18px !important; }
+.as-tabs i { display: inline-grid; place-items: center; min-width: 21px; height: 21px; margin-left: 8px; padding: 0 6px; border-radius: 99px; background: #b0391f; font-size: 13px; font-style: normal; font-weight: 700; color: #fff; }
+.as-ask { display: flex; flex-direction: column; gap: 14px; font-size: 16.5px; line-height: 1.5; }
+.as-over [hidden] { display: none; }
+.as-start { display: flex; flex-direction: column; align-items: flex-start; gap: 9px; }
+.wk .as-start p { margin-bottom: 8px; color: var(--text-2); }
+.wk .as-start button { padding: 10px 17px; border: 0; border-radius: 99px; background: var(--bg-2); font-size: 16px; font-weight: 500; text-align: left; color: var(--text); }
+.wk .as-me { align-self: flex-end; max-width: 84%; padding: 11px 16px; border-radius: 16px; background: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--bg); }
+.as-it { display: flex; flex-direction: column; gap: 10px; overflow-wrap: anywhere; }
+.as-it > div:first-child { padding-bottom: 2px; }
+.as-act { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 12px 14px 12px 17px; border-radius: 14px; background: var(--bg-2); }
+.wk .as-act > p { flex: 1 1 200px; min-width: 0; font-weight: 500; line-height: 1.4; }
+.wk .as-act .btn { padding: 9px 18px; font-size: 15.5px; }
+.as-act > span { display: flex; align-items: center; gap: 14px; font-weight: 600; }
+.wk .as-saw { font-size: 14.5px; color: var(--text-2); }
+.wk .as-saw .wk-link { padding: 0; font-size: 14.5px; }
+.as-box { position: sticky; bottom: 0; margin-top: 4px; padding: 10px 0 4px; background: var(--as-bg, var(--card-bg)); }
+.wk .as-box textarea, .wk .as-edit textarea { display: block; width: 100%; min-height: 0; padding: 12px 15px; border: 2px solid var(--text); border-radius: 12px; background: transparent !important; box-shadow: none; font: inherit; font-size: 16.5px; line-height: 1.45; color: var(--text); resize: vertical; }
+.as-box > div { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; }
+.as-knows { display: flex; flex-direction: column; gap: 16px; font-size: 16.5px; line-height: 1.45; }
+.as-card { padding: 20px 22px 22px; border-radius: 18px; background: var(--bg-2); }
+.wk .as-knows h3 { font-size: 20px; font-weight: 600; letter-spacing: -.015em; }
+.wk .as-card > p { margin: 6px 0 14px; }
+.wk .as-earlier { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 13px; margin: 12px 0 0; font-size: 15px; color: var(--text-2); }
+.as-knows ul { margin: 0; padding: 0; list-style: none; }
+.as-check li { padding: 15px 0; border-bottom: 1px solid var(--border); }
+.as-check li:last-child { padding-bottom: 4px; border: 0; }
+.wk .as-check p { font-weight: 500; line-height: 1.38; }
+.as-knows small { font-size: 14.5px; line-height: 1.4; color: var(--text-2); }
+.as-check li > small { display: block; margin-top: 3px; }
+.as-check li > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin-top: 11px; }
+.wk .as-knows .btn { padding: 9px 17px; font-size: 15.5px; }
+.as-list > div { margin-top: 18px; }
+.as-list h4 { margin: 0 0 2px; font-family: var(--font-body); font-size: 16px; font-weight: 600; color: var(--text); }
+.as-list li { border-bottom: 1px solid var(--border); }
+.wk .as-note { display: flex; align-items: baseline; justify-content: space-between; gap: 18px; width: 100%; padding: 10px 0; border: 0; background: none; font-size: 16.5px; line-height: 1.4; text-align: left; color: var(--text); }
+.as-note span { min-width: 0; overflow-wrap: anywhere; }
+.as-note span b { display: block; font-weight: 600; }
+.as-note small { flex: none; }
+.as-do { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 18px; padding-bottom: 8px; }
+.as-do small { flex-basis: 100%; }
+.as-edit { padding: 10px 0; }
+.as-edit > div { display: flex; align-items: center; gap: 16px; margin-top: 10px; }
+.wk .as-said { padding: 12px 16px; border-radius: 12px; background: var(--bg-2); font-weight: 500; }

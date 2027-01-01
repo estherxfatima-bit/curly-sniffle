@@ -14,6 +14,7 @@ export const EXPORT_TABLES = [
   { key: 'daily_todos',         table: 'daily_todos',          dateCol: 'date',       label: 'Daily to-dos' },
   { key: 'daily_reflections',   table: 'daily_reflections',    dateCol: 'date',       label: 'Daily reflections' },
   { key: 'ai_log',              table: 'ai_log',               dateCol: 'created_at', label: 'AI planning log' },
+  { key: 'assistant_notes',     table: 'assistant_notes',      dateCol: null,         label: 'What the assistant knows' },
   // Habits
   { key: 'habits',              table: 'habits',               dateCol: null,         label: 'Habits' },
   { key: 'habit_logs',          table: 'habit_logs',           dateCol: 'log_date',   label: 'Habit logs' },

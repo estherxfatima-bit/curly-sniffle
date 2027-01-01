@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react'
 import Sidebar from './Sidebar'
 import MobileNav from './MobileNav'
-import AIPlanningPanel from './AIPlanningPanel'
+import Assistant from '../assistant/Assistant'
+import { waiting } from '../../lib/assistant'
 import AskAlerts from './AskAlerts'
 import { useAuth } from '../../hooks/useAuth'
 import { EnergyProvider } from '../../hooks/useEnergy'
@@ -21,6 +22,13 @@ export default function AppLayout({ children }) {
   const { user } = useAuth()
   const [showAI, setShowAI] = useState(false)
   const [showSearch, setShowSearch] = useState(false)
+  // Things the assistant would like you to check, for the dot on the button.
+  const [dot, setDot] = useState(0), [looked, setLooked] = useState(0)
+  useEffect(() => {
+    let live = true
+    waiting(user.id).then(n => { if (live) setDot(n) }, () => {})
+    return () => { live = false }
+  }, [user.id, looked])
 
   useEffect(() => {
     const handler = () => setIsMobile(window.innerWidth < 769)
@@ -57,10 +65,9 @@ export default function AppLayout({ children }) {
       <NewVersion />
       <WhatsNew user={user} />
 
-      {/* AI panel overlay — AIPlanningPanel renders its own backdrop via a portal */}
-      {showAI && <AIPlanningPanel onClose={() => setShowAI(false)} />}
+      {showAI && <Assistant user={user} onClose={() => { setShowAI(false); setLooked(n => n + 1) }} />}
 
-      <QuickActionsFab isMobile={isMobile} onToggleAI={() => setShowAI(v => !v)} />
+      <QuickActionsFab isMobile={isMobile} onToggleAI={() => setShowAI(v => !v)} dot={dot} />
 
       <Spotlight />
       <AskAlerts userId={user.id} />
