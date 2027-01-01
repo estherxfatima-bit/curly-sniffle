@@ -538,11 +538,38 @@ function ReviewRow({ row: r, idx, debts, updateRow, toggleSplit, updateSplitPart
           {r.is_shared && (
             <>
               <input placeholder="Note (e.g. split with housemate)" value={r.shared_note || ''} onChange={e => updateRow(idx, { shared_note: e.target.value })} style={{ fontSize: 15 }} />
-              <label className="flex items-center gap-2" style={{ fontSize: 15 }}>
-                Your share
-                <input type="number" min={1} max={100} value={r.shared_pct ?? 50} onChange={e => updateRow(idx, { shared_pct: Math.min(100, Math.max(1, Number(e.target.value) || 0)) })} style={{ fontSize: 15, width: 60 }} />
-                %
-              </label>
+              <div className="flex gap-2 wrap">
+                {[['people', 'Split evenly'], ['amount', 'Enter my share'], ['percent', 'Enter a %']].map(([id, label]) => (
+                  <button key={id} type="button" className={`btn btn-xs ${(r.split_mode || 'people') === id ? 'btn-business' : 'btn-ghost'}`} onClick={() => updateRow(idx, { split_mode: id, ...(id === 'people' ? { shared_pct: Math.round((100 / (r.split_people ?? 2)) * 100) / 100 } : {}) })}>{label}</button>
+                ))}
+              </div>
+              {(r.split_mode || 'people') === 'people' && (
+                <label className="flex items-center gap-2" style={{ fontSize: 15 }}>
+                  Split between
+                  <input type="number" min={2} max={20} value={r.split_people ?? 2} onChange={e => {
+                    const n = Math.min(20, Math.max(2, Number(e.target.value) || 2))
+                    updateRow(idx, { split_people: n, shared_pct: Math.round((100 / n) * 100) / 100 })
+                  }} style={{ fontSize: 15, width: 55 }} />
+                  people, including you
+                </label>
+              )}
+              {r.split_mode === 'amount' && (
+                <label className="flex items-center gap-2" style={{ fontSize: 15 }}>
+                  Your share is £
+                  <input type="text" inputMode="decimal" value={r.share_amount ?? ''} placeholder={((Number(r.amount) || 0) * (Number(r.shared_pct) || 0) / 100).toFixed(2)} onChange={e => {
+                    const val = e.target.value, amt = Math.min(Number(r.amount) || 0, Math.max(0, parseFloat(val) || 0))
+                    updateRow(idx, { share_amount: val, shared_pct: r.amount ? Math.round((amt / r.amount) * 10000) / 100 : 0 })
+                  }} style={{ fontSize: 15, width: 70 }} />
+                  of £{Number(r.amount).toFixed(2)}
+                </label>
+              )}
+              {r.split_mode === 'percent' && (
+                <label className="flex items-center gap-2" style={{ fontSize: 15 }}>
+                  Your share
+                  <input type="number" min={1} max={100} value={r.shared_pct ?? 50} onChange={e => updateRow(idx, { shared_pct: Math.min(100, Math.max(1, Number(e.target.value) || 0)) })} style={{ fontSize: 15, width: 60 }} />
+                  %
+                </label>
+              )}
               <p style={{ fontSize: 14, color: 'var(--text-3)' }}>
                 You pay £{((Number(r.amount) || 0) * (Number(r.shared_pct) || 0) / 100).toFixed(2)} of £{Number(r.amount).toFixed(2)}
               </p>
