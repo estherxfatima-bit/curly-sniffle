@@ -243,39 +243,6 @@ Return JSON:
   return result
 }
 
-export async function smartBatchIdeas(ideas) {
-  const system = `You are a production coordinator helping a content creator batch their filming days efficiently.
-Your goal is to group ideas by filming setup so she can shoot multiple pieces in one session.
-Respond in valid JSON only.`
-
-  const prompt = `Here are my content ideas to batch into filming days:
-
-${ideas.map((idea, i) => `${i + 1}. Title: "${idea.title}", Format: ${idea.format}, Pillar: ${idea.pillar}, Status: ${idea.status}`).join('\n')}
-
-Group these into 2-4 filming day clusters. Consider:
-- Talking head videos can all film in one setup (same background, same look)
-- Video anchors need specific setups — group by location/vibe
-- Simple text over clip = B-roll or archive, can batch by theme
-- Carousels = no filming needed, separate from video work
-
-Return JSON:
-{
-  "clusters": [
-    {
-      "name": "short name for this filming day",
-      "rationale": "1 sentence on why these are grouped — what they share",
-      "ideas": [1, 2, 3],  // 1-based indices from the list above
-      "estimatedTime": "e.g. 2 hours"
-    }
-  ]
-}`
-
-  const { text } = await callClaude(prompt, system)
-  const jsonMatch = text.match(/\{[\s\S]*\}/)
-  if (!jsonMatch) throw new Error('No JSON in Claude response')
-  return JSON.parse(jsonMatch[0])
-}
-
 // Extracts transaction rows visible in one or more screenshots (banking app
 // transaction lists, payment confirmations, receipts). Never invents a value
 // that isn't legible — unclear fields come back null with confidence

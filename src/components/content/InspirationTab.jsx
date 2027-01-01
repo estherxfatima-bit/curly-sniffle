@@ -4,7 +4,8 @@ import { useAuth } from '../../hooks/useAuth'
 import { useContentPillars } from '../../hooks/useContentPillars'
 import { Plus, Trash2, X, ExternalLink } from 'lucide-react'
 
-function detectPlatform(url) {
+// eslint-disable-next-line react-refresh/only-export-components
+export function detectPlatform(url) {
   if (!url) return 'Link'
   if (url.includes('tiktok.com')) return 'TikTok'
   if (url.includes('instagram.com')) return 'Instagram'
@@ -23,7 +24,7 @@ const PLATFORM_COLORS = {
   Link: 'var(--text-3)',
 }
 
-export default function InspirationTab() {
+export default function InspirationTab({ onIdea }) {
   const { user } = useAuth()
   const CONTENT_PILLARS = useContentPillars(user?.id)
   const [items, setItems] = useState([])
@@ -143,7 +144,8 @@ export default function InspirationTab() {
                   {item.tags.map(t => <span key={t} className="badge badge-accent">{t}</span>)}
                 </div>
               )}
-              <p className="mono mt-2">{new Date(item.created_at).toLocaleDateString()}</p>
+              <p className="mono mt-2">{new Date(item.created_at).toLocaleDateString('en-GB')}</p>
+              <button type="button" className="btn btn-ghost btn-sm mt-2" onClick={() => onIdea(item)}>Make it an idea</button>
             </div>
           ))}
         </div>
