@@ -17,7 +17,8 @@
 .as-act > span { display: flex; align-items: center; gap: 14px; font-weight: 600; }
 .wk .as-saw { font-size: 14.5px; color: var(--text-2); }
 .wk .as-saw .wk-link { padding: 0; font-size: 14.5px; }
-.as-box { position: sticky; bottom: 0; margin-top: 4px; padding: 10px 0 4px; background: var(--as-bg, var(--card-bg)); }
+/* Sits over the panel's own padding, so the chat can't show underneath. */
+.as-box { position: sticky; bottom: calc(-40px - env(safe-area-inset-bottom)); z-index: 1; margin: 4px 0 calc(-40px - env(safe-area-inset-bottom)); padding: 10px 0 calc(18px + env(safe-area-inset-bottom)); background: var(--as-bg, var(--card-bg)); }
 .wk .as-box textarea, .wk .as-edit textarea { display: block; width: 100%; min-height: 0; padding: 12px 15px; border: 2px solid var(--text); border-radius: 12px; background: transparent !important; box-shadow: none; font: inherit; font-size: 16.5px; line-height: 1.45; color: var(--text); resize: vertical; }
 .as-box > div { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; }
 .as-knows { display: flex; flex-direction: column; gap: 16px; font-size: 16.5px; line-height: 1.45; }
@@ -45,3 +46,12 @@
 .as-edit { padding: 10px 0; }
 .as-edit > div { display: flex; align-items: center; gap: 16px; margin-top: 10px; }
 .wk .as-said { padding: 12px 16px; border-radius: 12px; background: var(--bg-2); font-weight: 500; }
+.wk .as-act.off p { font-weight: 400; color: var(--text-2); }
+@media (max-width: 600px) { .wk .as-act > p { flex-basis: 100%; } .as-act > span { margin-left: auto; } }
+.wk .as-due h3 { font-size: 20px; font-weight: 600; letter-spacing: -.015em; }
+.as-due ul { margin: 0; padding: 0; list-style: none; }
+.as-due li { padding: 12px 0 8px; border-bottom: 1px solid var(--border); }
+.as-due li:last-child { border: 0; padding-bottom: 0; }
+.wk .as-due li p { line-height: 1.4; overflow-wrap: anywhere; }
+.as-due small { font-size: 14.5px; color: var(--text-2); }
+.as-due li > div { display: flex; flex-wrap: wrap; align-items: center; gap: 0 18px; margin-top: 2px; }

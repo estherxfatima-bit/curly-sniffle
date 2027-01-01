@@ -13,3 +13,4 @@
   .wn-list li { grid-template-columns: minmax(0, 1fr); }
   .wn-list button { grid-row: auto; grid-column: 1; justify-self: start; }
 }
+.alert-popup.wn > div:last-child { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }

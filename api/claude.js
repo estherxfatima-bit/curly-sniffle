@@ -42,7 +42,7 @@ export default async function handler(req, res) {
     return res.status(500).json({ error: 'CLAUDE_API_KEY is not configured on the server' })
   }
 
-  const { max_tokens, system, messages, skip_user_context } = req.body || {}
+  const { max_tokens, system, messages, skip_user_context, effort } = req.body || {}
   if (!max_tokens || !messages) {
     return res.status(400).json({ error: 'max_tokens and messages are required' })
   }
@@ -68,6 +68,6 @@ export default async function handler(req, res) {
     }
   }
 
-  const { status, data, error } = await askClaude({ max_tokens, system: enrichedSystem, messages })
+  const { status, data, error } = await askClaude({ max_tokens, system: enrichedSystem, messages, effort: effort === 'medium' ? 'medium' : 'low' })
   return res.status(status).json(error ? { error } : data)
 }

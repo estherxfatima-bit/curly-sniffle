@@ -2,7 +2,7 @@
 // estimated: if there isn't enough to go on, it gives the number and no advice.
 import { addMonths, endOfMonth, format, getDaysInMonth, parseISO } from 'date-fns'
 import { byCategory, isOutside, limitsFor, pounds, rangeOf, spending, weekLimits, withoutOutside } from './money.js'
-import { inQuarter, quarterNow } from './goals.js'
+import { inQuarter, progressOf, quarterNow } from './goals.js'
 
 export const keyOf = d => format(d, 'yyyy-MM')
 export const firstOf = key => parseISO(`${key}-01`)
@@ -77,12 +77,14 @@ export function movesOn(d, goal, key) {
   const updated = d.metrics.some(m => ids.has(m.goal_id) && inMonth(m.recorded_at, key)) || (goal.tracking_type === 'metric' && inMonth(goal.last_progress_at, key))
   return { steps, moved: steps > 0 || updated }
 }
+// Everything ticked, and none of it after this month.
+const finishedBy = (d, g, key) => progressOf(g, { goals: d.goals, milestones: d.milestones, steps: [] }).pct >= 100 && !d.milestones.some(m => m.goal_id === g.id && (m.completed_on || '').slice(0, 7) > key)
 export function goalCard(d, key, now = new Date()) {
-  const goals = goalsFor(d, key), rows = goals.map(g => ({ id: g.id, goal: g, name: g.primary_goal, ...movesOn(d, g, key) })), n = rows.filter(r => r.moved).length
-  const card = { n, of: goals.length, unit: 'goals moved', rows }
+  const goals = goalsFor(d, key), rows = goals.map(g => ({ id: g.id, goal: g, name: g.primary_goal, ...movesOn(d, g, key) })).map(r => ({ ...r, finished: finishedBy(d, r.goal, key) })), ok = r => r.moved || r.finished, n = rows.filter(ok).length, moved = rows.filter(r => r.moved).length
+  const card = { n, moved, of: goals.length, unit: rows.some(r => r.finished) ? 'goals moved or finished' : 'goals moved', rows }
   if (!goals.length) return card
-  const still = rows.filter(r => !r.moved), live = still.find(r => r.goal.quarter === 'Year' ? r.goal.year === now.getFullYear() : r.goal.quarter === quarterNow(now).q && r.goal.year === now.getFullYear())
-  return { ...card, says: !still.length ? 'Every goal had something done' : !n ? 'Nothing done towards them yet' : still.length === 1 ? 'One didn’t move' : `${still.length} didn’t move`, plan: live && { say: 'Add one small step', area: live.goal.category === 'Wellness' ? 'Health/Wellness' : live.goal.category, goal: live.goal } }
+  const still = rows.filter(r => !ok(r)), live = still.find(r => r.goal.quarter === 'Year' ? r.goal.year === now.getFullYear() : r.goal.quarter === quarterNow(now).q && r.goal.year === now.getFullYear())
+  return { ...card, says: !still.length ? rows.every(r => r.finished) ? 'Every goal is finished' : 'Nothing left behind' : !n ? 'Nothing done towards them yet' : still.length === 1 ? 'One didn’t move' : `${still.length} didn’t move`, plan: live && { say: 'Add one small step', area: live.goal.category === 'Wellness' ? 'Health/Wellness' : live.goal.category, goal: live.goal } }
 }
 
 // ── Mood ──
@@ -109,7 +111,7 @@ export function patterns(d, key) {
 // ── Comparing months ──
 export const MEASURES = {
   todos: (d, k) => doneTodos(d, k).length, habits: (d, k) => d.logs.filter(l => inMonth(l.log_date, k)).length, money: (d, k) => Math.round(sum(spentIn(d, k))),
-  goals: (d, k) => goalCard(d, k).n, moods: (d, k) => d.moods.filter(m => inMonth(m.log_date, k)).length, workouts: (d, k) => d.workouts.filter(w => inMonth(w.log_date, k)).length,
+  goals: (d, k) => goalCard(d, k).moved || 0, moods: (d, k) => d.moods.filter(m => inMonth(m.log_date, k)).length, workouts: (d, k) => d.workouts.filter(w => inMonth(w.log_date, k)).length,
 }
 export function headline(d, key, now = new Date()) {
   const n = MEASURES.todos(d, key), before = MEASURES.todos(d, shift(key, -1)), any = ['todos', 'habits', 'money', 'moods', 'workouts'].some(m => MEASURES[m](d, key))

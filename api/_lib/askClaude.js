@@ -14,11 +14,11 @@ export function sayWhy(status, message = '') {
 }
 
 // Answers { status, data } with only the words in data.content, never the thinking.
-export async function askClaude({ max_tokens, system, messages }) {
+export async function askClaude({ max_tokens, system, messages, effort = 'low' }) {
   const res = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-api-key': process.env.CLAUDE_API_KEY, 'anthropic-version': '2023-06-01' },
-    body: JSON.stringify({ model: MODEL, max_tokens: Number(max_tokens) + ROOM, output_config: { effort: 'low' }, system: system || undefined, messages }),
+    body: JSON.stringify({ model: MODEL, max_tokens: Number(max_tokens) + ROOM, output_config: { effort }, system: system || undefined, messages }),
   })
   const data = await res.json().catch(() => ({}))
   if (!res.ok) { console.error('[claude]', res.status, data.error?.message); return { status: res.status, error: sayWhy(res.status, data.error?.message) } }
