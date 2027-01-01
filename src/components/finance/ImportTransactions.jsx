@@ -182,7 +182,13 @@ export default function ImportTransactions({ userId, myName, categoryRules, exis
     setError(null)
     try {
       const images = await Promise.all(files.map(async f => { const small = await smaller(f); return { base64: await fileToBase64(small), mimeType: small.type } }))
-      const extracted = await extractTransactionsFromImages(images, today, VARIABLE_CATS)
+      // Sent a couple at a time, not all 6 in one request — a handful of
+      // full-size screenshots together can push the request past the
+      // server's size limit (a 413 error) even though each one alone is fine.
+      const extracted = []
+      for (let i = 0; i < images.length; i += 2) {
+        extracted.push(...await extractTransactionsFromImages(images.slice(i, i + 2), today, VARIABLE_CATS))
+      }
       const candidates = extracted
         .filter(t => t.amount != null && t.description)
         .map(t => ({ // No date in the picture: today, marked to check, rather than lost.
