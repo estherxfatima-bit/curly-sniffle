@@ -130,6 +130,9 @@ button.mo-row:hover b, .mo-cat > button:hover span, .mo-debt > button:hover span
 .mo-stack button:hover, .mo-stack button:focus-visible { opacity: .8; }
 .mo-stack :is(i, button):first-child { border-radius: 10px 0 0 10px; }
 .mo-stack :is(i, button):last-child { border-radius: 0 10px 10px 0; }
+.mo-stack button.spend { position: relative; overflow: hidden; }
+.mo-so-far { position: absolute; inset: 0 auto 0 0; width: 0; background: color-mix(in srgb, var(--mo-spend) 45%, black); pointer-events: none; }
+.mo-so-far.over { background: var(--danger); }
 .mo :is(.mo-stack, .mo-key) :is(i, button).bills { background: var(--mo-bills); }
 .mo :is(.mo-stack, .mo-key) :is(i, button).spend { background: var(--mo-spend); }
 .mo :is(.mo-stack, .mo-key) :is(i, button).save { background: var(--mo-save); }
@@ -138,6 +141,7 @@ button.mo-row:hover b, .mo-cat > button:hover span, .mo-debt > button:hover span
 .mo-key { display: flex; flex-wrap: wrap; gap: 12px 30px; }
 .wk .mo-key > * { display: grid; grid-template-columns: 12px auto; align-items: center; gap: 1px 8px; padding: 0; border: 0; background: none; text-align: left; font-size: 15.5px; line-height: 1.5; color: var(--text); }
 .mo-key i { width: 12px; height: 12px; border-radius: 4px; }
+.mo-key small { grid-column: 2; margin-top: -3px; font-size: 13px; color: var(--text-3); }
 .mo-key b { grid-column: 2; font-size: 18px; font-weight: 600; }
 .mo-line { margin: auto 0 0; padding-top: 16px; }
 .mo-line svg { display: block; width: 100%; overflow: visible; }
