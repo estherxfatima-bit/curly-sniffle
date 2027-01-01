@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { useState, useEffect } from 'react'
+import '../weekly.css'
 import { useAuth } from '../hooks/useAuth'
 import { useTheme } from '../hooks/useTheme'
 import LookPicker from '../components/settings/LookPicker'
@@ -29,9 +30,12 @@ function SettingsDecoration() {
   )
 }
 
+const TABS = [['general', 'General'], ['schedule', 'Schedule'], ['integrations', 'Integrations'], ['sharing', 'Sharing'], ['ai-data', 'AI & data']]
+
 export default function SettingsPage() {
   const { user, session, signOut } = useAuth()
   const { theme, toggle } = useTheme()
+  const [tab, setTab] = useState(() => (window.location.hash === '#sharing' ? 'sharing' : 'general'))
   const [googleStatus, setGoogleStatus] = useState({ loading: true, connected: false, email: null })
   const [smsStatus, setSmsStatus] = useState({ loading: true, configured: false, smsNumber: null, examples: [] })
   const [claudeStatus, setClaudeStatus] = useState({ loading: true, configured: false })
@@ -415,6 +419,9 @@ export default function SettingsPage() {
         <div className="page-header-decoration" style={{ color: 'var(--career)' }}><SettingsDecoration /></div>
       </div>
 
+      <div className="wk-bar-top"><div role="tablist" aria-label="Settings">{TABS.map(([id, name]) => <button key={id} role="tab" aria-selected={tab === id} aria-pressed={tab === id} onClick={() => setTab(id)}>{name}</button>)}</div></div>
+
+      {tab === 'general' && (<>
       {/* Appearance */}
       <div className="card mb-4">
         <h3 style={{ fontSize: '0.9rem', marginBottom: 16 }}>Appearance</h3>
@@ -435,7 +442,9 @@ export default function SettingsPage() {
         <h3 style={{ fontSize: '0.9rem', marginBottom: 16 }}>Phone and computer alerts</h3>
         <PhoneAlerts userId={user.id} always />
       </div>
+      </>)}
 
+      {tab === 'integrations' && (<>
       {/* Google Calendar */}
       <div className="card mb-4">
         <h3 style={{ fontSize: '0.9rem', marginBottom: 16 }}>Google Calendar</h3>
@@ -474,7 +483,9 @@ export default function SettingsPage() {
           </p>
         )}
       </div>
+      </>)}
 
+      {tab === 'schedule' && (<>
       {/* Working hours */}
       <div className="card mb-4">
         <h3 style={{ fontSize: '0.9rem', marginBottom: 16 }}>Working hours</h3>
@@ -668,7 +679,9 @@ export default function SettingsPage() {
           </>
         )}
       </div>
+      </>)}
 
+      {tab === 'integrations' && (<>
       {/* SMS (Twilio) */}
       <div className="card mb-4">
         <h3 style={{ fontSize: '0.9rem', marginBottom: 16 }}>SMS assistant</h3>
@@ -726,11 +739,15 @@ export default function SettingsPage() {
           Set these in your <code style={{ fontFamily: 'var(--font-mono)', background: 'var(--bg-3)', padding: '1px 4px', borderRadius: 3 }}>.env</code> file or Vercel environment variables.
         </p>
       </div>
+      </>)}
 
+      {tab === 'general' && (<>
       <PastUpdates />
 
       <MenuPages />
+      </>)}
 
+      {tab === 'sharing' && (<>
       {/* Sharing with partners */}
       <div className="card mb-4">
         <h3 style={{ fontSize: '0.9rem', marginBottom: 8 }}>Partners</h3>
@@ -765,7 +782,9 @@ export default function SettingsPage() {
           </div>
         ))}
       </div>
+      </>)}
 
+      {tab === 'ai-data' && (<>
       {/* AI context */}
       <div className="card mb-4">
         <div className="flex items-center justify-between mb-2">
@@ -852,7 +871,9 @@ export default function SettingsPage() {
           Goals, content batches and fixed expenses are always exported in full regardless of the timeframe chosen.
         </p>
       </div>
+      </>)}
 
+      {tab === 'general' && (<>
       {/* Account */}
       <div className="card">
         <div className="flex items-center justify-between mb-4">
@@ -1006,6 +1027,7 @@ export default function SettingsPage() {
           )}
         </div>
       </div>
+      </>)}
     </div>
   )
 }
