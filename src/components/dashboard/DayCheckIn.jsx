@@ -4,14 +4,14 @@ import '../../weekly.css'
 import '../../energy.css'
 import { supabase } from '../../lib/supabase'
 import { MOODS } from '../../lib/wellness'
-import { LEVELS, LEVEL_SAYS } from '../../lib/energy'
+import { LEVELS, LEVEL_SAYS, daySays } from '../../lib/energy'
 import { useEnergy } from '../../hooks/useEnergy'
 import { useSave } from '../../hooks/useSave'
 import { MoodPicture } from '../shared/Drawn'
 
 // One small button: how you are today. Mood is only kept. Energy changes what
 // the day shows. children: what sits beside the button.
-export default function DayCheckIn({ userId, date, children }) {
+export default function DayCheckIn({ userId, date, small, children }) {
   const today = format(new Date(), 'yyyy-MM-dd'), isToday = date === today, energy = useEnergy(), [held, setHeld] = useState({}), [open, setOpen] = useState(false), { busy, note, run } = useSave(), box = useRef(null)
   const ready = held.date === date && energy.ready, mood = ready ? held.mood : null, level = isToday ? energy.chosen : null
   useEffect(() => {
@@ -34,11 +34,12 @@ export default function DayCheckIn({ userId, date, children }) {
   return (
     <div className="dc" ref={box}>
       <div className="dc-bar">{children}{ready && date <= today && <button type="button" className={`dc-pill ${level || mood ? '' : 'ask'}`} aria-expanded={open} onClick={() => setOpen(o => !o)}>{says}</button>}</div>
+      {ready && (level === 'low' || level === 'up') && energy.plan && <p className="dc-says" role="status">{daySays(level, energy.plan, small)}<button type="button" disabled={busy} onClick={() => run(() => energy.set('normal'))}>Back to normal</button></p>}
       {open && ready && <div className="dc-open wk" role="group" aria-label="How you are">
         {isToday && <div className="dc-row"><b>Energy</b><span>{LEVELS.map(([id, name]) => <button type="button" key={id} className="dc-chip" aria-pressed={level === id} disabled={busy} onClick={() => pickEnergy(id)}>{name}</button>)}</span></div>}
         <div className="dc-row"><b>Mood</b><span>{MOODS.map(([n, name]) => <button type="button" key={n} className="dc-mood" aria-pressed={mood === n} aria-label={name} disabled={busy} onClick={() => pickMood(n)}><MoodPicture score={n} width={38} /><small>{name}</small></button>)}</span></div>
         {note}
-        {isToday && <p>{level === 'low' ? 'Your day’s been trimmed to what matters. Nothing’s been moved or deleted.' : level === 'up' ? 'Your bigger things come first today.' : 'Energy changes what your day shows. Mood is just for you to look back on.'}</p>}
+        {isToday && !level && <p>Energy sorts your day to suit you, without moving anything. Mood is just for you to look back on.</p>}
       </div>}
     </div>
   )

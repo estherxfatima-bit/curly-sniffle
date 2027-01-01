@@ -5,7 +5,7 @@
 // needs: 'business' is only for people who are in a shared business.
 export const UPDATES = [
   { id: '2026-12-31', day: '2026-12-31', items: [
-    { page: 'Dashboard', to: '/', text: 'Tap “How are you today?” and say how much energy you’ve got. On a low day it shows a shorter list and what can wait.' },
+    { page: 'Dashboard', to: '/', text: 'Tap “How are you today?” and say how much energy you’ve got. On a low day it sorts your list into what’s for today and what can wait.' },
     { page: 'Habits', to: '/habits', text: 'Missed a few days? Come back with one small step. Every tick adds a stamp towards a treat you choose.' },
     { page: 'Books', to: '/books', text: 'Share what you’re reading with a partner, and add books from theirs to your own page.' },
     { page: 'Food', to: '/wellness/food?tab=recipes', under: '/wellness', text: 'Share your recipes with a partner without sharing your week.' },
