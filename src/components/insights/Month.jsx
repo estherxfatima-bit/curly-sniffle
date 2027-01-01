@@ -71,7 +71,7 @@ export default function Month({ userId, d, month, now }) {
         </Card>
 
         <Card {...goal} n={goal.of ? `${goal.n} of ${goal.of}` : 0} unit={goal.of ? goal.unit : 'goals set'} side={bars('goals', 'Goals that moved')} act={goal.plan && <Plan userId={userId} plan={goal.plan} />}>
-          {goal.rows.length > 0 ? <ul className="in-goals">{goal.rows.slice(0, 5).map(r => <li key={r.id} className={r.moved ? 'on' : ''}><i /><span>{r.name}</span><small>{r.steps ? `${r.steps} done` : r.moved ? 'Updated' : 'Nothing'}</small></li>)}</ul> : <p className="wk-quiet">No goals for this quarter. <Link to="/goals">Set one</Link></p>}
+          {goal.rows.length > 0 ? <ul className="in-goals">{goal.rows.slice(0, 5).map(r => <li key={r.id} className={r.moved || r.finished ? 'on' : ''}><i /><span>{r.name}</span><small>{r.finished ? 'Finished' : r.steps ? `${r.steps} done` : r.moved ? 'Updated' : 'Nothing'}</small></li>)}</ul> : <p className="wk-quiet">No goals for this quarter. <Link to="/goals">Set one</Link></p>}
         </Card>
       </div>
 
