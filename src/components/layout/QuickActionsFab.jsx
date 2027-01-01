@@ -147,6 +147,7 @@ function AddTaskPanel({ userId, onClose }) {
   const [problem, setProblem] = useState('')
   const [pickedSpace, setPickedSpace] = useState('')
   const [pickedArea, setPickedArea] = useState('')
+  const [pickedOwner, setPickedOwner] = useState('')
   const [areasBySpace, setAreasBySpace] = useState({}) // space id -> rows, once fetched
   const inputRef = useRef(null)
   useEffect(() => { setTimeout(() => inputRef.current?.focus(), 50) }, [])
@@ -154,6 +155,8 @@ function AddTaskPanel({ userId, onClose }) {
   const spaceId = pickedSpace && spaces.some(s => s.id === pickedSpace) ? pickedSpace : (spaces[0]?.id || '')
   const areaList = areasBySpace[spaceId] // undefined = not fetched yet
   const areaId = areaList?.some(a => a.id === pickedArea) ? pickedArea : (areaList?.[0]?.id || '')
+  const members = spaces.find(s => s.id === spaceId)?.members || []
+  const ownerId = pickedOwner && members.some(m => m.user_id === pickedOwner) ? pickedOwner : userId
 
   useEffect(() => {
     if (where !== 'business' || !spaceId || areasBySpace[spaceId]) return
@@ -175,7 +178,7 @@ function AddTaskPanel({ userId, onClose }) {
       else if (where === 'week') await addTasks(userId, format(startOfWeek(new Date(), { weekStartsOn: 1 }), 'yyyy-MM-dd'), [{ specific_task: t }])
       else {
         if (!businessReady) throw new Error('Pick a business and a section first.')
-        const { error } = await supabase.from('business_items').insert({ space_id: spaceId, area_id: areaId, kind: 'task', title: t, created_by: userId })
+        const { error } = await supabase.from('business_items').insert({ space_id: spaceId, area_id: areaId, kind: 'task', title: t, created_by: userId, owner_id: ownerId })
         if (error) throw error
       }
       setText('')
@@ -208,6 +211,12 @@ function AddTaskPanel({ userId, onClose }) {
               </select>}
           </div>
         )
+      )}
+      {where === 'business' && spaces.length > 0 && members.length > 1 && (
+        <select aria-label="Assign to" value={ownerId} onChange={e => setPickedOwner(e.target.value)} style={{ width: '100%', fontSize: 12, marginBottom: 8 }}>
+          <option value={userId}>Me</option>
+          {members.filter(m => m.user_id !== userId).map(m => <option key={m.user_id} value={m.user_id}>{m.display_name}</option>)}
+        </select>
       )}
       <textarea
         ref={inputRef} value={text} onChange={e => setText(e.target.value)}
