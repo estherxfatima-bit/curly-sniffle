@@ -23,7 +23,6 @@ import ResetPasswordPage from './pages/ResetPasswordPage'
 import CalendarPage from './pages/CalendarPage'
 import AdminAiUsagePage from './pages/AdminAiUsagePage'
 import LearningPage from './pages/LearningPage'
-import ReflectionsPage from './pages/ReflectionsPage'
 import BusinessPage from './pages/BusinessPage'
 
 // Compare is part of the Partners page now. Older alerts still point here.
@@ -69,7 +68,7 @@ function AppRoutes() {
             <Route path="/food" element={<OldFood />} />
             <Route path="/books" element={<BooksPage />} />
             <Route path="/learning" element={<LearningPage />} />
-            <Route path="/reflections" element={<ReflectionsPage />} />
+            <Route path="/reflections" element={<Navigate to="/insights?tab=reflections" replace />} />
             <Route path="/bucket-list" element={<BucketListPage />} />
             <Route path="/opportunities" element={<Navigate to="/business" replace />} />
             <Route path="/business" element={<BusinessPage />} />
