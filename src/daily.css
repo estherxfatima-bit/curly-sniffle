@@ -78,3 +78,5 @@
   .wk.td .wk-add > div:first-child input { font-size: 17px; }
   .td-tiles { grid-template-columns: minmax(0, 1fr); }
 }
+.wk .td-on { flex-basis: 100%; margin: 2px 4px 0; font-size: 15px; color: var(--text-2); }
+.wk .td-went { margin: 10px 2px 0; }

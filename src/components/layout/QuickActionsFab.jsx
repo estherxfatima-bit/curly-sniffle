@@ -5,7 +5,8 @@ import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../hooks/useAuth'
 import { useBusinessSpaces } from '../../hooks/useBusinessSpaces'
 import { sendNudge } from '../../lib/alerts'
-import { addTodos } from '../../lib/todos'
+import { addTodos, fromTitle } from '../../lib/todos'
+import { sayTime } from '../../lib/when'
 import { addTasks } from '../../lib/weekly'
 
 const DIAL = [
@@ -149,7 +150,7 @@ function AddTaskPanel({ userId, onClose }) {
   const [problem, setProblem] = useState('')
   const [pickedSpace, setPickedSpace] = useState('')
   const [pickedArea, setPickedArea] = useState('')
-  const [pickedOwner, setPickedOwner] = useState('')
+  const [pickedOwner, setPickedOwner] = useState(''), [went, setWent] = useState('')
   const [areasBySpace, setAreasBySpace] = useState({}) // space id -> rows, once fetched
   const inputRef = useRef(null)
   useEffect(() => { setTimeout(() => inputRef.current?.focus(), 50) }, [])
@@ -176,7 +177,7 @@ function AddTaskPanel({ userId, onClose }) {
     if (!t || busy) return
     setBusy(true); setProblem('')
     try {
-      if (where === 'today') await addTodos(userId, format(new Date(), 'yyyy-MM-dd'), [{ text: t }])
+      if (where === 'today') { const w = fromTitle(t, format(new Date(), 'yyyy-MM-dd')); await addTodos(userId, w.date, [w.row]); setWent(w.when ? `${w.date === format(new Date(), 'yyyy-MM-dd') ? 'Today' : format(new Date(`${w.date}T12:00`), 'EEE d MMM')} at ${sayTime(w.when.time)}, with a reminder` : ''); window.dispatchEvent(new CustomEvent('todos:refresh')) }
       else if (where === 'week') await addTasks(userId, format(startOfWeek(new Date(), { weekStartsOn: 1 }), 'yyyy-MM-dd'), [{ specific_task: t }])
       else {
         if (!businessReady) throw new Error('Pick a business and a section first.')
@@ -185,7 +186,7 @@ function AddTaskPanel({ userId, onClose }) {
       }
       setText('')
       setSaved(true)
-      setTimeout(() => setSaved(false), 1400)
+      setTimeout(() => { setSaved(false); setWent('') }, 3500)
       inputRef.current?.focus()
     } catch (e) { setProblem(e.message || "That didn't save. Try again.") }
     setBusy(false)
@@ -228,7 +229,7 @@ function AddTaskPanel({ userId, onClose }) {
       />
       {problem && <p role="alert" style={{ fontSize: 11, color: 'var(--danger)', marginBottom: 6 }}>{problem}</p>}
       <div className="flex items-center justify-between">
-        <span style={{ fontSize: 11, color: saved ? 'var(--wellness)' : 'var(--text-3)' }}>{saved ? '✓ Added' : 'Enter to add'}</span>
+        <span style={{ fontSize: 11, color: saved ? 'var(--wellness)' : 'var(--text-3)' }}>{saved ? `✓ Added${went ? `. ${went}` : ''}` : 'Enter to add'}</span>
         <button className="btn btn-sm btn-personal" style={{ color: '#fff' }} onClick={save} disabled={busy || !text.trim() || (where === 'business' && (spaces.length === 0 || !businessReady))}>Add</button>
       </div>
     </Popover>

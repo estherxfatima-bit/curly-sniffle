@@ -13,6 +13,7 @@ import { iso, mondayOf } from './partners'
 import { LEVEL_SAYS } from './energy'
 import { MOOD_NAMES } from './drawn'
 import * as T from './todos'
+import { sayTime, timed } from './when'
 import { addTasks, change as changeWeek, loadWeek, target } from './weekly'
 
 const must = ({ data, error }) => { if (error) throw new Error('That didn’t save. Check your connection and try again.'); return data }
@@ -60,23 +61,25 @@ export async function waiting(userId, now = new Date()) {
   return list.filter(n => n.status === 'asked').length + needsCheck(list, now).length + (on && unread(list, now)[0] === lastMonth(now) ? 1 : 0)
 }
 
-const COLS = 'id, text, category, date, complete, completed_on, completion_note, notes, subtasks, priority_level, scheduled_time, duration_minutes, effort, pinned, carried_from, goal_id, milestone_id, weekly_task_ref_id, business_item_id, partner_assignment_id, time_allocation, is_private, sort_order, from_nudge, archived, user_id, created_at'
+const COLS = 'id, text, category, date, complete, remind_before, remind_tz, completed_on, completion_note, notes, subtasks, priority_level, scheduled_time, duration_minutes, effort, pinned, carried_from, goal_id, milestone_id, weekly_task_ref_id, business_item_id, partner_assignment_id, time_allocation, is_private, sort_order, from_nudge, archived, user_id, created_at'
 
 // ── Worth a look: what keeps rolling over, and what's due. Counting only, no AI. ──
 const same = s => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim()
+// Late or due today comes first, then what's coming, by how close it is.
+const dueRank = late => (late >= 0 ? 72 - Math.min(late, 12) : 56 + late)
 export async function loadReminders(userId, now = new Date()) {
   const today = iso(now), at = quarterNow(now), own = (table, cols) => supabase.from(table).select(cols).eq('user_id', userId), week = iso(mondayOf(now))
   const [todos, goals, milestones, weekly, business, prefs] = await Promise.all([
     own('daily_todos', COLS).gte('date', iso(addDays(now, -45))).lte('date', today).eq('complete', false).order('date').limit(1000).then(get), own('goals', 'id, quarter, year, primary_goal').in('year', [at.year, at.year - 1]).then(get),
     own('milestones', 'id, title, target_date, goal_id').eq('complete', false).lte('target_date', iso(addDays(now, 7))).then(get), own('weekly_tasks', 'id, specific_task, week_start, complete, outcome, frequency, plan_days, day_of_week, dismissed').gte('week_start', iso(addDays(mondayOf(now), -42))).lte('week_start', week).then(get),
-    supabase.from('business_items').select('id, title, due_date').eq('kind', 'task').eq('done', false).eq('owner_id', userId).lte('due_date', iso(addDays(now, 2))).then(get), supabase.from('user_preferences').select('auto_complete_linked_tasks').eq('user_id', userId).maybeSingle(),
+    supabase.from('business_items').select('id, title, due_date, priority_level').eq('kind', 'task').eq('done', false).eq('owner_id', userId).lte('due_date', iso(addDays(now, 2))).then(get), supabase.from('user_preferences').select('auto_complete_linked_tasks').eq('user_id', userId).maybeSingle(),
   ])
   const late = d => differenceInCalendarDays(now, parseISO(d)), due = d => (late(d) > 1 ? `was due ${late(d)} days ago` : late(d) === 1 ? 'was due yesterday' : late(d) === 0 ? 'is due today' : `is due ${late(d) === -1 ? 'tomorrow' : `on ${T.dayName(d, today)}`}`), out = []
   const open = todos.filter(t => !t.archived && t.date === today)
-  for (const t of open) { const n = new Set(todos.filter(x => x.archived && x.date < today && same(x.text) === same(t.text)).map(x => x.date)).size; if (n >= 2) out.push({ id: t.id, kind: 'T', name: t.text, says: `has rolled over ${n} times`, rank: 62 + n, row: t, ticksWeek: prefs.data?.auto_complete_linked_tasks ?? true }) }
-  for (const m of milestones) { const g = goals.find(x => x.id === m.goal_id); if (m.target_date && g && late(m.target_date) < 60) out.push({ id: m.id, kind: 'M', name: m.title, says: due(m.target_date), why: g.primary_goal, rank: 60 - Math.abs(late(m.target_date)), row: m }) }
-  for (const t of weekly.filter(x => x.week_start === week && !x.complete && !x.dismissed && !x.outcome && target(x) === 1)) { const n = weekly.filter(x => x.week_start < week && !x.complete && same(x.specific_task) === same(t.specific_task)).length; if (n >= 2 && !open.some(x => same(x.text) === same(t.specific_task))) out.push({ id: t.id, kind: 'W', name: t.specific_task, says: `has been on your list for ${n + 1} weeks`, rank: 56 + n, row: t }) }
-  for (const i of business) if (late(i.due_date) < 60 && !todos.some(t => !t.archived && t.business_item_id === i.id)) out.push({ id: i.id, kind: 'B', name: i.title, says: due(i.due_date), why: 'Business', rank: 58 - Math.abs(late(i.due_date)), row: i })
+  for (const t of open) { const n = new Set(todos.filter(x => x.archived && x.date < today && same(x.text) === same(t.text)).map(x => x.date)).size; if (n >= 2) out.push({ id: t.id, kind: 'T', name: t.text, says: `has rolled over ${n} times`, rank: 50 + Math.min(n, 6), row: t, ticksWeek: prefs.data?.auto_complete_linked_tasks ?? true }) }
+  for (const m of milestones) { const g = goals.find(x => x.id === m.goal_id); if (m.target_date && g && late(m.target_date) < 60) out.push({ id: m.id, kind: 'M', name: m.title, says: due(m.target_date), why: g.primary_goal, rank: dueRank(late(m.target_date)), row: m }) }
+  for (const t of weekly.filter(x => x.week_start === week && !x.complete && !x.dismissed && !x.outcome && target(x) === 1)) { const n = weekly.filter(x => x.week_start < week && !x.complete && same(x.specific_task) === same(t.specific_task)).length; if (n >= 2 && !open.some(x => same(x.text) === same(t.specific_task))) out.push({ id: t.id, kind: 'W', name: t.specific_task, says: `has been on your list for ${n + 1} weeks`, rank: 46 + Math.min(n, 6), row: t }) }
+  for (const i of business) if (late(i.due_date) < 60 && !todos.some(t => !t.archived && t.business_item_id === i.id)) out.push({ id: i.id, kind: 'B', name: i.title, says: due(i.due_date), why: 'Business', rank: dueRank(late(i.due_date)) + (['urgent', 'high'].includes(i.priority_level) ? 8 : 0), row: i })
   return out.sort((a, b) => b.rank - a.rank)
 }
 
@@ -100,7 +103,7 @@ export async function loadFacts(userId, now = new Date()) {
     old: profile.data?.personal_context || '', ticksWeek: prefs.data?.auto_complete_linked_tasks ?? true }
 }
 
-const extra = t => [t.priority_level, t.scheduled_time && `at ${t.scheduled_time}`, t.duration_minutes && T.lengthOf(t.duration_minutes), t.effort && `${t.effort} energy`].filter(Boolean).join(', ')
+const extra = t => [t.priority_level, t.scheduled_time && `at ${t.scheduled_time}${t.remind_before != null ? ' with a reminder' : ''}`, t.duration_minutes && T.lengthOf(t.duration_minutes), t.effort && `${t.effort} energy`].filter(Boolean).join(', ')
 const stepsOf = t => (t.subtasks?.length ? ` Steps: ${t.subtasks.map(s => `${s.complete ? 'done' : 'to do'}: ${cut(s.text || s.title, 80)}`).join('; ')}.` : '')
 const noted = s => (s ? ` Note: “${cut(s, 400)}”` : '')
 
@@ -189,7 +192,8 @@ Each one shows as a button, and nothing happens until they press it. So never sa
 {"suggested_tasks": [
   {"type": "move", "ref": "T3", "to": "YYYY-MM-DD"},
   {"type": "tick", "ref": "T3 or W2 or M4"},
-  {"type": "daily", "title": "string", "due_date": "YYYY-MM-DD", "priority_level": "urgent, high, medium, low or null", "ref": "M4 if it moves a listed milestone on, or null"},
+  {"type": "daily", "title": "string", "due_date": "YYYY-MM-DD", "priority_level": "urgent, high, medium, low or null", "ref": "M4 if it moves a listed milestone on, or null", "time": "HH:MM in 24 hours, or null"},
+  {"type": "remind", "ref": "T3", "time": "HH:MM"},
   {"type": "weekly", "area": "Career, Business, Creative, Personal, Financial or Health/Wellness", "specific_task": "string", "frequency": "One-off", "priority_level": null, "ref": "M4 or null"},
   {"type": "remember", "topic": "you, business, goals or help", "text": "string"}
 ]}
@@ -198,6 +202,7 @@ Each one shows as a button, and nothing happens until they press it. So never sa
 - If you name a day in your words, the button must be for that same day. For a job on a particular day use "daily", even for business work they'll do themselves.
 - Something that's already a milestone or on a list isn't new. Say so, and if it needs a day, offer it as "daily" with the milestone's ref.
 - Never offer the same thing twice in a chat. What you offered before is listed after each of your answers, with what they chose. If they ask for more, bring new ideas of your own, or say it's enough if the days are already full.
+- When they ask to be reminded at a time: if it's a to-do already listed for that day, use "remind". Otherwise use "daily" with the time. Their phone gets a reminder 5 minutes before. Never give a time that has already passed today.
 - Only tick something when they've said it's done. Only move to-dos that aren't ticked.
 - "remember" is for something they've just told you that will still matter in a few months, such as a decision, a fact about their work, or how they like to be helped. One at a time, in their words, under 25 words. Not for passing moods or today's tasks, and not for health or money unless they ask you to remember it. Don't offer anything you already know.`
 const BUSINESS = `
@@ -207,6 +212,7 @@ For the businesses there are two more:
 Use "business" for new work that belongs on the business board, and give it a due date if you name a day. Never suggest a task that's already listed.`
 
 const level = a => (['urgent', 'high', 'medium', 'low'].includes(a.priority_level) ? a.priority_level : null)
+const isTime = s => (/^([01]\d|2[0-3]):[0-5]\d$/.test(s || '') ? s : null)
 const isDate = s => /^\d{4}-\d\d-\d\d$/.test(s || '')
 // Swaps references for the real thing straight away, and drops any that don't add up.
 export function resolve(raw, refs, f) {
@@ -216,7 +222,8 @@ export function resolve(raw, refs, f) {
     if (a.type === 'tick') return 'TWM'.includes(kind) && row && !row.complete ? [{ type: 'tick', kind, row, ticksWeek: f.ticksWeek }] : []
     if (a.type === 'remember') return a.text?.trim() && !f.known.some(n => n.body.toLowerCase() === a.text.trim().toLowerCase()) ? [{ type: 'remember', topic: TOPICS.some(t => t[0] === a.topic) ? a.topic : 'you', text: a.text.trim().slice(0, 300) }] : []
     const link = kind === 'M' && row ? { milestone_id: row.id, goal_id: row.goal_id } : {}
-    if (a.type === 'daily') return a.title ? [{ type: 'daily', title: a.title, priority_level: level(a), link, due_date: isDate(a.due_date) && a.due_date >= f.today ? a.due_date : f.today }] : []
+    if (a.type === 'daily') return a.title ? [{ type: 'daily', title: a.title, priority_level: level(a), link, time: isTime(a.time), due_date: isDate(a.due_date) && a.due_date >= f.today ? a.due_date : f.today }] : []
+    if (a.type === 'remind') return kind === 'T' && row && !row.complete && row.date >= f.today && isTime(a.time) ? [{ type: 'remind', todo: row, time: isTime(a.time) }] : []
     if (a.type === 'weekly') return a.specific_task ? [{ type: 'weekly', specific_task: a.specific_task, area: a.area, priority_level: level(a), link }] : []
     return ['business', 'business_done'].includes(a.type) ? [a] : []
   })
@@ -227,7 +234,8 @@ export function sayAction(a, today) {
   if (a.type === 'move') { const n = T.dayName(a.to, today); return [`Move “${short(a.todo.text)}” to ${n}`, 'Moved'] }
   if (a.type === 'tick') return [`Tick off “${short(a.row.title || a.row.specific_task || a.row.text)}”`, 'Ticked']
   if (a.type === 'remember') return [`Remember: “${a.text}”`, 'Kept']
-  if (a.type === 'daily') return [`Add “${short(a.title)}” ${on(a.due_date)}`, 'Added']
+  if (a.type === 'daily') return [`Add “${short(a.title)}” ${on(a.due_date)}${a.time ? ` at ${sayTime(a.time)}, and remind me` : ''}`, 'Added']
+  if (a.type === 'remind') return [`Remind me about “${short(a.todo.text)}” at ${sayTime(a.time)}${a.todo.date === today ? '' : ` ${on(a.todo.date)}`}`, 'Set']
   if (a.type === 'weekly') return [`Add “${short(a.specific_task)}” to this week`, 'Added']
   if (a.type === 'business') return [`Add “${short(a.title)}” to ${a.area_name}${a.owner_name ? `, for ${a.owner_name === 'You' ? 'you' : a.owner_name}` : ''}${a.due_date ? `, due ${on(a.due_date).replace(/^on /, '')}` : ''}`, 'Added']
   return [`Tick off “${short(a.title)}” in Business`, 'Ticked']
@@ -256,7 +264,8 @@ export async function act(userId, a) {
     await supabase.from('goals').update({ last_progress_at: new Date().toISOString() }).eq('id', a.row.goal_id)
     tell('goals:refresh'); return { kind: 'milestone', id: a.row.id }
   }
-  if (a.type === 'daily') { const [made] = await T.addTodos(userId, a.due_date, [{ text: a.title, priority_level: a.priority_level, ...a.link }]); tell('todos:refresh'); return { kind: 'added', table: 'daily_todos', id: made.id } }
+  if (a.type === 'daily') { const [made] = await T.addTodos(userId, a.due_date, [{ text: a.title, priority_level: a.priority_level, ...(a.time && timed(a.time)), ...a.link }]); tell('todos:refresh'); return { kind: 'added', table: 'daily_todos', id: made.id } }
+  if (a.type === 'remind') { await T.change(a.todo.id, timed(a.time)); tell('todos:refresh'); return { kind: 'remind', id: a.todo.id, was: { scheduled_time: a.todo.scheduled_time || null, remind_before: a.todo.remind_before ?? null } } }
   if (a.type === 'weekly') { const [made] = await addTasks(userId, iso(mondayOf(new Date())), [{ specific_task: a.specific_task, area: a.area || 'Personal', priority_level: a.priority_level, ...a.link }]); tell('tasks:refresh'); return { kind: 'added', table: 'weekly_tasks', id: made.id } }
   const { data, error } = await insertSuggestedTask(userId, a, level(a))
   if (error) throw new Error(/no longer open/.test(error.message) ? 'That task is no longer open.' : 'That didn’t save. Check your connection and try again.')
@@ -264,6 +273,7 @@ export async function act(userId, a) {
 }
 export async function undo(u) {
   if (u.kind === 'note') await removeNote(u.id)
+  else if (u.kind === 'remind') { await T.change(u.id, u.was); tell('todos:refresh') }
   else if (u.kind === 'added') { if (!must(await supabase.from(u.table).delete().eq('id', u.id).select('id')).length) throw new Error('That one has already gone.'); tell('todos:refresh', 'tasks:refresh') }
   else if (u.kind === 'move') { await T.unmove(u.made, u.from); tell('todos:refresh') }
   else if (u.kind === 'todo') { await T.change(u.row.id, { complete: false, completed_on: null }); if (u.linked) await T.tickWeek(u.row, false); tell('todos:refresh', 'tasks:refresh') }

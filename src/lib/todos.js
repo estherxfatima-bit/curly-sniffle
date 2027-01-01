@@ -4,6 +4,7 @@ import { withNetworkRetry } from './network'
 import { DEFAULT_TODO_CATEGORIES, TODO_CATEGORY_COLOR_PALETTE, priorityRank } from './constants'
 import { doneDays, target } from './weekly'
 import { iso } from './partners'
+import { USUAL, readWhen, timed } from './when'
 
 const must = ({ data, error }) => { if (error) throw error; return data }
 const table = () => supabase.from('daily_todos')
@@ -35,11 +36,16 @@ export async function loadDay(userId, date, today) {
   return must(await query)
 }
 export const addTodos = async (userId, date, rows) => must(await withNetworkRetry(() => table().insert(rows.map(r => ({ user_id: userId, date, category: 'Personal', complete: false, ...r }))).select()))
-export const change = async (id, patch) => { must(await table().update(patch).eq('id', id).select('id').single()); return patch }
+// A to-do as it was typed, with any time in its title taken out and set, and a reminder just before.
+export function fromTitle(text, date, before = USUAL) {
+  const w = readWhen(text, date)
+  return w ? { date: w.date, row: { text: w.text, ...timed(w.time, before), ...(w.length && { duration_minutes: w.length }) }, when: w } : { date, row: { text } }
+}
+export const change = async (id, patch) => { const row = must(await table().update(patch).eq('id', id).select('id, remind_at, reminded_at').single()); return { ...patch, remind_at: row.remind_at, reminded_at: row.reminded_at } }
 export const remove = async id => must(await table().delete().eq('id', id))
 
 // Everything a to-do keeps when it goes to another day. The old one is put away.
-const KEEPS = ['text', 'category', 'time_allocation', 'subtasks', 'notes', 'duration_minutes', 'effort', 'scheduled_time', 'priority_level', 'goal_id', 'milestone_id', 'is_private', 'sort_order', 'weekly_task_ref_id', 'business_item_id', 'partner_assignment_id', 'from_nudge']
+const KEEPS = ['text', 'category', 'time_allocation', 'subtasks', 'notes', 'duration_minutes', 'effort', 'scheduled_time', 'remind_before', 'remind_tz', 'priority_level', 'goal_id', 'milestone_id', 'is_private', 'sort_order', 'weekly_task_ref_id', 'business_item_id', 'partner_assignment_id', 'from_nudge']
 export async function moveTo(userId, todos, date) {
   const made = await addTodos(userId, date, todos.map(t => ({ ...Object.fromEntries(KEEPS.map(k => [k, t[k]])), carried_from: t.date })))
   await putAway(todos)
