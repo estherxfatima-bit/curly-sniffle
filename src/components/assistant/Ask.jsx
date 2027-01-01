@@ -4,17 +4,18 @@ import { iso } from '../../lib/partners'
 import { useSave } from '../../hooks/useSave'
 import FormattedAiText from '../shared/FormattedAiText'
 
-const QUICK = ['What should I focus on today?', 'Help me plan this week', 'How am I doing with my goals?', 'What can wait?', 'What do my businesses need this week?']
+const QUICK = ['What should I focus on today?', 'Help me plan this week', 'How am I doing with my goals?', 'Give me an idea I haven’t thought of', 'What am I missing?', 'What can wait?', 'What do my businesses need this week?']
 const joined = l => (l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : l[0])
 
 // One thing it can do. Nothing happens without the yes, and most can be undone.
 function Action({ userId, action, state, onState, onKept }) {
   const { busy, note, run } = useSave(), [say, done] = sayAction(action, iso(new Date()))
+  if (state?.no) return <div className="as-act off"><p>{say}</p><button type="button" className="wk-link" onClick={() => onState(null)}>Bring back</button></div>
   return (
     <div className="as-act">
       <p>{say}</p>
       {state?.done ? <span role="status">{done}{state.undo && <button type="button" className="wk-link" disabled={busy} onClick={() => run(async () => { await undo(state.undo); onState(null); if (action.type === 'remember') onKept() })}>Undo</button>}</span>
-        : <button type="button" className="btn btn-career" disabled={busy} onClick={() => run(async () => { const back = await act(userId, action); onState({ done: true, undo: back }); if (action.type === 'remember') onKept() })}>{action.type === 'remember' ? 'Keep it' : 'Yes'}</button>}
+        : <span><button type="button" className="wk-link" disabled={busy} onClick={() => onState({ no: true })}>No</button><button type="button" className="btn btn-career" disabled={busy} onClick={() => run(async () => { const back = await act(userId, action); onState({ done: true, undo: back }); if (action.type === 'remember') onKept() })}>{action.type === 'remember' ? 'Keep it' : 'Yes'}</button></span>}
       {note}
     </div>
   )
